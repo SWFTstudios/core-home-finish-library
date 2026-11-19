@@ -1,23 +1,28 @@
 /* Portal content styles — uses Lumina tokens (light/dark via CoreHomeNavbar) */
 
-.portal-body a {
+.portal-body main a {
   color: var(--lumina-primary);
   text-decoration: none;
 }
 
-.portal-body a:hover {
+.portal-body main a:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .hero {
-  margin-bottom: 2rem;
+  margin: 1.25rem 0 2rem;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--lumina-outline-variant);
 }
 
 .hero h1 {
-  margin: 0 0 0.5rem;
-  font-family: var(--lumina-font-title);
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 600;
+  margin: 0 0 0.6rem;
+  font-family: var(--lumina-font-display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
   color: var(--lumina-on-surface);
 }
 
@@ -51,32 +56,41 @@
   background: var(--lumina-surface-container-lowest);
   border: 1px solid var(--lumina-outline-variant);
   color: var(--lumina-on-surface);
-  border-radius: var(--lumina-radius-lg);
+  border-radius: var(--lumina-radius-md);
   padding: 0.6rem 0.85rem;
 }
 
 .toolbar button,
 .btn {
-  border: none;
-  border-radius: var(--lumina-radius-lg);
-  padding: 0.65rem 1.1rem;
-  background: var(--lumina-primary);
-  color: var(--lumina-on-primary);
+  border: 1px solid var(--lumina-action);
+  border-radius: var(--lumina-radius-md);
+  padding: 0.7rem 1.25rem;
+  background: var(--lumina-action);
+  color: var(--lumina-on-action);
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
   cursor: pointer;
+  transition: background 0.2s var(--lumina-ease), border-color 0.2s var(--lumina-ease);
 }
 
 .toolbar button:hover,
 .btn:hover {
-  filter: brightness(1.05);
+  background: var(--lumina-action-hover);
+  border-color: var(--lumina-action-hover);
 }
 
 .btn-secondary {
-  background: var(--lumina-surface-container-high);
+  background: transparent;
   color: var(--lumina-on-surface);
+  border-color: var(--lumina-outline-variant);
+}
+
+.btn-secondary:hover {
+  background: var(--lumina-surface-container-low);
+  border-color: var(--lumina-on-surface-variant);
 }
 
 .finish-grid {
@@ -88,16 +102,16 @@
 .finish-card {
   background: var(--lumina-surface-container-lowest);
   border: 1px solid var(--lumina-outline-variant);
-  border-radius: var(--lumina-radius-xl);
+  border-radius: var(--lumina-radius-lg);
   overflow: hidden;
-  box-shadow: var(--lumina-shadow-card);
   cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
+  transition: border-color 0.25s var(--lumina-ease), transform 0.25s var(--lumina-ease), box-shadow 0.25s var(--lumina-ease);
 }
 
 .finish-card:hover {
-  border-color: var(--lumina-primary);
+  border-color: var(--lumina-on-surface-variant);
   transform: translateY(-2px);
+  box-shadow: var(--lumina-shadow-card);
 }
 
 .finish-card.is-selected {
@@ -123,20 +137,23 @@
 }
 
 .card-body h3 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
+  margin: 0 0 0.35rem;
+  font-family: var(--lumina-font-title);
+  font-size: 1.1rem;
+  font-weight: 500;
   color: var(--lumina-on-surface);
 }
 
 .badge {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.2rem 0.5rem;
+  letter-spacing: var(--lumina-tracking-label);
+  padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  background: var(--lumina-surface-container);
-  color: var(--lumina-secondary);
+  border: 1px solid var(--lumina-outline-variant);
+  color: var(--lumina-on-surface-variant);
 }
 
 .card-body p {
@@ -161,18 +178,18 @@
   background: var(--lumina-surface-container-lowest);
   border: 1px solid var(--lumina-outline-variant);
   border-radius: var(--lumina-radius-xl);
-  padding: 1.25rem;
-  box-shadow: var(--lumina-shadow-card);
+  padding: 1.5rem;
 }
 
 .form-panel h2,
 .selection-panel h2,
 .request-layout section h2 {
   font-family: var(--lumina-font-title);
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   color: var(--lumina-on-surface);
-  margin: 0 0 1rem;
+  margin: 0 0 1.25rem;
 }
 
 .form-field {
@@ -183,8 +200,11 @@
 }
 
 .form-field label {
-  font-size: 0.85rem;
-  color: var(--lumina-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+  color: var(--lumina-on-surface-variant);
 }
 
 .form-field textarea {
@@ -222,63 +242,68 @@
 }
 
 .status-banner.error {
-  border-color: #8b3a3a;
-  background: #ffdad6;
-  color: #690005;
-}
-
-[data-lumina-theme="dark"] .status-banner.error {
-  background: color-mix(in srgb, #690005 40%, var(--lumina-surface-container));
-  color: #ffdad6;
+  border-color: color-mix(in srgb, var(--lumina-error) 40%, transparent);
+  background: var(--lumina-error-container);
+  color: var(--lumina-on-error-container);
 }
 
 .status-banner.success {
-  border-color: var(--lumina-primary-container);
-  color: var(--lumina-primary);
+  border-color: color-mix(in srgb, var(--lumina-success) 40%, transparent);
+  color: var(--lumina-success);
 }
 
 .request-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.9rem;
   background: var(--lumina-surface-container-lowest);
+  border: 1px solid var(--lumina-outline-variant);
   border-radius: var(--lumina-radius-xl);
   overflow: hidden;
-  box-shadow: var(--lumina-shadow-card);
 }
 
 .request-table th,
 .request-table td {
   text-align: left;
-  padding: 0.65rem 0.75rem;
+  padding: 0.85rem 1rem;
   border-bottom: 1px solid var(--lumina-outline-variant);
   color: var(--lumina-on-surface);
 }
 
+.request-table tr:last-child td {
+  border-bottom: none;
+}
+
 .request-table th {
-  color: var(--lumina-secondary);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.05em;
+  color: var(--lumina-on-surface-variant);
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
   background: var(--lumina-surface-container-low);
 }
 
 .status-pill {
   display: inline-block;
-  padding: 0.2rem 0.55rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.75rem;
-  background: var(--lumina-surface-container);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--lumina-outline-variant);
   color: var(--lumina-on-surface-variant);
 }
 
 .status-pill.submitted {
   color: var(--lumina-primary);
+  border-color: color-mix(in srgb, var(--lumina-primary) 40%, transparent);
 }
 
 .status-pill.in-progress {
-  color: var(--lumina-warning, #e8b84a);
+  color: var(--lumina-on-surface);
+  border-color: var(--lumina-on-surface-variant);
 }
 
 .empty-state {

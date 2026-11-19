@@ -6,7 +6,7 @@
   --hud-right-w: 22%;
   --hud-finish-wheel-w: 100%;
   --hud-inset: 24px;
-  --hud-specs-card-h: 248px;
+  --hud-specs-card-h: 296px;
   --hud-gap: 12px;
   --hud-top: calc(var(--core-home-navbar-height) + var(--hud-gap));
   --hud-shelf-top: calc(100vh - var(--hud-footer-h) - var(--hud-gap) - var(--hud-bottom-h));
@@ -91,7 +91,7 @@
 .icon-btn {
   border: none;
   background: transparent;
-  color: var(--lumina-primary);
+  color: var(--lumina-on-surface-variant);
   padding: 8px;
   border-radius: 999px;
   cursor: pointer;
@@ -186,11 +186,12 @@
 
 .specs-material-title {
   font-family: var(--lumina-font-title);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-  margin: 0 0 10px;
-  color: var(--lumina-primary);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  margin: 0 0 14px;
+  color: var(--lumina-on-surface);
   flex-shrink: 0;
   min-height: 2.6em;
   max-height: 2.6em;
@@ -204,28 +205,30 @@
 .specs-ratings {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .specs-rating-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--lumina-outline-variant);
 }
 
 .specs-label {
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
-  color: var(--lumina-secondary);
+  color: var(--lumina-on-surface-variant);
 }
 
 .specs-value {
-  font-family: var(--lumina-font-label);
+  font-family: var(--lumina-font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--lumina-on-surface);
 }
 
@@ -246,8 +249,8 @@
   color: var(--lumina-on-surface-variant);
   margin: 4px 0 0;
   flex: 1;
-  min-height: 3.8em;
-  max-height: 3.8em;
+  min-height: 4.05em;
+  max-height: 4.05em;
   overflow-y: auto;
   overflow-x: hidden;
   word-break: break-word;
@@ -257,32 +260,39 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
   width: 100%;
   flex: 0 0 44px;
   min-height: 44px;
-  padding: 0 var(--lumina-gutter);
-  border: none;
-  border-radius: 999px;
-  background: var(--lumina-primary);
-  color: var(--lumina-on-primary);
+  padding: 0 12px;
+  border: 1px solid var(--lumina-action);
+  border-radius: var(--lumina-radius-md);
+  background: var(--lumina-action);
+  color: var(--lumina-on-action);
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  cursor: not-allowed;
-  opacity: 0.7;
-  box-shadow: 0 2px 8px rgba(0, 74, 198, 0.25);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s var(--lumina-ease), border-color 0.2s var(--lumina-ease);
 }
 
-[data-lumina-theme="dark"] .btn-add-folder {
-  background: var(--lumina-primary-container);
-  color: var(--lumina-on-primary-container);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+.btn-add-folder:not(:disabled):hover {
+  background: var(--lumina-action-hover);
+  border-color: var(--lumina-action-hover);
+}
+
+.btn-add-folder:disabled {
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--lumina-on-surface-variant);
+  border-color: var(--lumina-outline-variant);
 }
 
 .btn-add-folder .material-symbols-outlined {
-  font-size: 18px;
+  font-size: 16px;
 }
 
 /* —— Material tabs (floating on stage) —— */
@@ -321,17 +331,24 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 12px var(--lumina-gutter);
-  border-radius: var(--lumina-radius-lg);
-  border: 1px solid var(--lumina-outline-variant);
-  background: var(--lumina-surface-container-lowest);
-  color: var(--lumina-secondary);
+  padding: 10px 20px 10px 14px;
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lumina-on-surface-variant);
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.2s var(--lumina-ease), background 0.2s var(--lumina-ease), color 0.2s var(--lumina-ease);
+}
+
+.material-tab:not(:disabled):hover {
+  color: var(--lumina-on-surface);
+  background: color-mix(in srgb, var(--lumina-surface-container-lowest) 70%, transparent);
 }
 
 .material-tab:disabled {
@@ -340,10 +357,10 @@
 }
 
 .material-tab[aria-selected="true"] {
-  border: 2px solid var(--lumina-primary-container);
-  background: var(--lumina-surface);
-  color: var(--lumina-primary);
-  box-shadow: var(--lumina-shadow-card);
+  border-color: var(--lumina-outline-variant);
+  background: var(--lumina-surface-container-lowest);
+  color: var(--lumina-on-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 .material-tab .material-symbols-outlined {
@@ -430,8 +447,8 @@
 }
 
 .icon-btn.is-active {
-  background: var(--lumina-primary-container);
-  color: var(--lumina-primary);
+  background: var(--lumina-action);
+  color: var(--lumina-on-action);
 }
 
 .hud-mobile-dock {
@@ -456,9 +473,6 @@
   pointer-events: auto;
 }
 
-[data-lumina-theme="dark"] .preview-zoom {
-  background: rgba(18, 33, 49, 0.85);
-}
 
 /* —— Body / Logo zone toggle (which part the finish wheel paints) —— */
 .preview-zone {
@@ -480,33 +494,30 @@
   pointer-events: auto;
 }
 
-[data-lumina-theme="dark"] .preview-zone {
-  background: rgba(18, 33, 49, 0.85);
-}
-
 .preview-zone-btn,
 .preview-zone-reset {
   border: none;
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 6px 16px;
   background: transparent;
-  color: var(--lumina-secondary);
+  color: var(--lumina-on-surface-variant);
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.2s var(--lumina-ease), color 0.2s var(--lumina-ease);
 }
 
 .preview-zone-btn:hover,
 .preview-zone-reset:hover {
-  background: var(--lumina-surface-container-low);
+  color: var(--lumina-on-surface);
 }
 
 .preview-zone-btn[aria-checked="true"] {
-  background: var(--lumina-primary-container);
-  color: var(--lumina-primary);
+  background: var(--lumina-action);
+  color: var(--lumina-on-action);
 }
 
 .preview-zone-reset {
@@ -530,12 +541,12 @@
 
 .graphic-shelf-title {
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
-  color: var(--lumina-secondary);
-  margin: 0 0 8px;
+  color: var(--lumina-on-surface-variant);
+  margin: 0 0 10px;
   flex-shrink: 0;
 }
 
@@ -589,8 +600,13 @@
   justify-content: center;
 }
 
+.graphic-card-thumb {
+  transition: border-color 0.2s var(--lumina-ease), box-shadow 0.2s var(--lumina-ease);
+}
+
 .graphic-card[aria-selected="true"] .graphic-card-thumb {
-  border: 2px solid var(--lumina-primary);
+  border-color: var(--lumina-on-surface);
+  box-shadow: 0 0 0 1px var(--lumina-on-surface);
 }
 
 .graphic-card-thumb canvas {
@@ -609,15 +625,16 @@
 
 .graphic-card-label {
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 400;
   text-align: center;
-  color: var(--lumina-secondary);
+  color: var(--lumina-on-surface-variant);
   max-width: 96px;
 }
 
 .graphic-card[aria-selected="true"] .graphic-card-label {
-  color: var(--lumina-primary);
+  color: var(--lumina-on-surface);
+  font-weight: 500;
 }
 
 /* —— Finish dial (transparent right rail — does not block 3D) —— */
@@ -651,11 +668,11 @@
   position: relative;
   z-index: 6;
   font-family: var(--lumina-font-label);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
-  color: var(--lumina-secondary);
+  color: var(--lumina-on-surface-variant);
   margin: 0 0 6px;
   padding: 0 4px;
   flex-shrink: 0;
@@ -816,7 +833,7 @@
   height: 100%;
   border-radius: 50%;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--lumina-outline-variant) 50%, #fff);
+  border: 1px solid color-mix(in srgb, var(--lumina-outline-variant) 50%, var(--lumina-surface-container-lowest));
   box-shadow:
     inset 0 -6px 10px rgba(0, 0, 0, 0.12),
     0 1px 3px rgba(0, 0, 0, 0.12);
@@ -839,13 +856,13 @@
 }
 
 .wheel-item.is-active .finish-swatch {
-  border: 2px solid var(--lumina-primary-fixed-dim, #b4c5ff);
+  border: 2px solid var(--lumina-primary-fixed-dim);
   box-shadow:
     inset 0 -10px 16px rgba(0, 0, 0, 0.14),
     0 2px 8px rgba(0, 0, 0, 0.16);
 }
 
-/* Focused finish name, to the right of the bump inside the disc (Figma: Inter bold). */
+/* Focused finish name, to the right of the bump inside the disc. */
 .finish-wheel-name {
   position: absolute;
   left: calc(var(--wheel-focus-x) + var(--wheel-r) * 0.19);
@@ -853,10 +870,11 @@
   transform: translateY(-50%);
   max-width: calc(var(--wheel-cx) - var(--wheel-focus-x) - var(--wheel-r) * 0.24);
   margin: 0;
-  font-family: var(--lumina-font-body);
-  font-size: clamp(13px, calc(var(--wheel-r) * 0.055), 18px);
-  font-weight: 700;
-  line-height: 1.2;
+  font-family: var(--lumina-font-title);
+  font-size: clamp(15px, calc(var(--wheel-r) * 0.065), 21px);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.15;
   color: var(--lumina-on-surface);
   pointer-events: none;
   display: -webkit-box;
@@ -927,10 +945,10 @@
 .finish-browse-label {
   font-family: var(--lumina-font-label);
   font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
-  color: var(--lumina-secondary);
+  color: var(--lumina-on-surface-variant);
 }
 
 .finish-browse-select {
@@ -956,7 +974,7 @@
 .finish-search-input {
   width: 100%;
   border: 1px solid var(--lumina-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--lumina-radius-md);
   padding: 8px 14px;
   font-family: var(--lumina-font-body);
   font-size: 12px;
@@ -968,8 +986,7 @@
 }
 
 .finish-search-input::placeholder {
-  color: color-mix(in srgb, var(--lumina-on-surface-variant) 55%, transparent);
-  text-transform: lowercase;
+  color: color-mix(in srgb, var(--lumina-on-surface-variant) 65%, transparent);
 }
 
 .finish-search-input:focus {
@@ -1045,9 +1062,21 @@
   gap: var(--lumina-gutter);
 }
 
-.app-footer-copy {
-  font-size: 14px;
-  color: var(--lumina-secondary);
+.app-brand-title {
+  font-family: var(--lumina-font-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--lumina-on-surface);
+}
+
+.app-footer-copy,
+.app-footer-links a {
+  font-family: var(--lumina-font-label);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+  color: var(--lumina-on-surface-variant);
 }
 
 .app-footer-links {
@@ -1056,14 +1085,12 @@
 }
 
 .app-footer-links a {
-  font-size: 14px;
-  color: var(--lumina-secondary);
   text-decoration: none;
+  transition: color 0.2s var(--lumina-ease);
 }
 
 .app-footer-links a:hover {
   color: var(--lumina-on-surface);
-  text-decoration: underline;
 }
 
 .status-banner {
@@ -1088,8 +1115,8 @@
 }
 
 .status-banner.error {
-  background: #ffdad6;
-  color: #690005;
+  background: var(--lumina-error-container);
+  color: var(--lumina-on-error-container);
 }
 
 .empty-state {
@@ -1168,17 +1195,18 @@
     border-radius: 999px;
     padding: 8px 14px;
     font-family: var(--lumina-font-label);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: var(--lumina-tracking-label);
+    text-transform: uppercase;
     background: transparent;
-    color: var(--lumina-secondary);
+    color: var(--lumina-on-surface-variant);
     cursor: pointer;
   }
 
   .hud-mobile-dock-btn[aria-expanded="true"] {
-    background: var(--lumina-primary);
-    color: var(--lumina-on-primary);
+    background: var(--lumina-action);
+    color: var(--lumina-on-action);
   }
 
   .hud-panel--left,
@@ -1449,15 +1477,12 @@
   position: relative;
   z-index: 1;
   flex-shrink: 0;
-  font-size: 0.875rem;
+  font-family: var(--lumina-font-label);
+  font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0.02em;
-  color: #5b8fd9;
-  text-transform: lowercase;
-}
-
-[data-lumina-theme="dark"] .preview-2d-label {
-  color: #7eb0f0;
+  letter-spacing: var(--lumina-tracking-label);
+  color: var(--lumina-on-surface-variant);
+  text-transform: uppercase;
 }
 
 .preview-2d.is-error {
@@ -1487,9 +1512,10 @@
   background: var(--hud-card-bg);
   border: 1px solid var(--hud-card-border);
   font-family: var(--lumina-font-label);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
   color: var(--lumina-on-surface-variant);
   pointer-events: none;
 }
@@ -1516,17 +1542,18 @@
   border-radius: 999px;
   padding: 6px 12px;
   background: transparent;
-  color: var(--lumina-secondary);
+  color: var(--lumina-on-surface-variant);
   font-family: var(--lumina-font-label);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
   cursor: pointer;
+  transition: background 0.2s var(--lumina-ease), color 0.2s var(--lumina-ease);
 }
 
 .preview-view-btn[aria-checked="true"] {
-  background: var(--lumina-primary-container);
-  color: var(--lumina-primary);
+  background: var(--lumina-action);
+  color: var(--lumina-on-action);
 }
 
 .preview-zone.is-hidden {

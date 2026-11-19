@@ -21,7 +21,7 @@
   border-radius: 14px;
   box-shadow:
     0 0 0 2px color-mix(in srgb, #ffffff 85%, transparent),
-    0 0 0 9999px rgba(5, 14, 28, 0.62);
+    0 0 0 9999px rgba(19, 18, 16, 0.62);
   transition:
     left 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
     top 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -32,7 +32,7 @@
 }
 
 .tour-root.is-centered .tour-spot {
-  box-shadow: 0 0 0 9999px rgba(5, 14, 28, 0.62);
+  box-shadow: 0 0 0 9999px rgba(19, 18, 16, 0.62);
 }
 
 .tour-pop {
@@ -40,19 +40,19 @@
   width: min(360px, calc(100vw - 32px));
   box-sizing: border-box;
   padding: 24px;
-  border-radius: 16px;
-  background: var(--lumina-surface-container-lowest, #fff);
-  color: var(--lumina-on-surface, #111c2d);
-  font-family: var(--lumina-font-body, Inter, system-ui, sans-serif);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+  border-radius: var(--lumina-radius-xl);
+  background: var(--lumina-surface-container-lowest);
+  color: var(--lumina-on-surface);
+  font-family: var(--lumina-font-body);
+  box-shadow: var(--lumina-shadow-pop);
   transition:
     left 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
     top 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 [data-lumina-theme="dark"] .tour-pop {
-  background: var(--lumina-surface-container-high, #1c2b3c);
-  border: 1px solid var(--lumina-outline-variant, #434655);
+  background: var(--lumina-surface-container-high);
+  border: 1px solid var(--lumina-outline-variant);
 }
 
 .tour-pop.is-in {
@@ -88,33 +88,34 @@
 }
 
 .tour-root.is-centered .tour-title {
-  font-size: 24px;
-  line-height: 30px;
+  font-size: 30px;
+  line-height: 34px;
 }
 
 .tour-progress {
-  margin: 0 0 6px;
-  font-family: var(--lumina-font-label, Inter, sans-serif);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  margin: 0 0 10px;
+  font-family: var(--lumina-font-label);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
-  color: var(--lumina-primary, #004ac6);
+  color: var(--lumina-primary);
 }
 
 .tour-title {
   margin: 0 32px 8px 0;
-  font-family: var(--lumina-font-title, system-ui, sans-serif);
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 600;
+  font-family: var(--lumina-font-title);
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
 }
 
 .tour-text {
   margin: 0;
   font-size: 15px;
   line-height: 22px;
-  color: var(--lumina-on-surface-variant, #434655);
+  color: var(--lumina-on-surface-variant);
 }
 
 .tour-close {
@@ -126,14 +127,14 @@
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--lumina-on-surface-variant, #434655);
+  color: var(--lumina-on-surface-variant);
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
 }
 
 .tour-close:hover {
-  background: var(--lumina-surface-container-low, #f0f3ff);
+  background: var(--lumina-surface-container-low);
 }
 
 .tour-actions {
@@ -156,23 +157,26 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--lumina-outline-variant, #c3c6d7);
+  background: var(--lumina-outline-variant);
   transition: background 0.2s, width 0.2s;
 }
 
 .tour-dot.is-active {
   width: 16px;
   border-radius: 3px;
-  background: var(--lumina-primary, #004ac6);
+  background: var(--lumina-primary);
 }
 
 .tour-btn {
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--lumina-font-label);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
   min-height: 40px;
-  padding: 0 16px;
-  border-radius: 10px;
+  padding: 0 18px;
+  border-radius: var(--lumina-radius-md);
   cursor: pointer;
   border: 1px solid transparent;
 }
@@ -182,24 +186,24 @@
 }
 
 .tour-btn--primary {
-  background: var(--lumina-primary-container, #2563eb);
-  color: #fff;
+  background: var(--lumina-action);
+  color: var(--lumina-on-action);
 }
 
 .tour-btn--primary:hover {
-  background: #1d4fd0;
+  background: var(--lumina-action-hover);
 }
 
 .tour-btn--ghost {
   background: transparent;
-  color: var(--lumina-on-surface, #111c2d);
-  border-color: var(--lumina-outline-variant, #c3c6d7);
+  color: var(--lumina-on-surface);
+  border-color: var(--lumina-outline-variant);
 }
 
 .tour-btn:focus-visible,
 .tour-close:focus-visible {
   outline: none;
-  box-shadow: var(--lumina-active-ring, 0 0 0 2px #fff, 0 0 0 4px #004ac6);
+  box-shadow: var(--lumina-active-ring);
 }
 
 /* Phones: the card docks to the screen edge away from the highlight. */

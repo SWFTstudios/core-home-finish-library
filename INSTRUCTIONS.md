@@ -36,6 +36,8 @@ Rollout branches: `chore/infra-01-api-token` → `…-07-ci` (merge to `main` in
 
 - [ ] Connect Figma MCP (`.cursor/mcp.json`) and sync finishes from the GD team's Figma library
 - [ ] Render request builder wired to production D1
+- [ ] **Premium internal UI** (branch `feature/premium-internal-ui`, uncommitted): gallery palette (ivory / charcoal / bronze, graphite dark mode), Newsreader + Geist type, "Finish Library · Internal" navbar mark — see [stitch-reference.md](docs/stitch-reference.md). GD to review light + dark, then commit / PR
+- [ ] Standards page on narrow screens (< ~600px): the horizontal type list widens the grid so finish sections overflow right (pre-existing; `library.css` `.library-layout`)
 
 ### Catalog + 3D milestones (see project book ch. 11–13)
 
