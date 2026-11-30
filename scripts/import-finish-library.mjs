@@ -134,11 +134,19 @@ async function readWorkbook(file) {
 
 /* ---------- Column matching ---------- */
 
-function findColumn(headerRow, def) {
+/**
+ * Column index for a template definition. With `ignoreHint`, a trailing
+ * "(✓ if the technique can be applied…)" note after the header name is ignored:
+ * newer factory sheets (Glass 2026-09-23) put it in every graphic column header.
+ */
+function findColumn(headerRow, def, { ignoreHint = false } = {}) {
   const headers = headerRow.map(normalizeHeader);
   const lower = headers.map((h) => h.toLowerCase());
+  const bare = lower.map((h) => h.replace(/\s*\(.*$/, ""));
   for (const h of def.headers ?? []) {
-    const i = lower.indexOf(normalizeHeader(h).toLowerCase());
+    const want = normalizeHeader(h).toLowerCase();
+    let i = lower.indexOf(want);
+    if (i < 0 && ignoreHint) i = bare.indexOf(want);
     if (i >= 0) return i;
   }
   for (const p of def.prefixes ?? []) {
@@ -192,7 +200,7 @@ function importSheet(rows, source, sourceFile) {
           throw new Error(`Missing "${key}" column on sheet "${source.sheetName}" in ${sourceFile}`);
         }
       }
-      gfxCols = gfxDefs.map((g) => findColumn(row, g));
+      gfxCols = gfxDefs.map((g) => findColumn(row, g, { ignoreHint: true }));
       gfxDefs.forEach((g, i) => {
         if (gfxCols[i] < 0) unmapped.add(`graphic column "${g.label}" not found`);
       });
@@ -319,9 +327,35 @@ function carryOver(source) {
         colourLimitation: f.colourLimitation ?? null,
         printingLimitations: f.printingLimitations ?? null,
         matteGlossyOk: f.matteGlossyOk ?? null,
+        // Keeps an "estimate" note from keepPendingEstimates; factoryUpdates re-apply theirs.
+        ...(f.costNote ? { costNote: f.costNote } : {}),
       },
     }));
   return { materialSlug: source.materialSlug, graphicApplicationTypes, graphicIdByKey, finishes, unmapped: [] };
+}
+
+const ESTIMATE_NOTE = "Internal estimate; factory price pending.";
+
+/**
+ * Sources with `keepEstimatesWhenPending`: when the factory sheet has no cost band
+ * yet ("Pending price"), keep the band the catalog already shows and label it as an
+ * estimate, so cost sorting keeps working. A real band in the sheet always wins.
+ */
+function keepPendingEstimates(imported) {
+  const current = JSON.parse(fs.readFileSync(CATALOG_JSON, "utf8"));
+  const previous = new Map(
+    current.finishes.filter((f) => f.materialSlug === imported.materialSlug).map((f) => [f.slug, f]),
+  );
+  let kept = 0;
+  for (const f of imported.finishes) {
+    const old = previous.get(f.slug);
+    if (f.priceBand || !old?.priceBand) continue;
+    f.priceBand = old.priceBand;
+    f.costTier = old.costTier ?? null;
+    f.details.costNote = ESTIMATE_NOTE;
+    kept++;
+  }
+  return kept;
 }
 
 /* ---------- Email-only factory updates ---------- */
@@ -394,8 +428,11 @@ async function run() {
       const sheets = await readWorkbook(file);
       const rows = sheets[source.sheetName];
       if (!rows) throw new Error(`Sheet "${source.sheetName}" not found in ${file}`);
-      imports.push(importSheet(rows, source, file));
+      const imported = importSheet(rows, source, file);
+      const kept = source.keepEstimatesWhenPending ? keepPendingEstimates(imported) : 0;
+      imports.push(imported);
       console.log(`Imported ${source.materialSlug} from ${path.relative(ROOT, file)}`);
+      if (kept) console.log(`  ${source.materialSlug}: kept the previous cost estimate for ${kept} finishes the factory has not priced yet`);
     } else if (source.carryOverIfMissing || carryOverMissing) {
       imports.push(carryOver(source));
       console.warn(`${source.materialSlug}: source not found, carried over from current catalog`);

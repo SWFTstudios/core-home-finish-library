@@ -5,11 +5,17 @@ Each material comes from its own factory sheet. Sources, column mapping and grap
 | Material | Source file (in `docs/factory/` or `docs/`, not committed) | Sheet | Status |
 |----------|-----------------------------------------------------------|-------|--------|
 | Ceramic | `Finish_Library_Ceramic_260922.xlsx.txt` | `Ceramic` | Factory confirmed (prices dated 2026-09-22) |
-| Glass | `Finish_Library_Ceramic_Glass_Plastic_v3.xlsx` | `Glass` | Internal draft; no factory sheet yet. Carried over from the current catalog when the file is absent |
+| Glass | `Finish_Library_Glass_260923.xlsx` | `Glass` | Factory confirmed (for now, Nov 2026). Prices pending: the earlier internal bands are kept and labelled as estimates (`keepEstimatesWhenPending`). Carried over from the current catalog when the file is absent |
 | Stainless steel | `Finish_Library_Stainless_Steel_261117_pending_factory_review.xlsx.txt` | `Library` | Internal draft sent to the factory 2026-11-17, **pending factory review** |
-| Plastic | `Finish_Library_Plastic_261009.xlsx.txt` | `Plastic` | Factory confirmed 2026-10-09; cost bands from factory emails of 2026-10-22 / 10-28 (see below) |
+| Plastic | `Finish_Library_Plastic_261030.xlsx` | `Plastic` | Factory confirmed 2026-10-30; cost bands still from factory emails of 2026-10-22 / 10-28 where the sheet leaves them blank (see below). Replaces `261009`. |
 
-Sources can be `.xlsx` workbooks or text exports of them (`.xlsx.txt`: `## Sheet: <name>` sections with tab-separated rows). The header row is found automatically (the row containing `Finish Name`); headers match exactly or by prefix, so long factory headers such as `Price USD / piece — 14oz mug MOQ: 1,000 pcs` still map.
+The factory dump (private R2 `core-home-finish-source`) also holds the older Plastic `261009` under `Plastic/OLD/`. See [14 — Visualize parity](14-solidworks-visualize-parity.md#which-sheets-the-app-uses-vs-the-newest-in-the-dump).
+
+Sources can be `.xlsx` workbooks or text exports of them (`.xlsx.txt`: `## Sheet: <name>` sections with tab-separated rows). The header row is found automatically (the row containing `Finish Name`); headers match exactly or by prefix (graphic columns also ignore a trailing "(✓ if the technique can be applied…)" hint), so long factory headers such as `Price USD / piece — 14oz mug MOQ: 1,000 pcs` still map.
+
+## Prices the factory has not sent yet
+
+A source with `"keepEstimatesWhenPending": true` (Glass) keeps the band the catalog already shows when the sheet has no cost band ("Pending price"), and adds `costNote: "Internal estimate; factory price pending."` (shown as the cost tooltip and a "Cost note" row). A band in the sheet always wins, so the estimates disappear on the first priced import.
 
 ## Factory updates that came by email
 

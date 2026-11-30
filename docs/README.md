@@ -28,6 +28,7 @@ Internal documentation for the **Render Portal / Finish Library**: why it exists
 | [11](11-3d-materials-primer.md) | 3D and materials primer | Everyone — *meshes, zones, PBR, glossary* |
 | [12](12-database-multi-material.md) | Database and multi-material catalog | WD, IT, PD — *xlsx tabs, D1 phases, schema* |
 | [13](13-3d-preview-pipeline.md) | 3D preview and model upload | WD, ID — *GLTF stages, zone map, R2* |
+| [14](14-solidworks-visualize-parity.md) | Matching SOLIDWORKS Visualize | ID, IT, WD — *Visualize export checklist, Finish Library source folder, inventory* |
 | [phased-deployment](phased-deployment.md) | Phased deployment | WD, IT — *Pages → Worker → production* |
 
 **Supplementary guides**

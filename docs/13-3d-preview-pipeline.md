@@ -230,6 +230,7 @@ Graphic application selection drives **decals** or normal maps on `logo` zone me
 - Schema and R2 paths: [12 — Database and multi-material](12-database-multi-material.md)
 - System diagram: [04 — Architecture](04-architecture.md)
 - Milestones: [10 — Roadmap](10-roadmap-and-status.md)
+- Matching the team's SOLIDWORKS Visualize renders + Finish Library source folder: [14 — Visualize parity](14-solidworks-visualize-parity.md)
 
 ---
 

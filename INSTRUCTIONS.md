@@ -41,6 +41,21 @@ Rollout branches: `chore/infra-01-api-token` → `…-07-ci` (merge to `main` in
 - [ ] **Animated Projects dashboard** (same branch, draft PR): GSAP + SplitText entrance, count-up summary tiles, staggered rows, Lenis smooth scroll; respects reduced motion. GD to review feel / timing
 - [ ] Standards page on narrow screens (< ~600px): the horizontal type list widens the grid so finish sections overflow right (pre-existing; `library.css` `.library-layout`)
 
+### Open — SOLIDWORKS Visualize parity + Finish Library folder (branch `claude/determined-brown-lqo2ve`)
+
+See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
+
+- [x] Stage A: `npm run library:inventory` — read-only scan of the Finish Library dump, from a folder or an R2 listing (types, materials, sensitivity, finish matches, coverage) → `data/private/library-inventory.json` (git-ignored; client names redacted)
+- [x] Factory dump uploaded to private R2 `core-home-finish-source/Finish_Library/` (Cursor, via rclone); Box access removed from the cloud environment
+- [x] Inventory run on the R2 listing (124 files, ~4.0 GB, 20 client-tagged, 16 duplicated); manifest in `data/private/` + uploaded to the bucket as `Finish_Library/_inventory.json`
+- [x] Glass `260923` imported as factory-confirmed (revert if GD sends an update); internal price bands kept as estimates until the factory prices glass
+- [x] Plastic `261030` imported (replaces `261009`); email cost-band `factoryUpdates` kept
+- [ ] GD: which stainless Chicago sheet is the master (`May19` sits at the top level but is older than the archived `Oct27`; `Nov17_needsfactoryrevision` is newest)
+- [ ] GD (Jacinta / Maria): sign off the `Finish_Library/v2/` layout (ch. 14), then copy, don't move; keep one copy of the 16 duplicated files (~883 MB)
+- [ ] ID / IT: export one hero product from Visualize per the chapter 14 checklist (GLB with named parts, HDRI + settings, camera, exposure, appearances, 3–5 reference renders)
+- [ ] Stage B: upload web-ready files to R2 `library/<material>/…`; per-finish asset records
+- [ ] Stage C/D: load the team's GLB, HDRI and camera in `product-stage-3d.js`; calibrate against reference renders on `/render-qa.html`
+
 ### Catalog + 3D milestones (see project book ch. 11–13)
 
 | ID | Task | Chapter |
