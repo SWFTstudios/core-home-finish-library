@@ -219,6 +219,8 @@ export function isIgnored(relPath) {
   const lower = file.toLowerCase();
   if (IGNORED_NAMES.has(lower)) return true;
   if (lower.startsWith("~$") || lower.startsWith("._")) return true;
+  // Manifests written into the dump itself (_remote-manifest.json, _inventory.json)
+  if (dirs.length === 0 && lower.startsWith("_") && lower.endsWith(".json")) return true;
   return dirs.some((d) => d === "__MACOSX" || d.startsWith("."));
 }
 
@@ -279,20 +281,30 @@ export function classifyFile(relPath, finishes = []) {
 
 const VARIANT_SUFFIX = /^(\d+|v\d+|front|back|side|top|hero)$/;
 
+/**
+ * With no material known, a name only counts when exactly one material has a
+ * finish by that name ("Iridescent" exists for several materials, so a factory
+ * colour-chart photo of it is left unmatched).
+ */
 function finishByTokens(t, material, finishes) {
   const candidates = new Set([t.join("-")]);
   // Also try without a trailing variant / view word (`matte-glaze-02`, `…-front`).
   if (t.length > 1 && VARIANT_SUFFIX.test(t.at(-1))) candidates.add(t.slice(0, -1).join("-"));
+  const hits = [];
   for (const finish of finishes) {
     if (material && finish.materialSlug !== material) continue;
     const bare = finish.slug.startsWith(`${finish.materialSlug}-`)
       ? finish.slug.slice(finish.materialSlug.length + 1)
       : finish.slug;
     for (const c of candidates) {
-      if (c && (c === finish.slug || c === bare || c === slugify(finish.name))) return finish.slug;
+      if (c && (c === finish.slug || c === bare || c === slugify(finish.name))) {
+        if (material) return finish.slug;
+        hits.push(finish);
+        break;
+      }
     }
   }
-  return null;
+  return new Set(hits.map((f) => f.materialSlug)).size === 1 ? hits[0].slug : null;
 }
 
 /**
@@ -311,6 +323,47 @@ export function matchFinish(relPath, material, finishes) {
   if (whole) return whole;
   const { role, rest } = splitMapSuffix(t);
   return role ? finishByTokens(rest, material, finishes) : null;
+}
+
+const dirOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+
+/**
+ * A folder whose own files are mostly client material is client material as a
+ * whole: a supplier guide filed with a client's brand guides inherits the tag.
+ */
+function markClientFolders(entries) {
+  const byDir = new Map();
+  for (const e of entries) {
+    const d = dirOf(e.path);
+    if (!byDir.has(d)) byDir.set(d, []);
+    byDir.get(d).push(e);
+  }
+  for (const [dir, files] of byDir) {
+    if (!dir) continue;
+    const client = files.filter((e) => e.sensitivity === "client").length;
+    if (client * 2 > files.length) for (const e of files) e.sensitivity = "client";
+  }
+}
+
+/** Name for spotting copies: lowercase, without " 1", " (1)" or " copy" before the extension. */
+function copyKey(p) {
+  const file = p.slice(p.lastIndexOf("/") + 1).toLowerCase();
+  return file.replace(/(\s+\(\d+\)|\s+\d+|\s+copy)(?=\.[^.]+$)/, "");
+}
+
+/** Files stored more than once (same size, same name up to a copy suffix), largest first. */
+function findDuplicates(entries) {
+  const groups = new Map();
+  for (const e of entries) {
+    if (!e.size) continue;
+    const key = `${e.size}|${copyKey(e.path)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e.path);
+  }
+  return [...groups.entries()]
+    .filter(([, paths]) => paths.length > 1)
+    .map(([key, paths]) => ({ size: Number(key.split("|")[0]), paths }))
+    .sort((a, b) => b.size - a.size);
 }
 
 /**
@@ -344,6 +397,7 @@ export function buildInventory(files, finishes) {
     });
   }
   entries.sort((a, b) => a.path.localeCompare(b.path));
+  markClientFolders(entries);
 
   const byGroup = {};
   const byMaterial = {};
@@ -373,6 +427,7 @@ export function buildInventory(files, finishes) {
     byMaterial,
     bySensitivity,
     finishCoverage: coverage,
+    duplicates: findDuplicates(entries),
     unmatchedAppearances: entries
       .filter((e) => !e.finish && ["visualize_appearance", "solidworks_appearance", "material_scan"].includes(e.kind))
       .map((e) => e.path),

@@ -118,3 +118,49 @@ test("client names are redacted and client documents are tagged", () => {
 test("silicone is recognised even though it is not a catalog material yet", () => {
   assert.equal(detectMaterial("Silicone/Artwork application.boxnote"), "silicone");
 });
+
+test("with no material, a finish name shared by several materials is not matched", () => {
+  const finishes = [
+    ...FINISHES,
+    { slug: "ceramic-iridescent", name: "Iridescent", materialSlug: "ceramic" },
+    { slug: "glass-iridescent", name: "Iridescent", materialSlug: "glass" },
+  ];
+  assert.equal(matchFinish("Factory catalogs/Colour Catalogue/Iridescent.jpg", null, finishes), null);
+  assert.equal(matchFinish("Factory catalogs/Colour Catalogue/Metal Plating.png", null, finishes), "glass-metal-plating");
+  assert.equal(matchFinish("Glass/Iridescent.jpg", "glass", finishes), "glass-iridescent");
+});
+
+test("a folder that is mostly client material is client as a whole", () => {
+  const inv = buildInventory(
+    [
+      { path: "Cheat sheet/Support/Client brief A.pdf", size: 1 },
+      { path: "Cheat sheet/Support/Client brief B.pdf", size: 1 },
+      { path: "Cheat sheet/Support/Production guide.pdf", size: 1 },
+      { path: "Ceramic/Support/Factory notes.pdf", size: 1 },
+    ],
+    FINISHES,
+  );
+  const tag = Object.fromEntries(inv.files.map((f) => [f.path.split("/").pop(), f.sensitivity]));
+  assert.equal(tag["Production guide.pdf"], "client");
+  assert.equal(tag["Factory notes.pdf"], "internal");
+});
+
+test("copies stored in two places are reported, largest first", () => {
+  const inv = buildInventory(
+    [
+      { path: "Stainless_Steel/Videos/Ombre_Painting.mp4", size: 900 },
+      { path: "Shared/Video_Ref/Ombre_Painting.mp4", size: 900 },
+      { path: "Stainless_Steel/Sheet_May19.xlsx", size: 500 },
+      { path: "Stainless_Steel/OLD/Sheet_May19 1.xlsx", size: 500 },
+      { path: "Stainless_Steel/Sheet_Oct27.xlsx", size: 500 },
+      { path: "_remote-manifest.json", size: 10 },
+    ],
+    FINISHES,
+  );
+  assert.deepEqual(
+    inv.duplicates.map((d) => d.paths.length),
+    [2, 2],
+  );
+  assert.equal(inv.duplicates[0].size, 900);
+  assert.equal(inv.totals.ignored, 1, "root manifest skipped");
+});

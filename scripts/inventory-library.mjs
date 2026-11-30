@@ -97,6 +97,10 @@ console.log("\nCatalog finishes with at least one matching file");
 for (const [m, c] of Object.entries(inventory.finishCoverage)) {
   console.log(`  ${m.padEnd(24)} ${String(c.withAssets).padStart(3)} / ${c.finishes}`);
 }
+if (inventory.duplicates.length) {
+  const wasted = inventory.duplicates.reduce((sum, d) => sum + d.size * (d.paths.length - 1), 0);
+  console.log(`\n${inventory.duplicates.length} files stored more than once (${mb(wasted)} of copies; see manifest "duplicates").`);
+}
 if (inventory.unmatchedAppearances.length) {
   console.log(`\n${inventory.unmatchedAppearances.length} appearance / material files did not match a catalog finish name (see manifest).`);
 }
