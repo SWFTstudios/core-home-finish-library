@@ -49,7 +49,7 @@ See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
 - [x] Factory dump uploaded to private R2 `core-home-finish-source/Finish_Library/` (Cursor, via rclone); Box access removed from the cloud environment
 - [x] Inventory run on the R2 listing (124 files, ~4.0 GB, 20 client-tagged, 16 duplicated); manifest in `data/private/` + uploaded to the bucket as `Finish_Library/_inventory.json`
 - [x] Glass `260923` imported as factory-confirmed (revert if GD sends an update); internal price bands kept as estimates until the factory prices glass
-- [ ] PD / GD: approve importing Plastic `261030` (replaces `261009`)
+- [x] Plastic `261030` imported (replaces `261009`); email cost-band `factoryUpdates` kept
 - [ ] GD: which stainless Chicago sheet is the master (`May19` sits at the top level but is older than the archived `Oct27`; `Nov17_needsfactoryrevision` is newest)
 - [ ] GD (Jacinta / Maria): sign off the `Finish_Library/v2/` layout (ch. 14), then copy, don't move; keep one copy of the 16 duplicated files (~883 MB)
 - [ ] ID / IT: export one hero product from Visualize per the chapter 14 checklist (GLB with named parts, HDRI + settings, camera, exposure, appearances, 3–5 reference renders)

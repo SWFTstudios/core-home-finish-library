@@ -126,7 +126,7 @@ rclone copy ./Finish_Library r2:core-home-finish-source/Finish_Library --progres
 |----------|--------------------------------------------------|--------------------|--------|
 | Ceramic | `Finish_Library_Ceramic_260922` (text export) | `Finish_Library_Ceramic_260922.xlsx` | Same sheet: no change |
 | Glass | **`Finish_Library_Glass_260923.xlsx`**, tab `Glass` | same | **Imported 2026-11-30** as factory-confirmed (for now; revert if GD sends an update). The factory sheet says "Pending price", so the earlier internal `$`–`$$$$` bands stay, labelled *Internal estimate; factory price pending* (`keepEstimatesWhenPending`). Graphic compatibility matches the draft exactly |
-| Plastic | `Finish_Library_Plastic_261009` | `Finish_Library_Plastic_261030.xlsx` | Newer sheet: **import when PD / GD approve**; check the `factoryUpdates` email entries still apply |
+| Plastic | `Finish_Library_Plastic_261009` | `Finish_Library_Plastic_261030.xlsx` | **Imported 2026-11-30** (PD/GD approved via Cursor). Email `factoryUpdates` for High-Gloss / Dull/Textured / Pearlescent still apply for cost bands; sheet now carries the mould-finish wording for High-Gloss and Dull/Textured |
 | Stainless steel | `Finish_Library_Stainless_Steel_261117_pending_factory_review` | Chicago 2026 (`…_JC_Nov17_needsfactoryrevision`) | Keep `pending_factory_review` until the factory answers; GD to confirm the master file (see findings) |
 | Silicone | none | no sheet | Stays "coming soon" |
 
@@ -203,7 +203,7 @@ Matching rules live in [`scripts/lib/library-inventory.mjs`](../scripts/lib/libr
 | Stage | What | Status |
 |-------|------|--------|
 | **A — Organise** | Inventory script, dump map + sensitivity, duplicates, `v2/` layout, sheet supersession, Visualize export checklist | Inventory done on the R2 dump; `v2/` waits on GD sign-off |
-| **B — Connect** | Glass sheet imported; Plastic `261030` after approval; upload web-ready files to R2 (`library/<material>/…`); record them per finish (new `finish_assets` table or catalog fields); convert `.svap` values to overrides | Next — needs the real folder |
+| **B — Connect** | Glass sheet imported; Plastic `261030` imported; upload web-ready files to R2 (`library/<material>/…`); record them per finish (new `finish_assets` table or catalog fields); convert `.svap` values to overrides | Next — Visualize / KeyShot hero package + GD `v2/` sign-off |
 | **C — Match the studio** | Vendor `GLTFLoader` + `HDRLoader` / `EXRLoader`; load the team's HDRI, camera and tone mapping into [`product-stage-3d.js`](../public/js/product-stage-3d.js); swap the traced mug for its GLB ([13 — Stage 2](13-3d-preview-pipeline.md)) | After B for one product |
 | **D — Calibrate** | Visualize reference render beside the web render on `/render-qa.html`; tune exposure and per-finish overrides until they match | With C |
 | **E — Roll out** | Remaining products and materials; optional path-traced "HD still" | After D signs off |
