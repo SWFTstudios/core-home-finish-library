@@ -76,6 +76,20 @@ export function resolveAccess(
   return Object.hasOwn(access, viewer.department) ? access[viewer.department] : null;
 }
 
+/**
+ * Like resolveAccess, but a draft is private to its preparer (and Admins) until it is submitted,
+ * whatever the department access says.
+ */
+export function resolveRequestAccess(
+  viewer: Viewer,
+  requestedBy: string | null,
+  status: string | null,
+  access: AccessMap,
+): AccessLevel | null {
+  if (status === "Draft" && !canManageAccess(viewer, requestedBy)) return null;
+  return resolveAccess(viewer, requestedBy, access);
+}
+
 /** Only the preparer and Admins may change who has access. */
 export function canManageAccess(viewer: Viewer, requestedBy: string | null): boolean {
   return viewer.team === "Admin" || (requestedBy !== null && requestedBy === viewer.id);

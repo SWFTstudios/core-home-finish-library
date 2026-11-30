@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phase 0 (this spec). No app code has changed yet.
+**Status:** Phase 0 (this spec) and Phase 1 (data model and API) are built. No pages use the v2 API yet; the PD form is Phase 3.
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -169,6 +169,15 @@ These adjust the build plan where the code says something different. Phase 1 fol
 7. **Item routes live in a new module** (`src/request-items.ts`) that `handleRequestsApi` calls after it has resolved the request and the viewer's level, so access is checked in one place.
 8. **Page routes need a Worker rewrite.** Assets use `html_handling: "none"`, so `/requests/:id` and `/requests/:id/items/:itemId` must be rewritten in `src/index.ts` to one static shell (for example `public/requests/index.html`).
 9. **"Due soon" changes** from 7 calendar days to 3 business days in Phase 5, as the build plan asks. `summarizeRequests` is pure and already tested, so the change is a test update.
+
+### Settled while building phase 1
+
+- **A draft leaves `Draft` only by being submitted**, so nobody can skip the submit check by jumping to `In Progress`. Only the preparer or an Admin can move a request back to `Draft`.
+- **The one-product form still submits directly.** `/request.html` posts `status: "Submitted"` with `finishes`; that path keeps working, isn't checked against the v2 rules, and creates one item the way the backfill does. It goes away when phase 3 replaces the form.
+- **Phase 1 records legacy server paths as files** (`POST /api/requests/:id/assets` with `legacy_path`), so a request can be submitted before uploads exist. Phase 2 adds uploads to the same route.
+- **Follow-ups outlive their item:** deleting an item unlinks its follow-ups instead of deleting them.
+- **Duplicates share files.** A duplicated item gets new file rows that point at the same stored file, so phase 2 must only delete a file from R2 when no row still points at it.
+- **Route tests run on Node's built-in SQLite** ([`test/helpers/d1-sqlite.ts`](../test/helpers/d1-sqlite.ts)) with the real `schema.sql` and migrations, so `src/` imports use `.ts` extensions (`allowImportingTsExtensions` in `tsconfig.json`).
 
 ---
 

@@ -44,6 +44,16 @@ erDiagram
   finishes ||--o{ finish_graphic_compat : supports
   graphic_application_types ||--o{ finish_graphic_compat : defines
   render_requests ||--o{ renders : deliverables
+  render_requests ||--o{ request_access : access
+  render_requests ||--o{ request_comments : comments
+  render_requests ||--o{ request_palette : palette
+  render_requests ||--o{ request_items : items
+  render_requests ||--o{ request_assets : files
+  render_requests ||--o{ request_followups : followups
+  request_items ||--o{ request_variants : colorways
+  request_variants ||--o{ request_variant_parts : parts
+  profiles ||--o{ folders : owns
+  folders ||--o{ folder_items : looks
 
   material_types {
     text id PK
@@ -110,9 +120,28 @@ Junction: which graphic applications each finish supports (`compatible = 1`).
 
 Team membership tied to signed-in `@corehome.com` email (`PD`, `ID`, `GD`, `Admin`).
 
-### `render_requests` / `request_finishes` / `renders`
+### `render_requests` and what hangs off it
 
-PD specs and ID deliverables. `request_finishes.zone` (e.g. `body`, `logo`) will align with `product_model_zones.zone_key` when 3D zone preview ships — [13 — 3D preview pipeline](13-3d-preview-pipeline.md).
+A render request is one program (a line review, a meeting) with many items. Full model, field map and phases: [15 — Render request v2](15-render-request-v2.md). Migrations: [`004_request_access.sql`](../migrations/004_request_access.sql), [`005_folders.sql`](../migrations/005_folders.sql), [`006_render_request_v2.sql`](../migrations/006_render_request_v2.sql).
+
+| Table | Holds |
+|-------|-------|
+| `render_requests` | The header: `title` (program name), `account`, `meeting_date`, `deadline` (due date), `round`, `default_brand`, `packaging_brief` (JSON), `status`, `submitted_at`, `archived_at`, `version`, plus `product_type`, `material_slug`, `graphic_id` from one-product requests |
+| `request_palette` | The program palette: name, Pantone code (text), hex, optional finish |
+| `request_items` | One per item: names and numbers, finish and material, arrangement, packaging and dieline, notes, status, assignee |
+| `request_variants` / `request_variant_parts` | Colorways or sets inside an item, and the color of each part (Pantone, palette color, finish or material) |
+| `request_assets` | Item images, references, dielines and delivered renders; uploads (R2 key) or legacy server paths (text only) |
+| `request_followups` | Promised follow-ups such as dielines and translations, with owner and due date |
+| `request_access` | Per department `view` / `comment` / `edit`; `profile_request_access_defaults` holds each preparer's defaults |
+| `request_comments` | Comments on a request |
+| `request_finishes` | The one-product finish selection by zone (`body`, `logo`, `accent`); history only since v2 |
+| `renders` | Delivered files from `POST /api/renders/upload`; folds into `request_assets` in phase 2 |
+
+Allowed values (arrangement, statuses, color kinds) are checked in [`src/render-request-schema.ts`](../src/render-request-schema.ts) rather than with `CHECK` constraints, because SQLite can't change a `CHECK` without rebuilding the table.
+
+### `folders` / `folder_items`
+
+Each person's private saved looks from the configurator (material, body finish, logo finish, graphic), a starting point for render requests.
 
 ### `product_models` / `product_model_zones` (planned)
 

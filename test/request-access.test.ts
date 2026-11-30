@@ -6,6 +6,7 @@ import {
   canManageAccess,
   cleanAccessMap,
   resolveAccess,
+  resolveRequestAccess,
 } from "../src/request-access.ts";
 
 const DEPTS = ["Product Development", "Industrial Design", "Graphic Design", "Sales"];
@@ -63,4 +64,12 @@ test("cleanAccessMap rejects unknown departments, levels and non-objects", () =>
 test("built-in access lets the render teams pick requests up", () => {
   assert.equal(BUILT_IN_ACCESS["Industrial Design"], "edit");
   assert.equal(BUILT_IN_ACCESS.Visualization, "edit");
+});
+
+test("a draft is private to its preparer and Admins, whatever the department access", () => {
+  assert.equal(resolveRequestAccess(owner, "p1", "Draft", access), "edit");
+  assert.equal(resolveRequestAccess(admin, "p1", "Draft", access), "edit");
+  assert.equal(resolveRequestAccess(graphics, "p1", "Draft", access), null);
+  assert.equal(resolveRequestAccess(graphics, "p1", "Submitted", access), "view");
+  assert.equal(resolveRequestAccess(sales, "p1", "Submitted", access), null);
 });
