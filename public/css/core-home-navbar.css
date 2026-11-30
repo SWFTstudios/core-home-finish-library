@@ -57,11 +57,14 @@
 }
 
 .core-home-navbar__wordmark {
-  font-family: var(--lumina-font-display);
-  font-size: 21px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1;
+  /* Official wordmark as a mask so it takes the text colour in both themes. */
+  display: block;
+  width: 64px;
+  aspect-ratio: 58.94 / 26.32;
+  background: currentColor;
+  -webkit-mask: url("/assets/brand/webflow/core-home-wordmark-white.svg") center / contain no-repeat;
+  mask: url("/assets/brand/webflow/core-home-wordmark-white.svg") center / contain no-repeat;
+  transition: background-color 0.2s var(--lumina-ease);
 }
 
 .core-home-navbar__product {
@@ -99,7 +102,7 @@
 }
 
 .core-home-navbar__brand-link:hover .core-home-navbar__wordmark {
-  color: var(--lumina-primary);
+  background: var(--lumina-primary);
 }
 
 .core-home-navbar__nav {
@@ -134,7 +137,7 @@
   right: 0;
   bottom: 2px;
   height: 1px;
-  background: var(--lumina-primary);
+  background: var(--lumina-accent);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.3s var(--lumina-ease);
@@ -170,7 +173,7 @@
   }
 
   .core-home-navbar__wordmark {
-    font-size: 19px;
+    width: 56px;
   }
 }
 

@@ -57,7 +57,7 @@ export function renderCoreHomeNavbarHTML(options = {}) {
   <div class="core-home-navbar__inner">
     <div class="core-home-navbar__brand">
       <a class="core-home-navbar__brand-link" href="/configurator/" aria-label="Core Home Finish Library">
-        <span class="core-home-navbar__wordmark">Core Home</span>
+        <span class="core-home-navbar__wordmark" aria-hidden="true"></span>
         <span class="core-home-navbar__product" aria-hidden="true">Finish Library</span>
         <span class="core-home-navbar__badge" aria-hidden="true">Internal</span>
       </a>

@@ -60,7 +60,7 @@ test("session cookie is HttpOnly, Secure and Lax, and parses back", () => {
 });
 
 test("only the sign-in page and static code are public", () => {
-  for (const p of ["/login/", "/js/auth/login.js", "/css/auth.css", "/assets/brand/core-home-logo.svg", "/api/auth/verify", "/api/health"]) {
+  for (const p of ["/login/", "/js/auth/login.js", "/css/auth.css", "/assets/brand/webflow/core-home-wordmark-black.svg", "/api/auth/verify", "/api/health"]) {
     assert.equal(isPublicPath(p), true, p);
   }
   for (const p of ["/configurator/", "/api/catalog", "/api/catalog.json", "/data/finish-render.json", "/assets/ceramic/thumb.png", "/settings/", "/welcome/"]) {

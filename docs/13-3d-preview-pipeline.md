@@ -69,7 +69,7 @@ Picking a card on the **Graphic Application** shelf puts the logo on the product
 
 | Piece | Location | What it does |
 |-------|----------|--------------|
-| Logo artwork | [`public/assets/brand/core-home-logo.svg`](../public/assets/brand/core-home-logo.svg) | Wordmark traced from the Figma logo (only a raster exists there). Replace it with the official single-colour vector; everything else picks it up. |
+| Logo artwork | [`public/assets/brand/webflow/core-home-wordmark-black.svg`](../public/assets/brand/webflow/core-home-wordmark-black.svg) | Official Core Home vector wordmark (from the corehome.com Webflow site). `LOGO_URL` in `public/js/logo-art.js` points at it; swap it for another single-colour artwork to change every preview. |
 | Badge mask | [`public/js/logo-art.js`](../public/js/logo-art.js) | Disc with the wordmark knocked out; crisp, soft (pad print, enamel) or brushed (hand paint) edges. |
 | Application looks | [`public/js/graphic-application-spec.js`](../public/js/graphic-application-spec.js) | Pure rules per `templateKey`: ink / metal / frost / clay / relief, colour, roughness, metalness, clearcoat, opacity, relief height. Unit-tested; every catalog application has a defined look. |
 | Placement | `badge` in [`product-profiles.js`](../public/js/product-profiles.js) | Diameter (mm) and centre height per product. |
