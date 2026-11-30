@@ -1,5 +1,6 @@
 import { currentProfile, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
 import { isPublicPath, safeNextPath } from "./auth-policy";
+import { handleFoldersApi } from "./folders";
 import { handleRequestsApi } from "./requests";
 
 export interface Env extends AuthEnv {
@@ -299,6 +300,9 @@ async function handleDbApi(
 
   const requestsResponse = await handleRequestsApi(request, env, url, profile);
   if (requestsResponse) return requestsResponse;
+
+  const foldersResponse = await handleFoldersApi(request, env, url, profile);
+  if (foldersResponse) return foldersResponse;
 
   if (request.method === "POST" && url.pathname === "/api/renders/upload") {
     if (!env.RENDERS) {
