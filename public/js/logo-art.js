@@ -3,10 +3,9 @@
  * the "core / HOME" wordmark knocked out (as in the Figma GraphicApplication tiles). It works as a
  * "your logo here" placeholder for all accounts.
  *
- * To use another logo, replace public/assets/brand/core-home-logo.svg (single colour, transparent
- * background); the badge, the 2D / 3D previews and the shelf thumbnails pick it up.
+ * To use another logo, point LOGO_URL at a single-colour artwork on a transparent background; the badge, the 2D / 3D previews and the shelf thumbnails pick it up.
  */
-export const LOGO_URL = "/assets/brand/core-home-logo.svg";
+export const LOGO_URL = "/assets/brand/webflow/core-home-wordmark-black.svg";
 export const MASK_SIZE = 512;
 
 let wordmarkPromise = null;

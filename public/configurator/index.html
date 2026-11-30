@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Finish Library | Core Home</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/webflow/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/brand/webflow/apple-touch-icon.png" />
     <link rel="stylesheet" href="/css/lumina-finish.css" />
     <link rel="stylesheet" href="/css/core-home-navbar.css" />
     <link rel="stylesheet" href="/css/configurator.css" />
@@ -92,7 +94,7 @@
               <p class="specs-notes" id="specs-notes"></p>
             </div>
           </div>
-          <button type="button" class="btn-add-folder" disabled title="Coming soon">
+          <button type="button" id="add-to-folder" class="btn-add-folder" disabled title="Coming soon" aria-haspopup="dialog" aria-expanded="false">
             <svg class="material-symbols-outlined ch-icon" data-icon="add" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5.5v13M5.5 12h13"/></svg>
             Add to Folder
           </button>
@@ -165,12 +167,12 @@
           <div class="app-footer-inner">
             <div class="app-footer-brand">
               <span class="app-brand-title">Core Home</span>
-              <span class="app-footer-copy">© 2026 Product Library. Industrial Precision.</span>
+              <span class="app-footer-copy">Finish Library · Internal use only</span>
             </div>
             <div class="app-footer-links">
-              <a href="#">Terms of Service</a>
-              <a href="#">Privacy Policy</a>
-              <a href="#">Material Standards</a>
+              <a href="/library.html">Material Standards</a>
+              <a href="/dashboard.html">Projects</a>
+              <a href="https://www.corehome.com/" target="_blank" rel="noopener">corehome.com</a>
             </div>
           </div>
         </footer>

@@ -4,25 +4,65 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Projects — Core Home</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/webflow/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/brand/webflow/apple-touch-icon.png" />
     <link rel="stylesheet" href="/css/lumina-finish.css" />
     <link rel="stylesheet" href="/css/core-home-navbar.css" />
     <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/vendor/lenis-1.3.27/lenis.css" />
+    <link rel="stylesheet" href="/css/dashboard.css" />
+    <script>
+      // Hide entrance targets before first paint; dashboard-motion.js reveals them (or removes this class).
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion");
+    </script>
   </head>
   <body class="portal-body">
     <div id="core-home-navbar-mount" data-active="projects"></div>
 
     <main>
-      <section class="hero">
-        <h1>Render requests</h1>
-        <p>
-          Shared source of truth for PD &amp; ID — replace spreadsheet chaos with
-          visual finish selection and versioned render deliverables.
-        </p>
+      <section class="hero dash-hero">
+        <p class="lumina-eyebrow" id="dash-greeting" data-reveal>Projects</p>
+        <h1 data-split>Render requests</h1>
+        <div class="dash-hero__row">
+          <p data-reveal>
+            Shared source of truth for PD &amp; ID — replace spreadsheet chaos with
+            visual finish selection and versioned render deliverables.
+          </p>
+          <a class="btn" href="/configurator/" data-reveal>Start from the library</a>
+        </div>
+        <span class="hero-rule" aria-hidden="true"></span>
       </section>
 
       <div id="page-banner" class="status-banner" hidden></div>
 
-      <section aria-labelledby="requests-heading">
+      <section id="dash-stats" class="dash-stats" aria-label="Request summary">
+        <div class="dash-stat" data-stat="open" data-reveal>
+          <span class="lumina-eyebrow">Open</span>
+          <strong class="dash-stat__value">0</strong>
+          <span class="dash-stat__hint">Draft, submitted or in revision</span>
+          <span class="dash-stat__bar" aria-hidden="true"><span></span></span>
+        </div>
+        <div class="dash-stat" data-stat="inProgress" data-reveal>
+          <span class="lumina-eyebrow">In progress</span>
+          <strong class="dash-stat__value">0</strong>
+          <span class="dash-stat__hint">With the render team</span>
+          <span class="dash-stat__bar" aria-hidden="true"><span></span></span>
+        </div>
+        <div class="dash-stat" data-stat="dueSoon" data-reveal>
+          <span class="lumina-eyebrow">Due soon</span>
+          <strong class="dash-stat__value">0</strong>
+          <span class="dash-stat__hint">Overdue or due within 7 days</span>
+          <span class="dash-stat__bar" aria-hidden="true"><span></span></span>
+        </div>
+        <div class="dash-stat" data-stat="delivered" data-reveal>
+          <span class="lumina-eyebrow">Delivered</span>
+          <strong class="dash-stat__value">0</strong>
+          <span class="dash-stat__hint">Renders handed back</span>
+          <span class="dash-stat__bar" aria-hidden="true"><span></span></span>
+        </div>
+      </section>
+
+      <section aria-labelledby="requests-heading" data-reveal>
         <h2 id="requests-heading" class="visually-hidden">Request list</h2>
         <table class="request-table">
           <thead>
@@ -39,6 +79,9 @@
       </section>
     </main>
 
+    <script defer src="/vendor/gsap-3.15.1/gsap.min.js"></script>
+    <script defer src="/vendor/gsap-3.15.1/SplitText.min.js"></script>
+    <script defer src="/vendor/lenis-1.3.27/lenis.min.js"></script>
     <script type="module" src="/js/portal.js"></script>
     <script src="/js/app.js" type="module"></script>
   </body>

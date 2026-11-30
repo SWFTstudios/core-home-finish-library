@@ -15,7 +15,7 @@ import { loadShellPasses, paintFinish } from "./finish-composite-2d.js";
 import { badgePlacement, surfaceAspect } from "./product-profiles.js";
 import { graphicRenderSpec } from "./graphic-application-spec.js";
 
-const DEFAULT_COLOR = "#c3c6d7";
+const DEFAULT_COLOR = "#d8d1c4";
 const FALLBACK_SRC = "/assets/ss/hero/default-tumbler.svg";
 const MIN_SCALE = 0.65;
 const MAX_SCALE = 1.45;

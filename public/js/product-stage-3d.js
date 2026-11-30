@@ -18,7 +18,7 @@ const VIEW_DIR = new THREE.Vector3(0.62, 0.3, 0.72).normalize();
 
 /** Match `--lumina-background` in lumina-finish.css */
 function themeBackground(theme) {
-  return theme === "dark" ? 0x051424 : 0xf9f9ff;
+  return theme === "dark" ? 0x131210 : 0xf4f1eb;
 }
 
 /**
@@ -131,8 +131,8 @@ export function createProductStage(
       scene.background = bg;
       scene.fog = new THREE.Fog(bg, isDark ? 6 : 7, isDark ? 22 : 24);
     }
-    floorMat.color.setHex(isDark ? 0x081c2e : 0xf4f6fa);
-    platformMat.color.setHex(isDark ? 0x1c2b3c : 0xffffff);
+    floorMat.color.setHex(isDark ? 0x161513 : 0xf2eee7);
+    platformMat.color.setHex(isDark ? 0x26231f : 0xfbf9f5);
     keyLight.intensity = isDark ? 1.2 : 1.4;
     if (grid) {
       scene.remove(grid);
@@ -141,7 +141,7 @@ export function createProductStage(
       grid = null;
     }
     if (showEnvironment) {
-      grid = new THREE.GridHelper(24, 48, isDark ? 0x3d6a8a : 0xd0d8e4, isDark ? 0x1e3348 : 0xe2e8f0);
+      grid = new THREE.GridHelper(24, 48, isDark ? 0x5a5247 : 0xd6cfc2, isDark ? 0x2a2622 : 0xe5dfd4);
       grid.position.y = -0.095;
       for (const m of [grid.material].flat()) {
         m.transparent = true;

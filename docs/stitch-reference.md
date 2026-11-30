@@ -13,6 +13,15 @@ Vendored export from Google Stitch (`stitch_core_home_finish_library`), aligned 
 
 Tokens are implemented in [`public/css/lumina-finish.css`](../public/css/lumina-finish.css).
 
+**Nov 2026 — Core Home "gallery" palette.** The token *names* still follow the Stitch export, but the *values* were restyled for a high-end internal look that matches [corehome.com](https://www.corehome.com/):
+
+| Theme | Surfaces | Ink / accent | Type |
+|-------|----------|--------------|------|
+| Light | Ivory / stone (`#f4f1eb`) | Charcoal ink, bronze accent (`#7a5a2f`) | Newsreader (headings), Geist (UI), JetBrains Mono (codes / ratings) |
+| Dark | Graphite (`#131210`) | Champagne accent (`#d6b88a`) | Same |
+
+New tokens on top of the Stitch set: `--lumina-action` / `--lumina-on-action` / `--lumina-action-hover` (solid call-to-action buttons), `--lumina-font-mono`, `--lumina-tracking-label` (letter-spacing for uppercase labels), `--lumina-shadow-pop`, `--lumina-error*`, `--lumina-success`. The 3D stage background in `public/js/product-stage-3d.js` mirrors `--lumina-background`.
+
 ## Layout reference screens
 
 | File | Purpose |
@@ -39,4 +48,4 @@ Expected Stitch project: **Core Home Finish Library** (`projects/135470504962743
 
 ## Sync
 
-Re-copy from Stitch when GD publishes an updated export. Do not edit `DESIGN.md` in place — replace the folder and re-diff tokens in `lumina-finish.css` if colors change.
+Re-copy from Stitch when GD publishes an updated export. Do not edit `DESIGN.md` in place — replace the folder and re-diff tokens in `lumina-finish.css` if colors change. Re-copying the raw Stitch values would revert the gallery palette above, so diff by intent rather than pasting the export over the file.

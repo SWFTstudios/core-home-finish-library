@@ -36,6 +36,10 @@ Rollout branches: `chore/infra-01-api-token` → `…-07-ci` (merge to `main` in
 
 - [ ] Connect Figma MCP (`.cursor/mcp.json`) and sync finishes from the GD team's Figma library
 - [ ] Render request builder wired to production D1
+- [ ] **Premium internal UI** (committed as `bce121f`; folders work branches off it): gallery palette (ivory / charcoal / bronze, graphite dark mode), Newsreader + Geist type, "Finish Library · Internal" navbar mark — see [stitch-reference.md](docs/stitch-reference.md). GD to review light + dark, then commit / PR
+- [ ] **Folders + render requests** (branch `feature/folders-and-render-requests`, draft PR, in progress): backend done and smoke-tested — `migrations/005_folders.sql`, `src/folders.ts` (owner-only `/api/folders`), requests store `material_slug` / `graphic_id`; `public/js/folder-picker.js` written. Still to do: wire the configurator "Add to Folder" button + richer create-request params, `/folders/` page, request page carry-over (`?material`, `?graphic`) + request detail page, clickable dashboard rows, docs (05, 08). Remote: `npm run db:migrate:folders` before deploying
+- [ ] **Animated Projects dashboard** (same branch, draft PR): GSAP + SplitText entrance, count-up summary tiles, staggered rows, Lenis smooth scroll; respects reduced motion. GD to review feel / timing
+- [ ] Standards page on narrow screens (< ~600px): the horizontal type list widens the grid so finish sections overflow right (pre-existing; `library.css` `.library-layout`)
 
 ### Catalog + 3D milestones (see project book ch. 11–13)
 
@@ -61,7 +65,7 @@ Worktree: `../CORE HOME FINISH LIBRARY-3d` (from `feature/3d-product-render`).
 - [ ] Re-run `npm run render:colors` whenever factory photos or AI images change
 - [ ] Optional: "Render HD still" button (`three-gpu-pathtracer`) for render requests
 - [x] M6: logo graphic applications on the product (2D, 3D, shelf thumbnails)
-- [ ] GD: replace `public/assets/brand/core-home-logo.svg` with the official Core Home vector (current file is traced from the Figma raster)
+- [x] Official Core Home wordmark (`public/assets/brand/webflow/`) in the navbar, sign-in pages and logo graphic applications; traced `core-home-logo.svg` removed. Favicon + apple-touch-icon on every page
 - [ ] GD / PD: check badge size / height per product (`badge` in `public/js/product-profiles.js`) and the look of each application (`public/js/graphic-application-spec.js`)
 
 ### Related PRs

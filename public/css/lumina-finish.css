@@ -1,97 +1,135 @@
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap");
 
-/* Lumina tokens — synced from Stitch MCP export (Finish Library Dashboard) */
+/*
+ * Lumina tokens — Core Home "gallery" palette.
+ * Light: ivory / stone surfaces, charcoal ink, Core Home gold accent (brand deep gold #b1872d).
+ * Dark: graphite surfaces, bright gold accent (brand gold #ebbb53).
+ * Token names follow the original Stitch export so every page picks the palette up unchanged.
+ */
 
-[data-lumina-theme="light"] {
-  --lumina-background: #f9f9ff;
-  --lumina-on-background: #111c2d;
-  --lumina-surface: #f9f9ff;
-  --lumina-surface-dim: #cfdaf2;
-  --lumina-surface-bright: #f9f9ff;
-  --lumina-surface-container-lowest: #ffffff;
-  --lumina-surface-container-low: #f0f3ff;
-  --lumina-surface-container: #e7eeff;
-  --lumina-surface-container-high: #dee8ff;
-  --lumina-surface-container-highest: #d8e3fb;
-  --lumina-surface-variant: #d8e3fb;
-  --lumina-on-surface: #111c2d;
-  --lumina-on-surface-variant: #434655;
-  --lumina-outline: #737686;
-  --lumina-outline-variant: #c3c6d7;
-  --lumina-primary: #004ac6;
-  --lumina-on-primary: #ffffff;
-  --lumina-primary-container: #2563eb;
-  --lumina-on-primary-container: #eeefff;
-  --lumina-primary-fixed-dim: #b4c5ff;
-  --lumina-secondary: #505f76;
-  --lumina-on-secondary: #ffffff;
-  --lumina-secondary-container: #d0e1fb;
-  --lumina-on-secondary-container: #54647a;
-  --lumina-secondary-fixed-dim: #b7c8e1;
-  --lumina-inverse-on-surface: #ecf1ff;
-  --lumina-inverse-surface: #263143;
-  --lumina-font-display: "Hanken Grotesk", system-ui, sans-serif;
-  --lumina-font-title: "Hanken Grotesk", system-ui, sans-serif;
-  --lumina-font-body: Inter, system-ui, sans-serif;
-  --lumina-font-label: Inter, system-ui, sans-serif;
-  --lumina-shadow-header: 0 4px 20px rgba(0, 0, 0, 0.05);
-  --lumina-shadow-card: 0 4px 20px rgba(0, 0, 0, 0.05);
-  --lumina-active-ring: 0 0 0 2px #ffffff, 0 0 0 4px #004ac6;
-  --lumina-hero-bg: #ffffff;
+:root {
+  --lumina-font-display: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --lumina-font-title: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --lumina-font-body: Geist, "Helvetica Neue", system-ui, sans-serif;
+  --lumina-font-label: Geist, "Helvetica Neue", system-ui, sans-serif;
+  --lumina-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Small-caps eyebrow labels (uppercase UI labels) */
+  --lumina-tracking-label: 0.14em;
+  --lumina-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --lumina-margin: 40px;
   --lumina-gutter: 24px;
   --lumina-max-width: 1440px;
-  --lumina-radius-sm: 0.25rem;
-  --lumina-radius-md: 0.5rem;
-  --lumina-radius-lg: 0.75rem;
-  --lumina-radius-xl: 0.75rem;
-  --lumina-radius-2xl: 1rem;
+  --lumina-radius-sm: 2px;
+  --lumina-radius-md: 4px;
+  --lumina-radius-lg: 6px;
+  --lumina-radius-xl: 10px;
+  --lumina-radius-2xl: 14px;
+}
+
+[data-lumina-theme="light"] {
+  color-scheme: light;
+  --lumina-background: #f4f1eb;
+  --lumina-on-background: #1d1b18;
+  --lumina-surface: #f4f1eb;
+  --lumina-surface-dim: #dcd6cb;
+  --lumina-surface-bright: #faf8f4;
+  --lumina-surface-container-lowest: #fcfbf8;
+  --lumina-surface-container-low: #eeeae2;
+  --lumina-surface-container: #e8e3d9;
+  --lumina-surface-container-high: #e1dbcf;
+  --lumina-surface-container-highest: #d9d2c4;
+  --lumina-surface-variant: #e1dbcf;
+  --lumina-on-surface: #1d1b18;
+  --lumina-on-surface-variant: #5e584f;
+  --lumina-outline: #8c8579;
+  --lumina-outline-variant: #d8d1c4;
+  /* Core Home gold. Brand deep gold #b1872d is 2.9:1 on ivory, so text uses a deeper gold (4.8:1). */
+  --lumina-primary: #86651f;
+  --lumina-on-primary: #fcfbf8;
+  --lumina-primary-container: #f5ecd6;
+  --lumina-on-primary-container: #3d2c0c;
+  --lumina-primary-fixed-dim: #c9a24f;
+  /* Decorative only (bars, rules, rings): not for text. */
+  --lumina-accent: #b1872d;
+  --lumina-secondary: #6d675d;
+  --lumina-on-secondary: #fcfbf8;
+  --lumina-secondary-container: #e6e0d4;
+  --lumina-on-secondary-container: #48433c;
+  --lumina-secondary-fixed-dim: #c9c1b3;
+  --lumina-inverse-on-surface: #f4f1eb;
+  --lumina-inverse-surface: #2a2723;
+  /* Solid call-to-action buttons: ink on ivory */
+  --lumina-action: #1d1b18;
+  --lumina-action-hover: #3a352e;
+  --lumina-on-action: #f7f4ee;
+  --lumina-shadow-header: 0 1px 0 rgba(29, 27, 24, 0.04);
+  --lumina-shadow-card: 0 1px 2px rgba(29, 27, 24, 0.04), 0 14px 36px -18px rgba(29, 27, 24, 0.22);
+  --lumina-shadow-pop: 0 24px 60px -24px rgba(29, 27, 24, 0.35);
+  --lumina-active-ring: 0 0 0 2px #fcfbf8, 0 0 0 3.5px #b1872d;
+  --lumina-hero-bg: #fcfbf8;
+  --lumina-error: #9b2c1f;
+  --lumina-error-container: #f6e3dc;
+  --lumina-on-error-container: #5c1a10;
+  --lumina-success: #3f6b45;
 }
 
 [data-lumina-theme="dark"] {
-  --lumina-background: #051424;
-  --lumina-on-background: #d4e4fa;
-  --lumina-surface: #051424;
-  --lumina-surface-dim: #051424;
-  --lumina-surface-bright: #2c3a4c;
-  --lumina-surface-container-lowest: #010f1f;
-  --lumina-surface-container-low: #0d1c2d;
-  --lumina-surface-container: #122131;
-  --lumina-surface-container-high: #1c2b3c;
-  --lumina-surface-container-highest: #273647;
-  --lumina-surface-variant: #273647;
-  --lumina-on-surface: #d4e4fa;
-  --lumina-on-surface-variant: #c3c6d7;
-  --lumina-outline: #8d90a0;
-  --lumina-outline-variant: #434655;
-  --lumina-primary: #b4c5ff;
-  --lumina-on-primary: #002a78;
-  --lumina-primary-container: #2563eb;
-  --lumina-on-primary-container: #eeefff;
-  --lumina-primary-fixed-dim: #b4c5ff;
-  --lumina-secondary: #a4c9ff;
-  --lumina-on-secondary: #00315d;
-  --lumina-secondary-container: #0267b8;
-  --lumina-on-secondary-container: #d6e5ff;
-  --lumina-secondary-fixed-dim: #a4c9ff;
-  --lumina-inverse-on-surface: #233143;
-  --lumina-inverse-surface: #d4e4fa;
-  --lumina-font-display: Geist, system-ui, sans-serif;
-  --lumina-font-title: Geist, system-ui, sans-serif;
-  --lumina-font-body: Inter, system-ui, sans-serif;
-  --lumina-font-label: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: dark;
+  --lumina-background: #131210;
+  --lumina-on-background: #ece7de;
+  --lumina-surface: #131210;
+  --lumina-surface-dim: #0e0d0c;
+  --lumina-surface-bright: #36332e;
+  --lumina-surface-container-lowest: #0e0d0c;
+  --lumina-surface-container-low: #191816;
+  --lumina-surface-container: #1f1d1a;
+  --lumina-surface-container-high: #292622;
+  --lumina-surface-container-highest: #34302b;
+  --lumina-surface-variant: #34302b;
+  --lumina-on-surface: #ece7de;
+  --lumina-on-surface-variant: #b2aa9d;
+  --lumina-outline: #81796d;
+  --lumina-outline-variant: #3a3631;
+  --lumina-primary: #e0b65c;
+  --lumina-on-primary: #2a1f0f;
+  --lumina-primary-container: #3a2c14;
+  --lumina-on-primary-container: #f6e4bd;
+  --lumina-primary-fixed-dim: #e0b65c;
+  --lumina-accent: #ebbb53;
+  --lumina-secondary: #a9a194;
+  --lumina-on-secondary: #23201c;
+  --lumina-secondary-container: #34302b;
+  --lumina-on-secondary-container: #e3dccf;
+  --lumina-secondary-fixed-dim: #a9a194;
+  --lumina-inverse-on-surface: #23201c;
+  --lumina-inverse-surface: #ece7de;
+  /* Solid call-to-action buttons: pale gold on graphite */
+  --lumina-action: #ecdcb6;
+  --lumina-action-hover: #f6ead0;
+  --lumina-on-action: #1b1916;
   --lumina-shadow-header: none;
-  --lumina-shadow-card: none;
-  --lumina-active-ring: 0 0 0 2px #051424, 0 0 0 4px #2563eb;
-  --lumina-hero-bg: #122131;
-  --lumina-margin: 40px;
-  --lumina-gutter: 24px;
-  --lumina-max-width: 1440px;
-  --lumina-radius-sm: 0.125rem;
-  --lumina-radius-md: 0.25rem;
-  --lumina-radius-lg: 0.5rem;
-  --lumina-radius-xl: 0.5rem;
-  --lumina-radius-2xl: 1rem;
+  --lumina-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -20px rgba(0, 0, 0, 0.6);
+  --lumina-shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+  --lumina-active-ring: 0 0 0 2px #131210, 0 0 0 3.5px #e0b65c;
+  --lumina-hero-bg: #1f1d1a;
+  --lumina-error: #f0a493;
+  --lumina-error-container: #4a1d15;
+  --lumina-on-error-container: #fbd9cf;
+  --lumina-success: #9cc7a1;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--lumina-primary) 28%, transparent);
+}
+
+/* Small-caps eyebrow label above section titles, e.g. "Finish Library". */
+.lumina-eyebrow {
+  font-family: var(--lumina-font-label);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+  color: var(--lumina-on-surface-variant);
 }
 
 /* Icons: inline SVG from public/js/icons.js (no icon font). Sized by font-size, coloured by color. */

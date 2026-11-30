@@ -103,6 +103,8 @@ interface RequestRow {
   status: string;
   notes: string | null;
   deadline: string | null;
+  material_slug: string | null;
+  graphic_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -198,8 +200,9 @@ export async function handleRequestsApi(
     const failed = await runBatch(db, [
       db
         .prepare(
-          `INSERT INTO render_requests (id, title, product_type, requested_by, status, notes, deadline)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO render_requests
+             (id, title, product_type, requested_by, status, notes, deadline, material_slug, graphic_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           requestId,
@@ -209,6 +212,8 @@ export async function handleRequestsApi(
           status,
           typeof body?.notes === "string" ? body.notes.trim() || null : null,
           typeof body?.deadline === "string" ? body.deadline || null : null,
+          typeof body?.material_slug === "string" ? body.material_slug.trim() || null : null,
+          typeof body?.graphic_id === "string" ? body.graphic_id.trim() || null : null,
         ),
       ...accessInserts(db, requestId, access),
       ...selectionInserts(db, requestId, selections),
@@ -223,7 +228,14 @@ export async function handleRequestsApi(
   const [, requestId, sub] = match;
 
   const row = await db
-    .prepare("SELECT * FROM render_requests WHERE id = ?")
+    .prepare(
+      `SELECT r.*, p.full_name AS requested_by_name, m.label AS material_label, g.ui_label AS graphic_label
+       FROM render_requests r
+       LEFT JOIN profiles p ON p.id = r.requested_by
+       LEFT JOIN material_types m ON m.slug = r.material_slug
+       LEFT JOIN graphic_application_types g ON g.id = r.graphic_id
+       WHERE r.id = ?`,
+    )
     .bind(requestId)
     .first<RequestRow>();
   const access = row ? await loadAccess(db, requestId) : {};
@@ -234,7 +246,8 @@ export async function handleRequestsApi(
     const [finishes, comments] = await Promise.all([
       db
         .prepare(
-          `SELECT rf.id, rf.finish_id, rf.zone, rf.notes, f.name AS finish_name, f.category
+          `SELECT rf.id, rf.finish_id, rf.zone, rf.notes, f.name AS finish_name, f.category,
+                  f.slug AS finish_slug, f.image_url, f.hex_color, f.material_slug
            FROM request_finishes rf LEFT JOIN finishes f ON f.id = rf.finish_id
            WHERE rf.request_id = ? ORDER BY rf.zone`,
         )

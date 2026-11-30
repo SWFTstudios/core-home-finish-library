@@ -403,7 +403,7 @@ function renderFinishSwatch(finish) {
     img.decoding = "async";
     swatch.appendChild(img);
   } else {
-    swatch.style.background = finish.hexColor || "#c3c6d7";
+    swatch.style.background = finish.hexColor || "#d8d1c4";
   }
   return swatch;
 }
