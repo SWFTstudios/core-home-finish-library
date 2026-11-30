@@ -1,0 +1,147 @@
+/* Projects dashboard: hero, summary tiles and request table polish. Motion lives in /js/dashboard-motion.js. */
+
+/* Hidden until the entrance timeline runs. If the script never runs, they still appear after 3s. */
+.motion [data-reveal],
+.motion [data-split] {
+  visibility: hidden;
+  animation: dash-reveal-failsafe 0s linear 3s forwards;
+}
+
+@keyframes dash-reveal-failsafe {
+  to {
+    visibility: visible;
+  }
+}
+
+.dash-hero {
+  position: relative;
+  border-bottom: none;
+}
+
+.dash-hero h1 {
+  font-size: clamp(2.4rem, 5vw, 3.75rem);
+}
+
+.dash-hero h1 .word,
+.dash-hero h1 [class*="-mask"] {
+  padding-bottom: 0.06em;
+}
+
+.dash-hero__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.portal-body main a.btn {
+  display: inline-flex;
+  align-items: center;
+  color: var(--lumina-on-action);
+  text-decoration: none;
+}
+
+.portal-body main a.btn:hover {
+  background: var(--lumina-action-hover);
+  border-color: var(--lumina-action-hover);
+}
+
+.hero-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--lumina-outline-variant);
+}
+
+.dash-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.dash-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.1rem 1.15rem 1.3rem;
+  background: var(--lumina-surface-container-lowest);
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-xl);
+  overflow: hidden;
+  transition:
+    border-color 0.3s var(--lumina-ease),
+    box-shadow 0.3s var(--lumina-ease);
+}
+
+.dash-stat:hover {
+  border-color: color-mix(in srgb, var(--lumina-primary) 45%, var(--lumina-outline-variant));
+  box-shadow: var(--lumina-shadow-pop);
+}
+
+.dash-stat__value {
+  font-family: var(--lumina-font-display);
+  font-size: clamp(2rem, 3.5vw, 2.75rem);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--lumina-on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-stat__hint {
+  font-size: 0.8rem;
+  color: var(--lumina-on-surface-variant);
+}
+
+.dash-stat__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--lumina-surface-container-low);
+}
+
+.dash-stat__bar span {
+  display: block;
+  height: 100%;
+  background: var(--lumina-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.request-table tbody tr {
+  transition: background-color 0.25s var(--lumina-ease);
+}
+
+.request-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--lumina-primary-container) 45%, transparent);
+}
+
+.request-table tbody tr td:first-child {
+  font-weight: 500;
+}
+
+.request-table .status-pill,
+.request-table td:nth-child(4) {
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .dash-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .request-table th:nth-child(5),
+  .request-table td:nth-child(5),
+  .request-table th:nth-child(2),
+  .request-table td:nth-child(2) {
+    display: none;
+  }
+}

@@ -1,4 +1,7 @@
+import { initDashboardMotion, renderStats, revealRows } from "./dashboard-motion.js";
+import { greetingFor, summarizeRequests } from "./dashboard-stats.js";
 import { loadAccessDefaults, readAccessEditor, renderAccessEditor } from "./request-access-ui.js";
+import { firstName, getMe } from "./session.js";
 
 const API = "/api";
 
@@ -99,6 +102,7 @@ async function loadRequests(tableBody) {
     `;
     tableBody.appendChild(tr);
   }
+  return requests;
 }
 
 function bindRequestPage() {
@@ -185,7 +189,20 @@ function bindRequestPage() {
 function bindDashboardPage() {
   const tbody = document.getElementById("requests-body");
   if (!tbody) return;
-  loadRequests(tbody).catch(showError);
+  initDashboardMotion();
+  getMe()
+    .then((profile) => {
+      const name = firstName(profile);
+      const el = document.getElementById("dash-greeting");
+      if (el && name) el.textContent = `${greetingFor()}, ${name}`;
+    })
+    .catch(() => {});
+  loadRequests(tbody)
+    .then((requests) => {
+      renderStats(document.getElementById("dash-stats"), summarizeRequests(requests ?? []));
+      revealRows([...tbody.querySelectorAll("tr")]);
+    })
+    .catch(showError);
 }
 
 /** Assign each selected finish a zone: configurator zones first, then body, logo and accents. */

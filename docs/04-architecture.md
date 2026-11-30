@@ -14,6 +14,7 @@
 |-------|------------|----------|
 | Frontend | HTML, CSS, vanilla JavaScript | `public/` |
 | 3D preview | Three.js (ESM via import map) | `public/js/configurator-preview-3d.js` |
+| Dashboard motion | GSAP 3.15 + SplitText, Lenis 1.3 smooth scroll (vendored in `public/vendor/`, classic scripts); off under `prefers-reduced-motion` | `public/js/dashboard-motion.js` |
 | API | Cloudflare Workers (TypeScript) | `src/index.ts` |
 | Database | Cloudflare D1 (SQLite) | `schema.sql`, binding `DB` |
 | File storage | Cloudflare R2 | binding `RENDERS` |
