@@ -53,3 +53,5 @@ docs/factory/
 # Finish Library source folder (SOLIDWORKS / Visualize exports). Large binaries live in R2,
 # not git; scan it with npm run library:inventory. See docs/14-solidworks-visualize-parity.md
 finish-library-source/
+# Inventory manifests list client-brief file names: keep them out of this public repo
+data/private/

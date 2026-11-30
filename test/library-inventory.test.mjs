@@ -6,6 +6,8 @@ import {
   detectMaterial,
   isIgnored,
   matchFinish,
+  redactPath,
+  sensitivity,
   textureRole,
 } from "../scripts/lib/library-inventory.mjs";
 
@@ -93,4 +95,26 @@ test("inventory totals, groups and per-finish coverage", () => {
   assert.deepEqual(inv.finishCoverage.stainless_steel.missing, ["high-gloss", "semi-matte-metallic"]);
   assert.deepEqual(inv.unmatchedAppearances, ["Steel/Unknown Finish.svap"]);
   assert.equal(inv.files.find((f) => f.path.endsWith("_normal.png")).finish, "ceramic-matte-glaze");
+});
+
+test("client names are redacted and client documents are tagged", () => {
+  assert.equal(
+    redactPath("!!_Graphics_CheatSheet/Graphics_CheatSheet_SBX_260902.xlsx"),
+    "!!_Graphics_CheatSheet/Graphics_CheatSheet_[client]_260902.xlsx",
+  );
+  assert.equal(redactPath("Ceramic/Support_documents/Starbucks past briefs/a.pdf"), "Ceramic/Support_documents/[client] past briefs/a.pdf");
+  assert.equal(sensitivity("Ceramic/Support_documents/Starbucks/a.pdf"), "client");
+  assert.equal(sensitivity("Ceramic/Support_documents/Past briefs/a.pdf"), "client");
+  assert.equal(sensitivity("Ceramic/Finish_Library_Ceramic_260922.xlsx"), "internal");
+  // "sbx" only as a whole word
+  assert.equal(redactPath("Glass/sbxtra.png"), "Glass/sbxtra.png");
+
+  const inv = buildInventory([{ path: "Ceramic/Starbucks brief.pdf", size: 1 }], FINISHES);
+  assert.equal(inv.files[0].path, "Ceramic/[client] brief.pdf");
+  assert.deepEqual(inv.bySensitivity, { client: 1 });
+  assert.ok(!JSON.stringify(inv).toLowerCase().includes("starbucks"));
+});
+
+test("silicone is recognised even though it is not a catalog material yet", () => {
+  assert.equal(detectMaterial("Silicone/Artwork application.boxnote"), "silicone");
 });

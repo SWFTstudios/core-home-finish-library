@@ -161,7 +161,32 @@ const MATERIAL_TOKENS = {
   tritan: "plastic",
   acrylic: "plastic",
   polypropylene: "plastic",
+  // Not a catalog material yet ("coming soon" in the UI), but the source dump has a folder.
+  silicone: "silicone",
 };
+
+/**
+ * Client names that must not appear in a manifest (same rule as the catalog
+ * importer's BLOCKED_TERMS). The source dump holds client briefs; this repo is public.
+ */
+const CLIENT_TERMS = [/starbucks/gi, /(?<![a-z])sbx(?![a-z])/gi];
+
+/** Folder / file words that mark a file as client-confidential even without a client name. */
+const CLIENT_DOC_TOKENS = new Set(["brief", "briefs", "client", "clients"]);
+
+/** Path with known client names replaced by `[client]`. */
+export function redactPath(relPath) {
+  return CLIENT_TERMS.reduce((p, re) => p.replace(re, "[client]"), String(relPath));
+}
+
+/**
+ * Who may see a file: `client` (client briefs and client-named files, private
+ * bucket only) or `internal` (factory sheets, catalogs, videos; internal tools only).
+ */
+export function sensitivity(relPath) {
+  if (CLIENT_TERMS.some((re) => new RegExp(re.source, "i").test(relPath))) return "client";
+  return tokens(relPath).some((t) => CLIENT_DOC_TOKENS.has(t)) ? "client" : "internal";
+}
 
 const IGNORED_NAMES = new Set([".ds_store", "thumbs.db", "desktop.ini", "icon\r"]);
 
@@ -307,12 +332,22 @@ export function buildInventory(files, finishes) {
     const finish = ["texture_map", "image", "visualize_appearance", "solidworks_appearance", "material_scan"].includes(kind)
       ? matchFinish(relPath, material, finishes)
       : null;
-    entries.push({ path: relPath.replace(/\\/g, "/"), kind, ...(role ? { role } : {}), ext, size, material, finish });
+    entries.push({
+      path: redactPath(relPath.replace(/\\/g, "/")),
+      kind,
+      ...(role ? { role } : {}),
+      ext,
+      size,
+      material,
+      finish,
+      sensitivity: sensitivity(relPath),
+    });
   }
   entries.sort((a, b) => a.path.localeCompare(b.path));
 
   const byGroup = {};
   const byMaterial = {};
+  const bySensitivity = {};
   for (const e of entries) {
     const group = KIND_GROUP[e.kind] ?? "Other";
     byGroup[group] ??= { files: 0, bytes: 0 };
@@ -320,6 +355,7 @@ export function buildInventory(files, finishes) {
     byGroup[group].bytes += e.size;
     const m = e.material ?? "unsorted";
     byMaterial[m] = (byMaterial[m] ?? 0) + 1;
+    bySensitivity[e.sensitivity] = (bySensitivity[e.sensitivity] ?? 0) + 1;
   }
 
   const coverage = {};
@@ -335,6 +371,7 @@ export function buildInventory(files, finishes) {
     totals: { files: entries.length, bytes: entries.reduce((s, e) => s + e.size, 0), ignored },
     byGroup,
     byMaterial,
+    bySensitivity,
     finishCoverage: coverage,
     unmatchedAppearances: entries
       .filter((e) => !e.finish && ["visualize_appearance", "solidworks_appearance", "material_scan"].includes(e.kind))

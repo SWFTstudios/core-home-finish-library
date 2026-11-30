@@ -79,63 +79,121 @@ The finish rules in [`finish-render-spec.js`](../public/js/finish-render-spec.js
 
 ### Where it lives
 
-Large source files (SOLIDWORKS parts, Visualize projects, HDRIs, 4K textures) **do not go in git**: the repo has to stay small enough to clone and deploy. The split:
+The factory dump (about 3.9 GB, 127 files, single files up to ~813 MB) holds factory sheets, client briefs and process videos. It **never goes in git**: this repository is public and GitHub rejects files over 100 MB.
 
 | Kind | Home |
 |------|------|
-| Original source folder (CAD, `.svpj`, `.svap`, raw textures) | Shared drive (SharePoint / OneDrive), as today |
-| Local working copy for scanning | `finish-library-source/` at the repo root (**git-ignored**) |
-| Web-ready files the app loads (GLB, HDRI, compressed textures) | **R2** bucket, under `library/<material>/…` (Stage B) |
-| The manifest of what exists | `data/library-inventory.json` (committed, small) |
+| The dump, as received | Private R2 bucket **`core-home-finish-source`**, prefix `Finish_Library/` (mirrors the folder on WD's Mac) |
+| Reorganised copy (see below) | Same bucket, prefix `Finish_Library/v2/` |
+| The manifest of what exists | `data/private/library-inventory.json` (**git-ignored**); share it by uploading to the bucket as `Finish_Library/_inventory.json` |
+| Sheets the importer reads | `docs/factory/` (git-ignored), downloaded from the bucket |
+| Web-ready files the app loads (GLB, HDRI, compressed textures, finish photos) | Public bucket `core-home-finish-photos`, only after review |
 
-### Recommended folder layout
+**Uploading:** `wrangler r2 object put` handles one file at a time and only up to roughly 300 MB, so the process videos need a multipart client. Use `rclone copy` (or the AWS CLI) with an R2 S3 API token, from the folder that holds `Finish_Library`:
 
-The scanner works on any layout, but this one matches the catalog and makes everything easy to find:
-
-```
-Finish Library/
-  Ceramic/
-    Models/        Mug.SLDPRT, Mug.glb
-    Appearances/   Matte Glaze.svap, …
-    Textures/      Matte Glaze_basecolor.png, Matte Glaze_roughness.png, …
-    Renders/       Matte Glaze.png (Visualize reference renders)
-  Glass/  …
-  Stainless Steel/  …
-  Plastic/  …
-  Lighting/        studio.hdr, studio.svenv
-  Visualize/       Mug Studio.svpj, cameras, packaged projects
+```bash
+rclone copy ./Finish_Library r2:core-home-finish-source/Finish_Library --progress
 ```
 
-Material is read from the deepest folder name that names one (Ceramic, Glass, Stainless Steel / S. Steel / SS, Plastic / Tritan / Acrylic), then from the file name.
+### What is in the dump today (Nov 2026)
+
+| Folder | Contents | Sensitivity |
+|--------|----------|-------------|
+| `Ceramic/` | `Finish_Library_Ceramic_260922.xlsx`; `Support_documents/` (factory info, past client briefs); `Archived/` | Sheet: internal · briefs: **client** |
+| `Glass/` | `Finish_Library_Glass_260923.xlsx` | internal |
+| `Plastic/` | `Finish_Library_Plastic_261030.xlsx` | internal |
+| `Silicone/` | Artwork application note (Box note) | internal |
+| `Stainless_Steel/` | Chicago 2026 sheets (current + "needs factory revision"); `OLD_EXCEL/`; `Videos/` | internal |
+| `!!_Graphics_CheatSheet/` | Graphics cheat sheet made for a client programme (2026-09-02) | **client** |
+| `!!_Innovation/` | Coresun / Tahoe innovation decks | internal |
+| `!!_Supporting Resources/` | Factory catalogs, KeyShot guide, printable areas, process videos, glow / colour-change references | internal |
+
+**Sensitivity levels:** `client`: client briefs and client-named files; private bucket only, never in the app or repo. `internal`: factory sheets, catalogs and videos; private bucket and internal tools. `public-safe`: reviewed finish photos and renders; may go to the public swatch bucket.
+
+### Which sheets the app uses vs. the newest in the dump
+
+| Material | Importer reads today ([template](../data/factory-library-template.json)) | Newest in the dump | Action |
+|----------|--------------------------------------------------|--------------------|--------|
+| Ceramic | `Finish_Library_Ceramic_260922` (text export) | `Finish_Library_Ceramic_260922.xlsx` | Same sheet: no change |
+| Glass | `Finish_Library_Ceramic_Glass_Plastic_v3.xlsx`, tab `Glass` (internal draft) | `Finish_Library_Glass_260923.xlsx` | **Switch** to the dedicated glass sheet; confirm with GD whether the factory has confirmed it |
+| Plastic | `Finish_Library_Plastic_261009` | `Finish_Library_Plastic_261030.xlsx` | **Switch**: newer factory sheet; check the `factoryUpdates` email entries still apply |
+| Stainless steel | `Finish_Library_Stainless_Steel_261117_pending_factory_review` | Chicago 2026 sheets | GD: "still waiting on SS, latest is the Chicago one". Keep `pending_factory_review` until the factory answers |
+| Silicone | none | no sheet | Stays "coming soon" |
+
+### Proposed clean layout (`Finish_Library/v2/`)
+
+Folder names use the app's material slugs, so the importer and scanner match without guesswork. Client material sits in its own folder per material, so it can be locked down separately.
+
+```
+Finish_Library/v2/
+  ceramic/
+    sheets/current/          Finish_Library_Ceramic_260922.xlsx
+    sheets/archive/          (from Archived/)
+    factory-docs/            (factory info from Support_documents/)
+    client/                  (past client briefs)                    client
+  glass/
+    sheets/current/          Finish_Library_Glass_260923.xlsx
+  plastic/
+    sheets/current/          Finish_Library_Plastic_261030.xlsx
+    sheets/archive/          Finish_Library_Plastic_261009.xlsx
+  stainless_steel/
+    sheets/current/          Chicago 2026 (current)
+    sheets/needs-factory-revision/
+    sheets/archive/          (from OLD_EXCEL/)
+    process-videos/
+  silicone/
+    artwork/                 Artwork application note
+  shared/
+    graphics/client/         Graphics cheat sheet                     client
+    innovation/              Coresun, Tahoe decks
+    factory-catalogs/
+    rendering/               KeyShot guide
+    printable-areas/
+    process-videos/
+    effects-reference/       glow, colour-change
+  _inventory.json
+```
+
+Rules: one `current/` sheet per material (older ones move to `archive/`); sheet names keep the `Finish_Library_<Material>_<YYMMDD>` pattern; nothing is deleted, only moved. Copy into `v2/` and leave `Finish_Library/` as received until the team signs off.
 
 ### Step 1 — inventory (read-only)
 
-```bash
-# copy (or sync) the folder into the repo root, then:
-npm run library:inventory
+From the bucket listing (no download; names and sizes are enough):
 
-# or point at it wherever it is:
-npm run library:inventory -- "/Users/you/OneDrive - Core Home/Finish Library"
+```bash
+# rclone (same remote as the upload)
+rclone lsjson -R r2:core-home-finish-source/Finish_Library > /tmp/listing.json
+npm run library:inventory -- --from-list /tmp/listing.json
+
+# or the Cloudflare API (wrangler has object get / put / delete, but no list)
+curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/core-home-finish-source/objects?prefix=Finish_Library/&per_page=1000" \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" > /tmp/listing.json
+npm run library:inventory -- --from-list /tmp/listing.json --prefix Finish_Library/
 ```
 
-[`scripts/inventory-library.mjs`](../scripts/inventory-library.mjs) never moves, renames or uploads anything. It prints a summary and writes `data/library-inventory.json`:
+From a local copy:
 
-- every file sorted into a type — SOLIDWORKS CAD, SOLIDWORKS appearances, Visualize, material scans, web 3D models, HDRI lighting, texture maps (with the channel: base colour, roughness, normal…), renders and photos, documents, spreadsheets;
+```bash
+npm run library:inventory -- "/path/to/Finish_Library"
+```
+
+[`scripts/inventory-library.mjs`](../scripts/inventory-library.mjs) never moves, renames or uploads anything. It prints a summary and writes `data/private/library-inventory.json`:
+
+- every file sorted into a type: SOLIDWORKS CAD, SOLIDWORKS appearances, Visualize, material scans, web 3D models, HDRI lighting, texture maps (with the channel: base colour, roughness, normal…), renders and photos, documents, spreadsheets, video;
 - the material each file belongs to (or `unsorted`);
+- a sensitivity tag (`client` / `internal`), with known client names replaced by `[client]`;
 - the catalog finish it matches, by exact name;
 - **coverage:** how many of each material's catalog finishes have at least one file, and which are missing;
 - appearance files whose names do not match any finish (to rename or add to the catalog).
 
 Matching rules live in [`scripts/lib/library-inventory.mjs`](../scripts/lib/library-inventory.mjs) and are unit-tested in [`test/library-inventory.test.mjs`](../test/library-inventory.test.mjs). A render named exactly like a finish ("High Gloss.png", "Semi-Matte Metallic.png") stays a render, not a texture map.
 
----
-
 ## Stages
 
 | Stage | What | Status |
 |-------|------|--------|
-| **A — Organise** | Inventory script, folder convention, this chapter, Visualize export checklist | In progress |
-| **B — Connect** | Upload web-ready files to R2 (`library/<material>/…`); record them per finish (new `finish_assets` table or catalog fields); convert `.svap` values to overrides | Next — needs the real folder |
+| **A — Organise** | Inventory script, dump map + sensitivity, `v2/` layout, sheet supersession, Visualize export checklist | In progress: waiting on the upload to `core-home-finish-source` |
+| **B — Connect** | Import the newer Glass / Plastic sheets; upload web-ready files to R2 (`library/<material>/…`); record them per finish (new `finish_assets` table or catalog fields); convert `.svap` values to overrides | Next — needs the real folder |
 | **C — Match the studio** | Vendor `GLTFLoader` + `HDRLoader` / `EXRLoader`; load the team's HDRI, camera and tone mapping into [`product-stage-3d.js`](../public/js/product-stage-3d.js); swap the traced mug for its GLB ([13 — Stage 2](13-3d-preview-pipeline.md)) | After B for one product |
 | **D — Calibrate** | Visualize reference render beside the web render on `/render-qa.html`; tune exposure and per-finish overrides until they match | With C |
 | **E — Roll out** | Remaining products and materials; optional path-traced "HD still" | After D signs off |

@@ -45,8 +45,11 @@ Rollout branches: `chore/infra-01-api-token` → `…-07-ci` (merge to `main` in
 
 See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
 
-- [x] Stage A: `npm run library:inventory` — read-only scan of the Finish Library source folder (types, materials, finish matches, coverage) → `data/library-inventory.json`; `finish-library-source/` git-ignored
-- [ ] Run the inventory on the real Finish Library folder and commit `data/library-inventory.json`
+- [x] Stage A: `npm run library:inventory` — read-only scan of the Finish Library dump, from a folder or an R2 listing (types, materials, sensitivity, finish matches, coverage) → `data/private/library-inventory.json` (git-ignored; client names redacted)
+- [ ] WD: finish uploading `~/Downloads/Finish_Library` to private R2 `core-home-finish-source/Finish_Library/` (bucket exists but was **empty** on 2026-11-30; use `rclone` for files over ~300 MB)
+- [ ] Run the inventory on the R2 listing; upload the manifest to the bucket as `Finish_Library/_inventory.json` (not git: the dump holds client briefs)
+- [ ] GD sign-off on the `Finish_Library/v2/` layout (ch. 14), then copy, don't move, the dump into it
+- [ ] Import the newer sheets: Glass `260923` (replaces the v3 draft tab), Plastic `261030` (replaces `261009`); stainless steel stays pending until the factory answers on the Chicago sheet
 - [ ] ID / IT: export one hero product from Visualize per the chapter 14 checklist (GLB with named parts, HDRI + settings, camera, exposure, appearances, 3–5 reference renders)
 - [ ] Stage B: upload web-ready files to R2 `library/<material>/…`; per-finish asset records
 - [ ] Stage C/D: load the team's GLB, HDRI and camera in `product-stage-3d.js`; calibrate against reference renders on `/render-qa.html`
