@@ -108,8 +108,7 @@ rclone copy ./Finish_Library r2:core-home-finish-source/Finish_Library --progres
 | `Stainless_Steel/` | Two Chicago 2026 sheets (`…_May19` and `…_JC_Nov17_needsfactoryrevision`); `OLD_EXCEL/` (`…_JC_Oct27` and a copy of `…_May19`); `Support_documents/` (finishing note + 14 process videos / decks) | internal |
 | `!!_Graphics_CheatSheet/` | Graphics cheat sheet for a client programme + 5 client brand / regulatory guides (the whole folder) | **client** |
 | `!!_Innovation/` | 2 Coresun innovation decks (Tahoe finish) | internal |
-| `!!_Supporting Resources/` | Factory catalogs (3 factories: PDFs, photos, colour charts, 2 STEP models, process videos), colour-change and glow-in-the-dark summaries, hydration material breakdowns, printable-area note, KeyShot export guide, 14 finish process videos / decks, water-decal edge examples | internal |
-| `Supporting_Resources/` | One factory PDF (`In-material-textures.pdf`): renamed on upload and belongs in `!!_Supporting Resources/Factories_Catalogs/SoHome/` | internal |
+| `!!_Supporting Resources/` | Factory catalogs (3 factories: PDFs (incl. `SoHome/In-material textures.pdf`, which the upload had first put in a stray `Supporting_Resources/` folder; moved back 2026-11-30), photos, colour charts, 2 STEP models, process videos), colour-change and glow-in-the-dark summaries, hydration material breakdowns, printable-area note, KeyShot export guide, 14 finish process videos / decks, water-decal edge examples | internal |
 
 **Sensitivity levels:** `client`: client briefs and client-named files; private bucket only, never in the app or repo. `internal`: factory sheets, catalogs and videos; private bucket and internal tools. `public-safe`: reviewed finish photos and renders; may go to the public swatch bucket. The scanner tags `client` from client names and words like *brief*, and tags a whole folder `client` when most of its files are.
 
