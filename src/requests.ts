@@ -17,6 +17,7 @@ import {
   validateForSubmit,
   type Row,
 } from "./render-request-schema.ts";
+import { serveHeaders, typeForMime } from "./request-files.ts";
 import {
   handleRequestChildren,
   loadRequestTree,
@@ -131,7 +132,7 @@ interface RequestRow {
  */
 export async function handleRequestsApi(
   request: Request,
-  env: { DB: D1Database },
+  env: { DB: D1Database; RENDERS?: R2Bucket },
   url: URL,
   profile: SessionProfile,
 ): Promise<Response | null> {
@@ -271,6 +272,13 @@ export async function handleRequestsApi(
     ]);
     if (failed) return failed;
     return json({ id: requestId, status, access }, 201);
+  }
+
+  // ---- A stored file, after the same access check as its request ----
+  const asset = path.match(/^\/api\/assets\/([A-Za-z0-9-]+)$/);
+  if (asset) {
+    if (method !== "GET" && method !== "HEAD") return json({ error: "Method not allowed" }, 405);
+    return serveAsset(request, env, url, profile, asset[1]);
   }
 
   // ---- One request ----
@@ -425,10 +433,64 @@ export async function handleRequestsApi(
   }
 
   if (sub && sub !== "comments" && sub !== "access") {
-    const child = await handleRequestChildren(request, db, { requestId, sub, level, profileId: profile.id });
+    const child = await handleRequestChildren(request, db, {
+      requestId,
+      sub,
+      level,
+      profileId: profile.id,
+      bucket: env.RENDERS,
+    });
     if (child) return child;
     return json({ error: "Not found" }, 404);
   }
 
   return json({ error: "Method not allowed" }, 405);
+}
+
+/**
+ * GET /api/assets/:id (?size=thumb for the thumbnail). Anyone who can view the request can open its
+ * files; everyone else gets 404, as for the request itself.
+ */
+async function serveAsset(
+  request: Request,
+  env: { DB: D1Database; RENDERS?: R2Bucket },
+  url: URL,
+  profile: SessionProfile,
+  assetId: string,
+): Promise<Response> {
+  const notFound = () => json({ error: "File not found" }, 404);
+  const row = await env.DB
+    .prepare(
+      `SELECT a.r2_key, a.thumb_key, a.filename, a.mime, a.request_id, r.requested_by, r.status
+       FROM request_assets a JOIN render_requests r ON r.id = a.request_id WHERE a.id = ?`,
+    )
+    .bind(assetId)
+    .first<{
+      r2_key: string | null;
+      thumb_key: string | null;
+      filename: string | null;
+      mime: string | null;
+      request_id: string;
+      requested_by: string | null;
+      status: string;
+    }>();
+  if (!row) return notFound();
+  const level = resolveRequestAccess(profile, row.requested_by, row.status, await loadAccess(env.DB, row.request_id));
+  if (!level) return notFound();
+
+  const thumb = url.searchParams.get("size") === "thumb";
+  const key = thumb ? row.thumb_key : row.r2_key;
+  if (!key || !env.RENDERS) return notFound();
+  const object = await env.RENDERS.get(key);
+  if (!object) return notFound();
+
+  const filename = row.filename ?? "file";
+  // Thumbnails are always images; the full file is served as the type recorded when it was checked.
+  const type = thumb ? typeForMime(object.httpMetadata?.contentType ?? null, filename) : typeForMime(row.mime, filename);
+  const headers = serveHeaders(type, filename, object.httpEtag);
+  if (request.headers.get("If-None-Match") === object.httpEtag) {
+    return new Response(null, { status: 304, headers });
+  }
+  headers.set("Content-Length", String(object.size));
+  return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }

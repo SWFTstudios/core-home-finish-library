@@ -212,11 +212,22 @@ Part fields: `part`, `color_kind` (`pantone` · `palette` · `finish` · `materi
 
 | Route | What |
 |-------|------|
-| `GET /api/requests/:id/assets` | Request-level files |
-| `POST /api/requests/:id/assets` | Phase 1 records a legacy server path: `{ item_id?, kind, legacy_path }`. Uploads arrive in phase 2 |
-| `DELETE /api/requests/:id/assets/:assetId` | |
+| `GET /api/requests/:id/assets` | Request-level files (item files sit on their item) |
+| `POST /api/requests/:id/assets` | **Upload:** `multipart/form-data` with `file`, `kind`, optional `item_id`, `thumb` (an image), `width`, `height`. **Server path:** JSON `{ item_id?, kind, legacy_path }`. **201** `{ id, asset }` |
+| `DELETE /api/requests/:id/assets/:assetId` | Removes the file; the stored file is deleted once no duplicated item still uses it |
+| `GET /api/assets/:assetId` | The file, after the same access check as its request (404 otherwise). `?size=thumb` for the thumbnail. `HEAD` and `If-None-Match` work |
 
 Kinds: `item_image`, `reference_render`, `reference_graphic`, `stock_example`, `color_story`, `dieline`, `translation`, `delivered_render`.
+
+Upload rules ([`src/request-files.ts`](../src/request-files.ts)):
+
+- PNG, JPG, WebP, PDF, AI or EPS, **checked by the file's first bytes**, not its name or the browser's claim. SVG, HTML and anything else get **415**.
+- Up to 20 MB (**413** over that); thumbnails up to 1 MB and must be images.
+- Needs `edit`; the request's viewers can open files.
+- Stored in R2 (`RENDERS`, `render-portal-files`) at `requests/<request id>/<asset id>.<ext>` and `…-thumb.<ext>`.
+- Served with `Cache-Control: private, max-age=31536000, immutable`, `nosniff` and a sandboxing CSP. Images and PDF open inline; AI, EPS and files without a checked type download.
+
+The browser side, [`public/js/request-files.js`](../public/js/request-files.js), takes drag and drop, paste, the file picker and the phone camera. It resizes images to 2400px with a 480px thumbnail before upload (re-encoding also drops phone location data) and shows legacy server paths as text with a Copy button.
 
 #### Follow-ups
 
@@ -248,21 +259,9 @@ Kinds: `item_image`, `reference_render`, `reference_graphic`, `stock_example`, `
 
 ---
 
-### `POST /api/renders/upload`
+### `POST /api/renders/upload` (retired)
 
-**Auth:** profile with `team` = `ID` or `Admin`. It does not yet check the request or the uploader's access to it; phase 2 folds it into request files ([15](15-render-request-v2.md)).
-
-**Body:** `multipart/form-data`
-
-| Field | Required |
-|-------|----------|
-| `file` | Yes |
-| `request_id` | Yes |
-| `notes` | No |
-
-Stores file in R2 at `renders/{requestId}/{uuid}-{filename}`, inserts `renders` row with next `version`.
-
-**Response:** `201` — `{ "id", "file_url", "version" }`
+Answers **410**. It didn't check the request or the uploader's access. Delivered renders go through `POST /api/requests/:id/assets` with `kind=delivered_render`; renders uploaded the old way were copied into request files by migration `007_request_files.sql`.
 
 ---
 

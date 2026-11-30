@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phase 0 (this spec) and Phase 1 (data model and API) are built. No pages use the v2 API yet; the PD form is Phase 3.
+**Status:** Phases 0 (this spec), 1 (data model and API) and 2 (images and files) are built. No page uses them yet; the PD form is Phase 3, which mounts the file uploader in its item editor.
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -178,6 +178,15 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Follow-ups outlive their item:** deleting an item unlinks its follow-ups instead of deleting them.
 - **Duplicates share files.** A duplicated item gets new file rows that point at the same stored file, so phase 2 must only delete a file from R2 when no row still points at it.
 - **Route tests run on Node's built-in SQLite** ([`test/helpers/d1-sqlite.ts`](../test/helpers/d1-sqlite.ts)) with the real `schema.sql` and migrations, so `src/` imports use `.ts` extensions (`allowImportingTsExtensions` in `tsconfig.json`).
+
+### Settled while building phase 2
+
+- **Files use the existing `RENDERS` bucket** (`render-portal-files`) under `requests/<request id>/`; nothing new to set up.
+- **Types are checked by their first bytes.** SVG is refused outright, because it can carry script.
+- **`POST /api/renders/upload` is retired (410).** No page used it. Migration 007 copies its `renders` rows into `request_assets` as `delivered_render`. Those old files have no checked type, so they download instead of opening in the browser.
+- **The browser re-encodes every image**, not only large ones, so phone photos lose their location data. Images that may be transparent stay WebP (PNG where the browser can't write WebP); photos become JPEG. Pasted images and camera shots, which arrive named "image", get a dated name.
+- **Thumbnails are what lists load.** The full file only loads when someone opens it.
+- **Not tested on a real phone.** The camera and photo picker were checked in a 360px touch emulation, not on a device.
 
 ---
 

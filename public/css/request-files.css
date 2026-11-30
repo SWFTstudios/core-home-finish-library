@@ -1,0 +1,215 @@
+/* Render request files: drop zone, upload queue and file list (public/js/request-files.js).
+   Mobile first; Lumina tokens, so light and dark themes follow the navbar toggle. */
+
+.request-files {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.file-drop {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1.5px dashed var(--lumina-outline);
+  border-radius: var(--lumina-radius-lg);
+  background: var(--lumina-surface-container-lowest);
+  color: var(--lumina-on-surface-variant);
+}
+
+.file-drop:focus-visible {
+  outline: 2px solid var(--lumina-primary);
+  outline-offset: 2px;
+}
+
+.file-drop.is-over {
+  border-color: var(--lumina-primary);
+  background: var(--lumina-primary-container);
+  color: var(--lumina-on-primary-container);
+}
+
+.file-drop__hint {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.file-drop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.file-drop__actions .btn {
+  min-height: 44px;
+}
+
+.file-queue,
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.file-queue:empty {
+  display: none;
+}
+
+.file-queue__row {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--lumina-radius-md);
+  background: var(--lumina-surface-container-low);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.file-queue__row progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--lumina-primary);
+}
+
+.file-queue__row.is-error {
+  background: var(--lumina-error-container);
+  color: var(--lumina-error);
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.file-queue__dismiss,
+.file-row__remove {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.file-queue__dismiss:focus-visible,
+.file-row__remove:focus-visible,
+.file-row__open:focus-visible {
+  outline: 2px solid var(--lumina-primary);
+  outline-offset: 2px;
+}
+
+.file-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-md);
+  background: var(--lumina-surface-container-lowest);
+  min-width: 0;
+}
+
+.file-row__open {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  min-width: 0;
+  color: var(--lumina-on-surface);
+  text-decoration: none;
+}
+
+.file-row__thumb,
+.file-row__badge {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--lumina-radius-sm);
+  background: var(--lumina-surface-container);
+}
+
+.file-row__thumb {
+  object-fit: cover;
+}
+
+.file-row__badge {
+  display: inline-grid;
+  place-items: center;
+  font-family: var(--lumina-font-label);
+  font-size: 0.7rem;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+  color: var(--lumina-on-surface-variant);
+}
+
+.file-row__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.file-row__meta {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: var(--lumina-on-surface-variant);
+}
+
+.file-row__meta:empty {
+  display: none;
+}
+
+/* A legacy server path: text to copy, never a link. */
+.file-row:has(.file-row__path) {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.file-row__path {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.file-row__path code {
+  font-family: var(--lumina-font-mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.file-row__note {
+  font-size: 0.75rem;
+  color: var(--lumina-on-surface-variant);
+}
+
+.file-row__copy {
+  min-height: 44px;
+}
+
+.file-row:has(.file-row__path) .file-row__copy,
+.file-row:has(.file-row__path) .file-row__remove {
+  grid-column: 2;
+  justify-self: start;
+}
+
+@media (min-width: 600px) {
+  .file-list {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  .file-row:has(.file-row__path) {
+    grid-template-columns: 64px minmax(0, 1fr) auto auto;
+  }
+
+  .file-row:has(.file-row__path) .file-row__copy,
+  .file-row:has(.file-row__path) .file-row__remove {
+    grid-column: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .file-drop {
+    transition: border-color 150ms var(--lumina-ease), background-color 150ms var(--lumina-ease);
+  }
+}
