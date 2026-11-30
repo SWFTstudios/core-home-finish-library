@@ -96,9 +96,10 @@
     },
     {
       "materialSlug": "glass",
-      "file": "docs/Finish_Library_Ceramic_Glass_Plastic_v3.xlsx",
+      "file": "docs/factory/Finish_Library_Glass_260923.xlsx",
       "sheetName": "Glass",
-      "reviewStatus": "internal_draft",
+      "reviewStatus": "factory_confirmed",
+      "keepEstimatesWhenPending": true,
       "carryOverIfMissing": true
     },
     {
@@ -352,7 +353,8 @@
         "sortOrder": 2,
         "headers": [
           "Silk- screen",
-          "Silk Screen"
+          "Silk Screen",
+          "Silk-screen"
         ],
         "prefixes": []
       },
