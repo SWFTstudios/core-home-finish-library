@@ -41,6 +41,16 @@ Rollout branches: `chore/infra-01-api-token` → `…-07-ci` (merge to `main` in
 - [ ] **Animated Projects dashboard** (same branch, draft PR): GSAP + SplitText entrance, count-up summary tiles, staggered rows, Lenis smooth scroll; respects reduced motion. GD to review feel / timing
 - [ ] Standards page on narrow screens (< ~600px): the horizontal type list widens the grid so finish sections overflow right (pre-existing; `library.css` `.library-layout`)
 
+### Open — SOLIDWORKS Visualize parity + Finish Library folder (branch `claude/determined-brown-lqo2ve`)
+
+See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
+
+- [x] Stage A: `npm run library:inventory` — read-only scan of the Finish Library source folder (types, materials, finish matches, coverage) → `data/library-inventory.json`; `finish-library-source/` git-ignored
+- [ ] Run the inventory on the real Finish Library folder and commit `data/library-inventory.json`
+- [ ] ID / IT: export one hero product from Visualize per the chapter 14 checklist (GLB with named parts, HDRI + settings, camera, exposure, appearances, 3–5 reference renders)
+- [ ] Stage B: upload web-ready files to R2 `library/<material>/…`; per-finish asset records
+- [ ] Stage C/D: load the team's GLB, HDRI and camera in `product-stage-3d.js`; calibrate against reference renders on `/render-qa.html`
+
 ### Catalog + 3D milestones (see project book ch. 11–13)
 
 | ID | Task | Chapter |
