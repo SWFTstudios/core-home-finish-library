@@ -95,29 +95,39 @@ The factory dump (about 3.9 GB, 127 files, single files up to ~813 MB) holds fac
 rclone copy ./Finish_Library r2:core-home-finish-source/Finish_Library --progress
 ```
 
-### What is in the dump today (Nov 2026)
+### What is in the dump today (listed from R2, 2026-11-30)
+
+124 files, about 4.0 GB, including Cursor's `CLAUDE_SESSION_HANDOFF.md`. The scanner skips 4 `Thumbs.db` files and the two manifests at the top (`_remote-manifest.json` from the upload, `_inventory.json` from the scanner). Figures from `npm run library:inventory -- --from-list`.
 
 | Folder | Contents | Sensitivity |
 |--------|----------|-------------|
-| `Ceramic/` | `Finish_Library_Ceramic_260922.xlsx`; `Support_documents/` (factory info, past client briefs); `Archived/` | Sheet: internal · briefs: **client** |
+| `Ceramic/` | `Finish_Library_Ceramic_260922.xlsx` (current); `Archived/` (4 older sheets, Aug–Sep 2026); `Support_documents/Factories_documents/` (2 factories); `Support_documents/<client>_pastbriefs_examples/` (14 past client briefs, ~1.9 GB, incl. three PDFs of 360–845 MB) | Sheets, factory docs: internal · briefs: **client** |
 | `Glass/` | `Finish_Library_Glass_260923.xlsx` | internal |
-| `Plastic/` | `Finish_Library_Plastic_261030.xlsx` | internal |
-| `Silicone/` | Artwork application note (Box note) | internal |
-| `Stainless_Steel/` | Chicago 2026 sheets (current + "needs factory revision"); `OLD_EXCEL/`; `Videos/` | internal |
-| `!!_Graphics_CheatSheet/` | Graphics cheat sheet made for a client programme (2026-09-02) | **client** |
-| `!!_Innovation/` | Coresun / Tahoe innovation decks | internal |
-| `!!_Supporting Resources/` | Factory catalogs, KeyShot guide, printable areas, process videos, glow / colour-change references | internal |
+| `Plastic/` | `Finish_Library_Plastic_261030.xlsx`; `OLD/Finish_Library_Plastic_261009.xlsx` | internal |
+| `Silicone/` | Artwork application method (Box note) | internal |
+| `Stainless_Steel/` | Two Chicago 2026 sheets (`…_May19` and `…_JC_Nov17_needsfactoryrevision`); `OLD_EXCEL/` (`…_JC_Oct27` and a copy of `…_May19`); `Support_documents/` (finishing note + 14 process videos / decks) | internal |
+| `!!_Graphics_CheatSheet/` | Graphics cheat sheet for a client programme + 5 client brand / regulatory guides (the whole folder) | **client** |
+| `!!_Innovation/` | 2 Coresun innovation decks (Tahoe finish) | internal |
+| `!!_Supporting Resources/` | Factory catalogs (3 factories: PDFs, photos, colour charts, 2 STEP models, process videos), colour-change and glow-in-the-dark summaries, hydration material breakdowns, printable-area note, KeyShot export guide, 14 finish process videos / decks, water-decal edge examples | internal |
+| `Supporting_Resources/` | One factory PDF (`In-material-textures.pdf`): renamed on upload and belongs in `!!_Supporting Resources/Factories_Catalogs/SoHome/` | internal |
 
-**Sensitivity levels:** `client`: client briefs and client-named files; private bucket only, never in the app or repo. `internal`: factory sheets, catalogs and videos; private bucket and internal tools. `public-safe`: reviewed finish photos and renders; may go to the public swatch bucket.
+**Sensitivity levels:** `client`: client briefs and client-named files; private bucket only, never in the app or repo. `internal`: factory sheets, catalogs and videos; private bucket and internal tools. `public-safe`: reviewed finish photos and renders; may go to the public swatch bucket. The scanner tags `client` from client names and words like *brief*, and tags a whole folder `client` when most of its files are.
+
+### Findings from the real listing
+
+- **About 883 MB is stored twice (16 files).** All 14 process videos / decks in `Stainless_Steel/Support_documents/` are identical to `!!_Supporting Resources/Product_Finish_Video_Ref/`, and so is the hydration finishing note. `Stainless_Steel/OLD_EXCEL/…_May19 1.xlsx` is an exact copy of `…_May19.xlsx`.
+- **Which stainless sheet is current is unclear.** The top-level `…_May19` sheet is *older* than the archived `…_JC_Oct27`, and `…_JC_Nov17_needsfactoryrevision` is the newest. The importer uses the 17 Nov sheet (`pending_factory_review`). GD to confirm which file is the master.
+- **No 3D or render assets yet:** no SOLIDWORKS parts, Visualize projects, GLB or HDRI files. The two STEP files are factory sample models (glass figurines), not the hero products. Coverage against catalog finishes is near zero (one glass factory photo, "Metal Plating", matches by name), so the Visualize exports in the checklist above are still needed.
+- The team also has a **KeyShot** asset export guide (`!!_Supporting Resources/KEYSHOT_exportguide/`). Some renders may come from KeyShot rather than Visualize; the checklist applies to either.
 
 ### Which sheets the app uses vs. the newest in the dump
 
-| Material | Importer reads today ([template](../data/factory-library-template.json)) | Newest in the dump | Action |
+| Material | Importer reads ([template](../data/factory-library-template.json)) | Newest in the dump | Status |
 |----------|--------------------------------------------------|--------------------|--------|
 | Ceramic | `Finish_Library_Ceramic_260922` (text export) | `Finish_Library_Ceramic_260922.xlsx` | Same sheet: no change |
-| Glass | `Finish_Library_Ceramic_Glass_Plastic_v3.xlsx`, tab `Glass` (internal draft) | `Finish_Library_Glass_260923.xlsx` | **Switch** to the dedicated glass sheet; confirm with GD whether the factory has confirmed it |
-| Plastic | `Finish_Library_Plastic_261009` | `Finish_Library_Plastic_261030.xlsx` | **Switch**: newer factory sheet; check the `factoryUpdates` email entries still apply |
-| Stainless steel | `Finish_Library_Stainless_Steel_261117_pending_factory_review` | Chicago 2026 sheets | GD: "still waiting on SS, latest is the Chicago one". Keep `pending_factory_review` until the factory answers |
+| Glass | **`Finish_Library_Glass_260923.xlsx`**, tab `Glass` | same | **Imported 2026-11-30** as factory-confirmed (for now; revert if GD sends an update). The factory sheet says "Pending price", so the earlier internal `$`–`$$$$` bands stay, labelled *Internal estimate; factory price pending* (`keepEstimatesWhenPending`). Graphic compatibility matches the draft exactly |
+| Plastic | `Finish_Library_Plastic_261009` | `Finish_Library_Plastic_261030.xlsx` | Newer sheet: **import when PD / GD approve**; check the `factoryUpdates` email entries still apply |
+| Stainless steel | `Finish_Library_Stainless_Steel_261117_pending_factory_review` | Chicago 2026 (`…_JC_Nov17_needsfactoryrevision`) | Keep `pending_factory_review` until the factory answers; GD to confirm the master file (see findings) |
 | Silicone | none | no sheet | Stays "coming soon" |
 
 ### Proposed clean layout (`Finish_Library/v2/`)
@@ -139,8 +149,8 @@ Finish_Library/v2/
   stainless_steel/
     sheets/current/          Chicago 2026 (current)
     sheets/needs-factory-revision/
-    sheets/archive/          (from OLD_EXCEL/)
-    process-videos/
+    sheets/archive/          (from OLD_EXCEL/; drop the exact "May19 1" copy)
+    (process videos: keep one copy, in shared/process-videos/)
   silicone/
     artwork/                 Artwork application note
   shared/
@@ -154,7 +164,7 @@ Finish_Library/v2/
   _inventory.json
 ```
 
-Rules: one `current/` sheet per material (older ones move to `archive/`); sheet names keep the `Finish_Library_<Material>_<YYMMDD>` pattern; nothing is deleted, only moved. Copy into `v2/` and leave `Finish_Library/` as received until the team signs off.
+Rules: one copy of each file (the duplicates above go to `shared/`); one `current/` sheet per material (older ones move to `archive/`); sheet names keep the `Finish_Library_<Material>_<YYMMDD>` pattern; nothing is deleted, only moved. Copy into `v2/` and leave `Finish_Library/` as received until the team signs off.
 
 ### Step 1 — inventory (read-only)
 
@@ -192,8 +202,8 @@ Matching rules live in [`scripts/lib/library-inventory.mjs`](../scripts/lib/libr
 
 | Stage | What | Status |
 |-------|------|--------|
-| **A — Organise** | Inventory script, dump map + sensitivity, `v2/` layout, sheet supersession, Visualize export checklist | In progress: waiting on the upload to `core-home-finish-source` |
-| **B — Connect** | Import the newer Glass / Plastic sheets; upload web-ready files to R2 (`library/<material>/…`); record them per finish (new `finish_assets` table or catalog fields); convert `.svap` values to overrides | Next — needs the real folder |
+| **A — Organise** | Inventory script, dump map + sensitivity, duplicates, `v2/` layout, sheet supersession, Visualize export checklist | Inventory done on the R2 dump; `v2/` waits on GD sign-off |
+| **B — Connect** | Glass sheet imported; Plastic `261030` after approval; upload web-ready files to R2 (`library/<material>/…`); record them per finish (new `finish_assets` table or catalog fields); convert `.svap` values to overrides | Next — needs the real folder |
 | **C — Match the studio** | Vendor `GLTFLoader` + `HDRLoader` / `EXRLoader`; load the team's HDRI, camera and tone mapping into [`product-stage-3d.js`](../public/js/product-stage-3d.js); swap the traced mug for its GLB ([13 — Stage 2](13-3d-preview-pipeline.md)) | After B for one product |
 | **D — Calibrate** | Visualize reference render beside the web render on `/render-qa.html`; tune exposure and per-finish overrides until they match | With C |
 | **E — Roll out** | Remaining products and materials; optional path-traced "HD still" | After D signs off |
