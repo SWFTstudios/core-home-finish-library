@@ -125,7 +125,7 @@ rclone copy ./Finish_Library r2:core-home-finish-source/Finish_Library --progres
 |----------|--------------------------------------------------|--------------------|--------|
 | Ceramic | `Finish_Library_Ceramic_260922` (text export) | `Finish_Library_Ceramic_260922.xlsx` | Same sheet: no change |
 | Glass | **`Finish_Library_Glass_260923.xlsx`**, tab `Glass` | same | **Imported 2026-11-30** as factory-confirmed (for now; revert if GD sends an update). The factory sheet says "Pending price", so the earlier internal `$`–`$$$$` bands stay, labelled *Internal estimate; factory price pending* (`keepEstimatesWhenPending`). Graphic compatibility matches the draft exactly |
-| Plastic | `Finish_Library_Plastic_261009` | `Finish_Library_Plastic_261030.xlsx` | **Imported 2026-11-30** (PD/GD approved via Cursor). Email `factoryUpdates` for High-Gloss / Dull/Textured / Pearlescent still apply for cost bands; sheet now carries the mould-finish wording for High-Gloss and Dull/Textured |
+| Plastic | **`Finish_Library_Plastic_261030.xlsx`**, tab `Plastic` | same | **Imported 2026-11-30** (PD/GD approved via Cursor). Email `factoryUpdates` for High-Gloss / Dull/Textured / Pearlescent still apply for cost bands; sheet now carries the mould-finish wording for High-Gloss and Dull/Textured |
 | Stainless steel | `Finish_Library_Stainless_Steel_261117_pending_factory_review` | Chicago 2026 (`…_JC_Nov17_needsfactoryrevision`) | Keep `pending_factory_review` until the factory answers; GD to confirm the master file (see findings) |
 | Silicone | none | no sheet | Stays "coming soon" |
 
