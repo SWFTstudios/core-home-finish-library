@@ -29,6 +29,7 @@ Internal documentation for the **Render Portal / Finish Library**: why it exists
 | [12](12-database-multi-material.md) | Database and multi-material catalog | WD, IT, PD — *xlsx tabs, D1 phases, schema* |
 | [13](13-3d-preview-pipeline.md) | 3D preview and model upload | WD, ID — *GLTF stages, zone map, R2* |
 | [14](14-solidworks-visualize-parity.md) | Matching SOLIDWORKS Visualize | ID, IT, WD — *Visualize export checklist, Finish Library source folder, inventory* |
+| [15](15-render-request-v2.md) | Render request v2 | PD, ID, WD — *the PowerPoint render request mapped into a structured request; data model and build phases* |
 | [phased-deployment](phased-deployment.md) | Phased deployment | WD, IT — *Pages → Worker → production* |
 
 **Supplementary guides**

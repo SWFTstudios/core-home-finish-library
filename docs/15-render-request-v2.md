@@ -1,0 +1,280 @@
+# Chapter 15 — Render request v2: from the PowerPoint deck to a structured request
+
+[← 14 — Visualize parity](14-solidworks-visualize-parity.md) · [Project book](README.md)
+
+**Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
+
+**Status:** Phase 0 (this spec). No app code has changed yet.
+
+**Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
+
+---
+
+## What the deck looks like today
+
+1. **Cover slide:** four boxes for due date, meeting or program name, account and meeting date.
+2. **Packaging brief:** only in some decks. Packaging style, a stock example, packaging brand, packaging language and a color story.
+3. **Item slides:** one per item (55 and 42 in the two decks), each showing all 13 labels whether they apply or not.
+4. **Footer:** a date and slide number on every slide.
+
+## Field map
+
+Type key: text, long text, date, select, multi-select, yes/no, image, file, user, color (Pantone code, palette color, Finish Library finish or material). "Implied" means the deck has no label for it but people write it in anyway. The **Column** field shows where each one lands in the [data model](#data-model).
+
+### Request header (once per request)
+
+| Field | Type | Required | Example (paraphrased) | Column | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Program / meeting name | text | Yes | A cleaning and organization program; a gadgets line review | `render_requests.title` | Round is buried in the name today |
+| Account | select + other | Yes | The retailer the program is for | `render_requests.account` | |
+| Meeting date | date | Yes | Early April | `render_requests.meeting_date` | When renders are presented |
+| Due date | date | Yes | Late March | `render_requests.deadline` | The template's footer date is an auto-updating PowerPoint field, so it can't be trusted |
+| Round | number | No | 2 | `render_requests.round` | Implied, from the program name |
+| Preparer (PD) | user | Auto | | `render_requests.requested_by` | Already stored |
+| Default brand | select | No | Core Kitchen | `render_requests.default_brand` | Implied: every item repeats the same brand in Logo and Packaging Brand |
+| Program palette | repeating: name, Pantone, hex | No | 5 to 7 named colors, like "Crepe 5035 C" | `request_palette` | Implied: items say "render in each pantone", which only works against a program palette. Today it's a server path to a JPEG |
+
+### Packaging brief (once per request, optional)
+
+| Field | Type | Required | Example (paraphrased) | Column | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Packaging style / concept | long text | No | Printed items carry their artwork onto the packaging | `packaging_brief.style` | |
+| Stock example | image | No | Photo of an existing pack in that style | `request_assets` kind `stock_example` | Pasted image |
+| Packaging brand | select | No | Core Kitchen | `packaging_brief.brand` | Same as default brand |
+| Packaging language | multi-select | No | French | `packaging_brief.languages` | |
+| Color story | image or file | No | Server path to a JPEG | `request_assets` kind `color_story` | Fold into the program palette |
+| Promised follow-ups | repeating: what, by when | No | Translation and dielines to follow next Wednesday | `request_followups` | Implied: written in free text, never tracked |
+
+### Per item (repeats, 1 to 60 per request)
+
+| Field | Type | Required | Example (paraphrased) | Column | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Item name | text | Yes | 4-pack mini push LED lights | `name` | Slide title, all caps today |
+| Option label | text | No | Option 1, Option 2 | `option_label` | Implied: options are whole duplicated slides |
+| Item number | text | No | A 5-digit item number | `item_number` | Implied: unlabeled numbers in spare boxes |
+| Stock image ID | text | No | A 9 to 10 digit number on pattern slides | `stock_image_id` | Implied; likely a stock-art reference, confirm with PD |
+| Category / segment | select | No | Baking, healthy eating, ecom | `category` | Template only, written in Notes |
+| New item | yes/no | No | "NEW" | `is_new` | In Notes |
+| Vendor / factory | text | No | The factory name | `vendor` | In Notes; internal (see open questions) |
+| Dimensions | text (per component) | No | About 6 x 3.4 x 1.8 in | `dimensions` | In Notes, often several parts |
+| Render at 1:1 | yes/no | No | "Will need to be rendered 1:1" | `render_1to1` | In Notes |
+| Logo on product | select | No | Brand name or n/a | `product_logo` | |
+| Finish for all renders | text + library finish | No | Clear glass with a colored PP top; bamboo; stainless | `finish_text`, `material_slug`, `finish_id`, `logo_finish_id`, `graphic_id` | Where the Finish Library plugs in |
+| Layout | multi-select | Yes | Single, lineup, nested, group, in and out of packaging | `arrangement` + `packaging_state` | Mixes two ideas today; split into arrangement and packed / unpacked |
+| Item image | image (1 to 3) | Yes | "Paste item image here" | `request_assets` kind `item_image` | Most slides hold server paths to old renders instead (`legacy_path`) |
+| Reference graphic | image | No | Pattern artwork | `request_assets` kind `reference_graphic` | Patterned items only |
+| Notes / render instructions | long text | No | Render in each pantone; lid slightly open | `notes` | Holds most of the real instructions today |
+| Packaging needed | yes / no / n/a | Yes | | `packaging_needed` | |
+| Packaging type | select + peggable | If packaging | Belly band, backer card, trap blister, window box, header card, hang tag, shrink wrap with sticker | `packaging_type`, `peggable` | About 14 values seen; "(Peggable)" added as text today |
+| Packaging brand | select | If packaging | | `packaging_brand` | Same as default brand |
+| Dieline | select + reference | If packaging | Have it; need it; reuse from another item; reuse another program's; mock white pack | `dieline_status`, `dieline_item_id`, `dieline_note` | Answers are inconsistent today |
+| Packaging arrangement | text | No | Lay the small skimmer on the large one | `packaging_arrangement` | In Notes |
+| Reuse an existing render | yes/no + path | No | Already rendered, save a copy with this line review | `reuse_render_note` | Implied |
+
+### Per colorway or set (repeats inside an item)
+
+The box labeled "Duplicate information for multiple renders in a lineup" holds a variable list: Colorway 1, 2, 3 or Set 1, 2 or Basket 1, 2, each naming colors per part.
+
+| Field | Type | Required | Example (paraphrased) | Column | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Variant label | text | Yes | Colorway 1; Set 3; Basket 2 | `request_variants.label` | Often left as blank placeholders |
+| Print / pattern name | text | No | Print: Wavecrest | `request_variants.print_name` | |
+| Part | text | Yes | Handle, basket, base, stem, petals | `request_variant_parts.part` | |
+| Color for the part | color | Yes | 4155 C; Warm Gray 7 C; white; bamboo; gold | `color_kind` + `pantone` / `hex` / `palette_id` / `finish_id` / `material_text` | |
+| Needs help choosing | yes/no | No | "Need help selecting an accent pantone" | `request_variant_parts.needs_help` | Implied: ID is asked to pick |
+| Quantity in render | number | No | 6 pieces, one in each palette color | `request_variants.quantity` | |
+| Render in every palette color | yes/no | No | "Please render in each pantone" | `request_items.render_each_palette_color` | A shortcut that expands into one variant per palette color |
+
+## Pain points the new layout fixes
+
+- **Server paths instead of images:** most item slides list office server paths, not pictures. They don't open on a phone or off the network, and the PDF export breaks them across lines.
+- **Same 13 labels on every slide:** many boxes are n/a or empty, so ID scans dozens of near-identical slides to find what changed.
+- **Instructions hide in Notes:** colors, scale, vendor, dimensions and "help me pick" requests all sit in one free-text box. Colorway boxes are often blank placeholders.
+- **Overflow slides:** some slides have no title, because a colorway list didn't fit on the item's slide.
+- **Options as copies:** each option is a duplicated slide, so one change has to be made in every copy.
+- **No tracking:** no status, owner or due date per item; promised follow-ups like dielines live in a sentence.
+- **Unreliable dates and answers:** the template date updates itself, and yes/no answers vary (yes, Yes, n/a, N/a, "No - Need").
+
+---
+
+## What exists today
+
+A request today is **one product with body and logo finishes**. The deck needs a request that holds many items, each with its own colorways, images and packaging.
+
+### Tables a request touches
+
+| Table | Defined in | What it holds | Notes for v2 |
+| --- | --- | --- | --- |
+| `render_requests` | [`schema.sql`](../schema.sql), [`005_folders.sql`](../migrations/005_folders.sql) | `id`, `title`, `product_type`, `requested_by`, `status`, `notes`, `deadline`, `material_slug`, `graphic_id`, timestamps | `status` has a `CHECK` limited to `Draft`, `Submitted`, `In Progress`, `Delivered`, `Revision Requested`. SQLite can't alter a `CHECK`; see [decision 3](#decisions-from-recon) |
+| `request_finishes` | `schema.sql` | `request_id`, `finish_id`, `zone` (`body`, `logo`), `notes` | No `ON DELETE CASCADE`. Becomes legacy after the backfill |
+| `renders` | `schema.sql` | Delivered files: `request_id`, `uploaded_by`, `file_url` (R2 key), `version` | Overlaps with `request_assets` kind `delivered_render` |
+| `request_access` | [`004_request_access.sql`](../migrations/004_request_access.sql) | Per department `view` / `comment` / `edit` | Reused as-is for every v2 route |
+| `profile_request_access_defaults` | `004_request_access.sql` | The preparer's saved access defaults | Reused as-is |
+| `request_comments` | `004_request_access.sql` | `request_id`, `author_id`, `body` | Gets a nullable `item_id` in Phase 5 |
+| `profiles` | `schema.sql`, [`003_auth.sql`](../migrations/003_auth.sql) | `team` (PD / ID / GD / Admin), `department` | Assignee and follow-up owner point here |
+| `finishes`, `material_types`, `graphic_application_types` | `schema.sql` | The catalog | Items and colorway parts point here |
+| `folders`, `folder_items` | `005_folders.sql` | Saved looks: material, body finish, logo finish, graphic | Source for "Request renders" from a folder |
+
+### Routes a request touches
+
+| Route | Code | Who | Notes |
+| --- | --- | --- | --- |
+| `GET /api/requests` (`?status=`) | [`src/requests.ts`](../src/requests.ts) | Signed in; only requests the viewer prepared, their department can see, or all for Admin | |
+| `POST /api/requests` | `src/requests.ts` | Signed in | `Draft` or `Submitted` only; `finishes` as `{ finish_id, zone }`; access from the body or the preparer's defaults |
+| `GET /api/requests/:id` | `src/requests.ts` | `view` | Returns request, finishes, comments, `my_access`, `can_manage_access`. **No page uses it yet** |
+| `PATCH /api/requests/:id` | `src/requests.ts` | `edit` | Title, product type, notes, deadline, status, finishes |
+| `POST /api/requests/:id/comments` | `src/requests.ts` | `comment` | |
+| `PUT /api/requests/:id/access` | `src/requests.ts` | Preparer or Admin | |
+| `GET`/`PUT /api/me/request-access` | `src/requests.ts` | Signed in | Saved defaults (settings page) |
+| `/api/folders…` | [`src/folders.ts`](../src/folders.ts) | Owner only | No folder page or picker wiring yet |
+| `POST /api/renders/upload` | [`src/index.ts`](../src/index.ts) | `team` ID or Admin | Writes R2 `RENDERS` at `renders/<requestId>/…`. **Does not check the request exists or that the uploader has access to it**, and nothing reads the files back |
+
+Access rules live in [`src/request-access.ts`](../src/request-access.ts) (pure, unit tested in [`test/request-access.test.ts`](../test/request-access.test.ts)): the preparer and Admins have `edit`, everyone else gets their department's level, and a request the viewer can't see answers **404**.
+
+### Pages
+
+| Page | What it does | Gap |
+| --- | --- | --- |
+| [`/request.html`](../public/request.html) + `bindRequestPage` in [`app.js`](../public/js/app.js) | Pick finishes from a grid, title / product type / deadline / notes, access editor; submits straight as `Submitted` | One product only; no draft, no detail page |
+| Configurator "Create render request" ([`configurator.js`](../public/js/configurator.js)) | Opens `/request.html?body=<id>&logo=<id>` | Material and graphic aren't carried over |
+| [`/dashboard.html`](../public/dashboard.html) + [`dashboard-stats.js`](../public/js/dashboard-stats.js) | Request table, tiles (Open, In progress, Due soon, Delivered) | Rows don't link anywhere; "Due soon" is 7 calendar days |
+| [`folder-picker.js`](../public/js/folder-picker.js) | Written, not wired | No `/folders/` page |
+
+### Storage
+
+- **D1** `render-portal-db` (binding `DB`).
+- **R2** `render-portal-files` (binding `RENDERS`): delivered renders today.
+- **R2** `core-home-finish-source`: the private factory Finish Library dump from [chapter 14](14-solidworks-visualize-parity.md). Not bound to the Worker, and it holds client-tagged files.
+
+### The closed PR #10 branch (`feature/folders-and-requests`)
+
+Checked for reuse:
+
+- **PDF export** (`public/js/render-request-pdf.js`, `public/css/render-request-pdf.css`): builds an off-screen DOM and rasterizes it with **html2pdf.js loaded from a CDN**. Don't reuse the approach: it turns text into images (large, blurry, not searchable) and adds a third-party script to a signed-in page. The small helpers (`escapeHtml`, `formatDate`, `slugifyFilename`) and the header / finish-table layout are worth copying into the Phase 6 print stylesheet.
+- **Request detail page** (`public/request-detail.html`): single-product layout, superseded by the Phase 4 read view.
+- **Migrations clash:** its `004_render_request_spec.sql` and `005_user_folders.sql` reuse numbers that `main` already has (`004_request_access`, `005_folders`), and its `graphic_application_id` duplicates `main`'s `graphic_id`. Don't revive them. The next free migration number is **006**.
+
+---
+
+## Decisions from recon
+
+These adjust the build plan where the code says something different. Phase 1 follows them unless PD / WD decide otherwise.
+
+1. **Reuse columns that already exist instead of adding twins.** Program name is `title` (already `NOT NULL`), due date is `deadline`, preparer is `requested_by`, and `status` already exists. `product_type` moves to the item level (`request_items.category`) and stays on the request for old rows.
+2. **Items point at finishes by id, not slug.** Finish slugs are only unique per material (`UNIQUE (material_slug, slug)`), and `folder_items` already uses ids. Items carry `material_slug`, `finish_id`, `logo_finish_id` and `graphic_id`, which is also what the backfill and "Request renders from a folder" need. Colorway parts with `color_kind = finish` use `finish_id`.
+3. **Statuses keep the existing title-case values, and the request table isn't rebuilt.** The dashboard, `dashboard-stats.js` and the `status-pill` CSS key off `Draft`, `Submitted`, `In Progress`, `Delivered`, `Revision Requested`. Rebuilding `render_requests` to change its `CHECK` is risky on D1: with foreign keys on, dropping the old table cascades into `request_access` and `request_comments`. Phase 5 instead adds `archived_at` (archived is a flag, not a step) and works out "In review" from item statuses. If a real `In Review` request status is still wanted, it's a separate, tested table-rebuild migration.
+4. **Files go in the existing `RENDERS` bucket** (`render-portal-files`) under `requests/<request_id>/…`. `core-home-finish-source` stays the factory dump: it isn't bound to the Worker and it holds client-tagged files.
+5. **`renders` and `POST /api/renders/upload` fold into `request_assets`.** Phase 2 copies `renders` rows into `request_assets` as `delivered_render` and makes the old route check request access (or retires it). Every asset read goes through the request's access check.
+6. **Drafts become private to the preparer.** Today a draft is visible to every department in `request_access` as soon as it's saved. v2 hides `Draft` requests from everyone but the preparer and Admins in `GET /api/requests` and `GET /api/requests/:id` until submitted. This changes current behavior, so it gets its own test.
+7. **Item routes live in a new module** (`src/request-items.ts`) that `handleRequestsApi` calls after it has resolved the request and the viewer's level, so access is checked in one place.
+8. **Page routes need a Worker rewrite.** Assets use `html_handling: "none"`, so `/requests/:id` and `/requests/:id/items/:itemId` must be rewritten in `src/index.ts` to one static shell (for example `public/requests/index.html`).
+9. **"Due soon" changes** from 7 calendar days to 3 business days in Phase 5, as the build plan asks. `summarizeRequests` is pure and already tested, so the change is a test update.
+
+---
+
+## Data model
+
+New migration: `migrations/006_render_request_v2.sql`, plus `db:migrate:v2` / `db:migrate:v2:local` scripts. All new tables use `ON DELETE CASCADE` back to their parent.
+
+### `render_requests`: new columns
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `account` | TEXT | Free text until the account list is confirmed |
+| `meeting_date` | TEXT (date) | |
+| `round` | INTEGER | |
+| `default_brand` | TEXT | Fills product logo and packaging brand until changed |
+| `packaging_brief` | TEXT (JSON) | `{ style, languages[], brand, stock_example_asset_id }` |
+| `submitted_at` | TEXT | Set on first submit |
+| `archived_at` | TEXT | Phase 5 |
+| `version` | INTEGER DEFAULT 1 | Bumped on each change, used to cache the server PDF (Phase 6) |
+
+### `request_palette`
+
+`id`, `request_id`, `sort`, `name`, `pantone` (text code, no bundled Pantone library), `hex` (entered or picked), `finish_id` (nullable).
+
+### `request_items`
+
+`id`, `request_id`, `sort`, `name`, `option_label`, `item_number`, `stock_image_id`, `category`, `is_new`, `vendor`, `dimensions`, `render_1to1`, `product_logo`, `finish_text`, `material_slug`, `finish_id`, `logo_finish_id`, `graphic_id`, `arrangement` (`single` | `lineup` | `nested` | `group`), `packaging_state` (`out` | `in` | `in_and_out`), `notes`, `render_each_palette_color`, `packaging_needed` (`yes` | `no` | `na`), `packaging_type`, `peggable`, `packaging_brand`, `dieline_status` (`have` | `need` | `reuse_item` | `reuse_other` | `mock_white`), `dieline_item_id`, `dieline_note`, `packaging_arrangement`, `reuse_render_note`, `status` (`Not Started` | `In Progress` | `Needs Info` | `Ready for Review` | `Approved`), `assignee_id` → `profiles`, `created_at`, `updated_at`.
+
+### `request_variants`
+
+`id`, `item_id`, `sort`, `label`, `print_name`, `quantity`, `notes`.
+
+### `request_variant_parts`
+
+`id`, `variant_id`, `sort`, `part`, `color_kind` (`pantone` | `palette` | `finish` | `material`), `pantone`, `hex`, `palette_id`, `finish_id`, `material_text`, `needs_help`.
+
+### `request_assets`
+
+`id`, `request_id`, `item_id` (nullable), `kind` (`item_image` | `reference_render` | `reference_graphic` | `stock_example` | `color_story` | `dieline` | `translation` | `delivered_render`), `r2_key`, `thumb_key`, `filename`, `mime`, `bytes`, `width`, `height`, `legacy_path` (text only, never a link), `uploaded_by`, `created_at`. An asset with only a `legacy_path` has no `r2_key`.
+
+### `request_followups`
+
+`id`, `request_id`, `item_id` (nullable), `what`, `owner_id` → `profiles`, `due_date`, `done_at`.
+
+### `request_comments`: new column (Phase 5)
+
+`item_id` (nullable).
+
+### Backfill (in migration 006)
+
+Each existing request becomes one item named after its `product_type` (or its title), carrying the request's `material_slug` and `graphic_id`, its `body` finish as `finish_id` and its `logo` finish as `logo_finish_id`. Old requests keep opening, and `request_finishes` stays read-only for history.
+
+### Entity relationship
+
+```mermaid
+erDiagram
+  render_requests ||--o{ request_palette : palette
+  render_requests ||--o{ request_items : items
+  render_requests ||--o{ request_assets : files
+  render_requests ||--o{ request_followups : followups
+  render_requests ||--o{ request_access : access
+  render_requests ||--o{ request_comments : comments
+  request_items ||--o{ request_variants : colorways
+  request_variants ||--o{ request_variant_parts : parts
+  request_items ||--o{ request_assets : images
+  request_items ||--o{ request_comments : comments
+  request_palette ||--o{ request_variant_parts : color
+  finishes ||--o{ request_items : finish
+  finishes ||--o{ request_variant_parts : finish
+  profiles ||--o{ request_items : assignee
+```
+
+---
+
+## Build phases
+
+One branch and one draft PR per phase; nothing is merged, deployed or migrated remotely without a person doing it. Each PR lists its migration under "Before deploying". Every pure module gets unit tests, and `npm test` and `npm run check` pass in every PR. Every new page works at 360px wide with no sideways scroll, tap targets of at least 44px, and follows the app's light / dark theme and reduced-motion rules.
+
+| Phase | What | Accept when |
+| --- | --- | --- |
+| **0 — Recon and spec** | This chapter | Every table and route a request touches is listed; no app code changed |
+| **1 — Data model and API** | Migration 006 + backfill; `GET`/`PATCH` request header, packaging brief and palette; items create / update / delete / reorder / duplicate / add option; variants and parts; `POST …/items/:id/expand-palette`; follow-ups; validation in pure `src/render-request-schema.ts` (drafts allow blanks; submit needs the header and, per item, a name, an arrangement, an image or legacy path, and packaging fields when packaging is yes) | Tests cover validation, duplicate, add option, expand-palette and access (view can't `PATCH`, no access gets 404, drafts hidden from others); a `wrangler dev` smoke test creates a 3-item request with a 4-colorway lineup; an existing request opens with its one backfilled item |
+| **2 — Images and files** | `POST /api/requests/:id/assets` (multipart, 20 MB max; png, jpg, webp, pdf, ai, eps) into `RENDERS` `requests/<id>/…`; `GET /api/assets/:id` streams after the access check with private caching; browser resize to 2400px + 480px thumbnail; paste, drag and drop, camera; legacy paths as text with Copy and an "office network only" label; fold `renders` in | Pasting on desktop and a phone photo both work; no access gets 404 on the asset; thumbnails load first |
+| **3 — PD request form** | Entry from the dashboard, the configurator and a folder; steps Program → Palette → Packaging brief → Items → Review; item cards with add / duplicate / option / reorder / quick add; item editor; colorway editor with palette, Finish Library, Pantone and material tabs and "help me pick"; default brand carry-through; debounced autosave | A 10-item request with two 4-colorway lineups takes under 15 minutes on desktop; works at 360px and by keyboard alone; a reload loses nothing |
+| **4 — ID read view** | `/requests/:id` sticky summary, palette, brief, follow-ups; filterable item cards; item detail with gallery, facts, colorways (table on desktop, cards on phones), legacy paths; list + detail split on desktop; deep links; print styles | On a 375px phone the due date shows without scrolling and nothing scrolls sideways; Lighthouse accessibility 90+ and performance 80+ on a 30-item request |
+| **5 — Status, assignment, comments** | Item statuses rolling up to the request; assign, status and delivered renders by ID; approve / revisions by PD; comments per item with a "needs info" flag; dashboard tiles from the new statuses, Due soon = 3 business days | Status changes respect `request_access`; PD sees which items need info; dashboard counts match the requests list |
+| **6 — PDF export** | `/requests/:id/export` cover page then one landscape-letter page per item in the deck's order and labels; print stylesheet + "Download PDF" first; server PDF via Cloudflare Browser Rendering (if the account has it) cached in R2 per request `version`; all items or a selection | A 20-item request exports as one file under 20 MB, no item splits across pages, images are sharp, it opens cleanly in Acrobat and on a phone |
+| **7 — Import a legacy deck** (optional) | Read a `.pptx` by its fixed labels into a draft; unknown text to notes; images to assets; PD checks before anything saves | The standard template imports with item names, layout, packaging type, brand and dieline for every slide |
+| **8 — monday.com** (later) | Store the monday.com item link; posting status back needs an API token and IT's OK | Not built without both |
+
+---
+
+## Open questions for PD and ID
+
+- [ ] Is one request per program right, or does ID want one request per item?
+- [ ] Who sets the due date, and is the slide footer date meant to be it?
+- [ ] What are the 9 to 10 digit numbers on pattern slides, and are the 5-digit numbers item numbers?
+- [ ] Should vendor and factory names be visible to everyone with view access?
+- [ ] Does ID still need server paths once images are uploaded?
+- [ ] What's the full list of accounts and packaging types?
+- [ ] Is "In review" needed as a request status, or is it enough to see it from the items ([decision 3](#decisions-from-recon))?
+
+## Related chapters
+
+- [05 — Data model](05-data-model.md) and [08 — API reference](08-api-reference.md): both still miss `request_access`, comments, folders and the `/api/requests/:id` routes; Phase 1 brings them up to date
+- [13 — 3D preview pipeline](13-3d-preview-pipeline.md): body and logo zones
+- [14 — Visualize parity](14-solidworks-visualize-parity.md): the private source bucket
+
+[← 14 — Visualize parity](14-solidworks-visualize-parity.md) · [Project book](README.md)
