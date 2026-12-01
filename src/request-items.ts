@@ -6,6 +6,15 @@
  */
 import { atLeast, type AccessLevel } from "./request-access.ts";
 import {
+  MAX_FILE_BYTES,
+  MAX_THUMB_BYTES,
+  cleanDimension,
+  detectFileType,
+  safeFilename,
+  storageKeys,
+  type FileType,
+} from "./request-files.ts";
+import {
   ASSET_KINDS,
   FOLLOWUP_FIELDS,
   ITEM_IMAGE_KINDS,
@@ -82,7 +91,7 @@ function invalid(errors: string[]): Response {
 type AnyRow = Record<string, unknown> & { id: string };
 
 const ASSET_COLUMNS = `id, request_id, item_id, kind, sort, filename, mime, bytes, width, height, legacy_path,
-  uploaded_by, created_at, (r2_key IS NOT NULL) AS has_file`;
+  uploaded_by, created_at, (r2_key IS NOT NULL) AS has_file, (thumb_key IS NOT NULL) AS has_thumb`;
 
 /** Items (one, or all of a request) with their colorways, parts and images. */
 export async function loadItems(db: D1Database, requestId: string, itemId?: string): Promise<Record<string, unknown>[]> {
@@ -372,6 +381,62 @@ export interface ChildContext {
   sub: string;
   level: AccessLevel;
   profileId: string;
+  /** R2 bucket for request files; absent where storage isn't set up. */
+  bucket?: R2Bucket;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stored files
+// ---------------------------------------------------------------------------------------------
+
+type StoredKeys = { r2_key: string | null; thumb_key: string | null };
+
+/**
+ * After rows are deleted, delete the stored files no row points at any more. Duplicated items share
+ * files, so a file stays while any copy still uses it.
+ */
+export async function releaseObjects(db: D1Database, bucket: R2Bucket | undefined, rows: StoredKeys[]): Promise<void> {
+  if (!bucket) return;
+  const keys = [...new Set(rows.flatMap((r) => [r.r2_key, r.thumb_key]).filter((k): k is string => !!k))];
+  for (const key of keys) {
+    const used = await db
+      .prepare("SELECT 1 AS used FROM request_assets WHERE r2_key = ?1 OR thumb_key = ?1 LIMIT 1")
+      .bind(key)
+      .first();
+    if (!used) await bucket.delete(key);
+  }
+}
+
+type Upload = { file: File; type: FileType; thumb: File | null; thumbType: FileType | null; width: number | null; height: number | null };
+
+function isFile(v: unknown): v is File {
+  return !!v && typeof v === "object" && "arrayBuffer" in v && "name" in v && "size" in v;
+}
+
+async function sniff(file: File): Promise<FileType | null> {
+  return detectFileType(new Uint8Array(await file.slice(0, 16).arrayBuffer()), file.name);
+}
+
+/** Read and check a multipart upload: `file`, optional `thumb` (an image), `width`, `height`. */
+async function readUpload(form: FormData): Promise<{ upload?: Upload; error?: string; status?: number }> {
+  const file = form.get("file");
+  if (!isFile(file) || !file.size) return { error: "Choose a file to upload" };
+  if (file.size > MAX_FILE_BYTES) return { error: "Files are limited to 20 MB", status: 413 };
+  const type = await sniff(file);
+  if (!type) return { error: "Upload a PNG, JPG, WebP, PDF, AI or EPS file", status: 415 };
+  const thumbEntry = form.get("thumb");
+  let thumb: File | null = null;
+  let thumbType: FileType | null = null;
+  if (isFile(thumbEntry) && thumbEntry.size) {
+    if (thumbEntry.size > MAX_THUMB_BYTES) return { error: "Thumbnails are limited to 1 MB", status: 413 };
+    thumbType = await sniff(thumbEntry);
+    if (!thumbType?.image) return { error: "The thumbnail must be a PNG, JPG or WebP image", status: 415 };
+    thumb = thumbEntry;
+  }
+  const width = cleanDimension(form.get("width"));
+  const height = cleanDimension(form.get("height"));
+  if (width === undefined || height === undefined) return { error: "width and height must be whole pixel counts" };
+  return { upload: { file, type, thumb, thumbType, width: type.image ? width : null, height: type.image ? height : null } };
 }
 
 /**
@@ -436,10 +501,15 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
     if (!action) {
       if (method === "GET") return json({ item: source });
       if (method === "DELETE") {
+        const { results: keys } = await db
+          .prepare("SELECT r2_key, thumb_key FROM request_assets WHERE item_id = ?")
+          .bind(childId)
+          .all<StoredKeys>();
         await db.batch([
           db.prepare("DELETE FROM request_items WHERE id = ?").bind(childId),
           touch,
         ]);
+        await releaseObjects(db, ctx.bucket, keys ?? []);
         return json({ ok: true });
       }
       if (method !== "PATCH") return json({ error: "Method not allowed" }, 405);
@@ -572,20 +642,34 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
     return json({ item: await loadItem(db, requestId, variant.item_id) });
   }
 
-  // ---- Files: phase 1 records legacy server paths; uploads arrive in phase 2 ----
+  // ---- Files: uploads (multipart) or legacy server paths (JSON) ----
   if (section === "assets" && !action) {
     if (!childId) {
       if (method === "GET") return json({ assets: (await loadRequestTree(db, requestId)).assets });
       if (method !== "POST") return json({ error: "Method not allowed" }, 405);
-      const body = await readBody(request);
-      const r = cleanFields(body, {
+
+      const isForm = (request.headers.get("Content-Type") ?? "").includes("multipart/form-data");
+      let fields: Record<string, unknown> | null;
+      let upload: Upload | undefined;
+      if (isForm) {
+        if (!ctx.bucket) return json({ error: "File storage isn't set up on this copy of the app" }, 503);
+        const form = await request.formData().catch(() => null);
+        if (!form) return json({ error: "Send the file as multipart form data" }, 400);
+        const read = await readUpload(form);
+        if (read.error) return json({ error: read.error }, read.status ?? 400);
+        upload = read.upload;
+        fields = { item_id: form.get("item_id") || null, kind: form.get("kind") || null };
+      } else {
+        fields = await readBody(request);
+      }
+      const r = cleanFields(fields, {
         item_id: { kind: "id" },
         kind: { kind: "enum", values: ASSET_KINDS },
         legacy_path: { kind: "text", max: 500 },
       });
       if (r.errors.length) return invalid(r.errors);
       if (!r.value.kind) return json({ error: "kind is required" }, 400);
-      if (!r.value.legacy_path) return json({ error: "legacy_path is required (file uploads come later)" }, 400);
+      if (!upload && !r.value.legacy_path) return json({ error: "Upload a file or give its server path" }, 400);
       const itemId = (r.value.item_id as string | null) ?? null;
       if (itemId) {
         const owned = await db.prepare("SELECT id FROM request_items WHERE id = ? AND request_id = ?").bind(itemId, requestId).first();
@@ -597,24 +681,55 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
       const sort = itemId
         ? await nextSort(db, "SELECT MAX(sort) AS s FROM request_assets WHERE item_id = ?", itemId)
         : await nextSort(db, "SELECT MAX(sort) AS s FROM request_assets WHERE request_id = ? AND item_id IS NULL", requestId);
-      await db.batch([
-        insert(db, "request_assets", {
-          id,
-          request_id: requestId,
-          item_id: itemId,
-          kind: r.value.kind,
-          legacy_path: r.value.legacy_path,
-          uploaded_by: ctx.profileId,
-          sort,
-        }),
-        touch,
-      ]);
-      return json({ id }, 201);
+      const row: Row = {
+        id,
+        request_id: requestId,
+        item_id: itemId,
+        kind: r.value.kind,
+        legacy_path: (r.value.legacy_path as string | null) ?? null,
+        uploaded_by: ctx.profileId,
+        sort,
+      };
+
+      let stored: StoredKeys = { r2_key: null, thumb_key: null };
+      if (upload && ctx.bucket) {
+        const { key, thumbKey } = storageKeys(requestId, id, upload.type.ext, upload.thumbType?.ext);
+        const meta = { requestId, assetId: id };
+        await ctx.bucket.put(key, upload.file.stream(), { httpMetadata: { contentType: upload.type.mime }, customMetadata: meta });
+        if (upload.thumb && thumbKey && upload.thumbType) {
+          await ctx.bucket.put(thumbKey, upload.thumb.stream(), {
+            httpMetadata: { contentType: upload.thumbType.mime },
+            customMetadata: meta,
+          });
+        }
+        stored = { r2_key: key, thumb_key: thumbKey };
+        Object.assign(row, {
+          ...stored,
+          filename: safeFilename(upload.file.name, upload.type.ext),
+          mime: upload.type.mime,
+          bytes: upload.file.size,
+          width: upload.width,
+          height: upload.height,
+        });
+      }
+      try {
+        await db.batch([insert(db, "request_assets", row), touch]);
+      } catch (err) {
+        // Don't leave files nobody can reach.
+        if (ctx.bucket) await Promise.all([stored.r2_key, stored.thumb_key].filter((k): k is string => !!k).map((k) => ctx.bucket!.delete(k)));
+        throw err;
+      }
+      const asset = await db.prepare(`SELECT ${ASSET_COLUMNS} FROM request_assets WHERE id = ?`).bind(id).first();
+      return json({ id, asset }, 201);
     }
     if (method !== "DELETE") return json({ error: "Method not allowed" }, 405);
-    const res = await db.prepare("DELETE FROM request_assets WHERE id = ? AND request_id = ?").bind(childId, requestId).run();
-    if (!res.meta.changes) return json({ error: "File not found" }, 404);
-    await touch.run();
+    const keys = await db
+      .prepare("SELECT r2_key, thumb_key FROM request_assets WHERE id = ? AND request_id = ?")
+      .bind(childId, requestId)
+      .first<StoredKeys>();
+    if (!keys) return json({ error: "File not found" }, 404);
+    await db.batch([db.prepare("DELETE FROM request_assets WHERE id = ?").bind(childId), touch]);
+    await releaseObjects(db, ctx.bucket, [keys]);
     return json({ ok: true });
   }
 

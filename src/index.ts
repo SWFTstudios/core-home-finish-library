@@ -40,21 +40,6 @@ async function staticCatalog(request: Request, env: Env, url: URL, reason: strin
   );
 }
 
-async function uploadRender(
-  env: Env,
-  file: File,
-  requestId: string,
-): Promise<string> {
-  if (!env.RENDERS) {
-    throw new Error("R2 storage is not configured");
-  }
-  const key = `renders/${requestId}/${crypto.randomUUID()}-${file.name}`;
-  await env.RENDERS.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type },
-  });
-  return key;
-}
-
 /** Trailing-slash paths → index.html (Pages does this automatically; Worker assets do not). */
 function assetRequestForPath(request: Request, pathname: string): Request {
   if (!pathname.endsWith("/")) {
@@ -304,67 +289,12 @@ async function handleDbApi(
   const foldersResponse = await handleFoldersApi(request, env, url, profile);
   if (foldersResponse) return foldersResponse;
 
-  if (request.method === "POST" && url.pathname === "/api/renders/upload") {
-    if (!env.RENDERS) {
-      return Response.json(
-        { error: "R2 storage is not configured for this environment" },
-        { status: 503, headers: JSON_HEADERS },
-      );
-    }
-
-    if (profile?.team !== "ID" && profile?.team !== "Admin") {
-      return Response.json(
-        { error: "Only ID or Admin can upload renders" },
-        { status: 403, headers: JSON_HEADERS },
-      );
-    }
-
-    const form = await request.formData();
-    const file = form.get("file");
-    const requestId = form.get("request_id");
-
-    if (
-      typeof requestId !== "string" ||
-      typeof file !== "object" ||
-      file === null ||
-      !("stream" in file) ||
-      !("name" in file) ||
-      !("type" in file)
-    ) {
-      return Response.json(
-        { error: "file and request_id are required" },
-        { status: 400, headers: JSON_HEADERS },
-      );
-    }
-
-    const key = await uploadRender(env, file as File, requestId);
-    const renderId = crypto.randomUUID();
-
-    const versionRow = await env.DB.prepare(
-      "SELECT COALESCE(MAX(version), 0) AS max_version FROM renders WHERE request_id = ?",
-    )
-      .bind(requestId)
-      .first<{ max_version: number }>();
-
-    const version = (versionRow?.max_version ?? 0) + 1;
-
-    await env.DB.prepare(
-      `INSERT INTO renders (id, request_id, uploaded_by, file_url, version, notes)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        renderId,
-        requestId,
-        profile!.id,
-        key,
-        version,
-        (form.get("notes") as string) ?? null,
-      )
-      .run();
-
+  // Retired: it didn't check the request or the uploader's access. Files, delivered renders
+  // included, go through POST /api/requests/:id/assets.
+  if (url.pathname === "/api/renders/upload") {
     return Response.json(
-      { id: renderId, file_url: key, version },
-      { status: 201, headers: JSON_HEADERS },
+      { error: "This upload route has moved to POST /api/requests/:id/assets with kind=delivered_render" },
+      { status: 410, headers: JSON_HEADERS },
     );
   }
 

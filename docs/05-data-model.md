@@ -122,7 +122,7 @@ Team membership tied to signed-in `@corehome.com` email (`PD`, `ID`, `GD`, `Admi
 
 ### `render_requests` and what hangs off it
 
-A render request is one program (a line review, a meeting) with many items. Full model, field map and phases: [15 — Render request v2](15-render-request-v2.md). Migrations: [`004_request_access.sql`](../migrations/004_request_access.sql), [`005_folders.sql`](../migrations/005_folders.sql), [`006_render_request_v2.sql`](../migrations/006_render_request_v2.sql).
+A render request is one program (a line review, a meeting) with many items. Full model, field map and phases: [15 — Render request v2](15-render-request-v2.md). Migrations: [`004_request_access.sql`](../migrations/004_request_access.sql), [`005_folders.sql`](../migrations/005_folders.sql), [`006_render_request_v2.sql`](../migrations/006_render_request_v2.sql), [`007_request_files.sql`](../migrations/007_request_files.sql).
 
 | Table | Holds |
 |-------|-------|
@@ -135,7 +135,7 @@ A render request is one program (a line review, a meeting) with many items. Full
 | `request_access` | Per department `view` / `comment` / `edit`; `profile_request_access_defaults` holds each preparer's defaults |
 | `request_comments` | Comments on a request |
 | `request_finishes` | The one-product finish selection by zone (`body`, `logo`, `accent`); history only since v2 |
-| `renders` | Delivered files from `POST /api/renders/upload`; folds into `request_assets` in phase 2 |
+| `renders` | Delivered files from the retired `POST /api/renders/upload`; history only, copied into `request_assets` by migration 007 |
 
 Allowed values (arrangement, statuses, color kinds) are checked in [`src/render-request-schema.ts`](../src/render-request-schema.ts) rather than with `CHECK` constraints, because SQLite can't change a `CHECK` without rebuilding the table.
 

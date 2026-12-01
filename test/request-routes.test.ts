@@ -1,91 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleRequestsApi } from "../src/requests.ts";
-import { createTestDb } from "./helpers/d1-sqlite.ts";
-
-// Made-up people and catalog; no real programs or customers.
-const SEED = `
-  INSERT INTO profiles (id, email, full_name, team, department) VALUES
-    ('pd', 'pd@example.test', 'Pat Preparer', 'PD', 'Product Development'),
-    ('id', 'id@example.test', 'Indy Designer', 'ID', 'Industrial Design'),
-    ('gd', 'gd@example.test', 'Gale Graphics', 'GD', 'Graphic Design'),
-    ('sales', 'sales@example.test', 'Sam Sales', NULL, 'Sales'),
-    ('admin', 'admin@example.test', 'Ada Admin', 'Admin', NULL);
-  INSERT INTO material_types (id, slug, label, enabled) VALUES ('mat-ss', 'stainless_steel', 'S. Steel', 1);
-  INSERT INTO graphic_application_types (id, template_key, label, ui_label, material_slug)
-    VALUES ('gfx-1', 'graphic.laser', 'Laser', 'Laser', 'stainless_steel');
-  INSERT INTO finishes (id, slug, material_slug, name, hex_color) VALUES
-    ('fin-brushed', 'brushed', 'stainless_steel', 'Brushed', '#c0c0c0'),
-    ('fin-black', 'black', 'stainless_steel', 'Matte Black', '#111111');
-`;
-
-type Who = "pd" | "id" | "gd" | "sales" | "admin";
-const TEAMS: Record<Who, [string | null, string | null]> = {
-  pd: ["PD", "Product Development"],
-  id: ["ID", "Industrial Design"],
-  gd: ["GD", "Graphic Design"],
-  sales: [null, "Sales"],
-  admin: ["Admin", null],
-};
-
-function setup(beforeV2 = "") {
-  const { db, raw } = createTestDb({ beforeV2: SEED + beforeV2 });
-  async function call(who: Who, method: string, path: string, body?: unknown) {
-    const url = new URL(`https://example.test${path}`);
-    const request = new Request(url, {
-      method,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const [team, department] = TEAMS[who];
-    const profile = {
-      id: who,
-      email: `${who}@example.test`,
-      full_name: who,
-      team,
-      department,
-      job_title: null,
-      onboarding_completed_at: null,
-      created_at: null,
-    };
-    const res = await handleRequestsApi(request, { DB: db }, url, profile);
-    assert.ok(res, `${method} ${path} was not handled`);
-    return { status: res.status, body: (await res.json()) as any };
-  }
-  return { call, raw };
-}
-
-const ACCESS = { "Industrial Design": "edit", "Graphic Design": "view" };
-
-async function newDraft(call: ReturnType<typeof setup>["call"], extra = {}) {
-  const res = await call("pd", "POST", "/api/requests", {
-    title: "Spring line review",
-    account: "Retailer A",
-    meeting_date: "2027-04-02",
-    deadline: "2027-03-20",
-    round: 2,
-    default_brand: "Core Kitchen",
-    access: ACCESS,
-    ...extra,
-  });
-  assert.equal(res.status, 201, JSON.stringify(res.body));
-  return res.body.id as string;
-}
-
-/** A minimal complete request, submitted, so other departments can see it. */
-async function submittedRequest(call: ReturnType<typeof setup>["call"]) {
-  const id = await newDraft(call);
-  const item = (await call("pd", "POST", `/api/requests/${id}/items`, {
-    name: "Mug",
-    arrangement: "single",
-    packaging_needed: "no",
-  })).body.item;
-  await call("pd", "POST", `/api/requests/${id}/assets`, { item_id: item.id, kind: "item_image", legacy_path: "X:/a.jpg" });
-  assert.equal((await call("admin", "PATCH", `/api/requests/${id}`, { status: "In Progress" })).status, 400, "no skipping submit");
-  const res = await call("pd", "PATCH", `/api/requests/${id}`, { status: "Submitted" });
-  assert.equal(res.status, 200, JSON.stringify(res.body));
-  return id;
-}
+import { newDraft, setup, submittedRequest } from "./helpers/request-api.ts";
 
 test("migration backfill: a request made before v2 opens with one item carrying its finishes", async () => {
   const { call } = setup(`
@@ -273,7 +188,7 @@ test("a 3-item request with a 4-colorway lineup, palette, duplicate, option and 
 
 test("access: view can read but not write; no access is 404; edit can add items", async () => {
   const { call } = setup();
-  const id = await submittedRequest(call);
+  const { id } = await submittedRequest(call);
 
   const view = await call("gd", "GET", `/api/requests/${id}`);
   assert.equal(view.status, 200);

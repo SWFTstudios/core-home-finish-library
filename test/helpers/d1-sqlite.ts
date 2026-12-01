@@ -62,6 +62,7 @@ export function createTestDb({ beforeV2 = "" }: { beforeV2?: string } = {}): Tes
     "migrations/004_request_access.sql",
     "migrations/005_folders.sql",
     "migrations/006_render_request_v2.sql",
+    "migrations/007_request_files.sql",
   ]) {
     if (file.startsWith("migrations/006") && beforeV2) raw.exec(beforeV2);
     raw.exec(readFileSync(new URL(file, root), "utf8"));
