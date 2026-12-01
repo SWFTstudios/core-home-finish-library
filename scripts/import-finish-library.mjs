@@ -12,7 +12,7 @@
  *   node scripts/import-finish-library.mjs --include-usd-prices   # see note below
  *
  * USD unit prices from the factory are read but NOT written to the generated files
- * unless --include-usd-prices is passed: public/api/catalog is served publicly and
+ * unless --include-usd-prices is passed: public/api/catalog.json is served publicly and
  * this repository is public. Cost bands (A–E) and $ bands are always written.
  *
  * If a source file is missing and the source has `carryOverIfMissing` (or the
@@ -32,7 +32,6 @@ const ROOT = path.resolve(__dirname, "..");
 const TEMPLATE_PATH = path.join(ROOT, "data", "factory-library-template.json");
 const SEED_OUT = path.join(ROOT, "seed.sql");
 const CATALOG_JSON = path.join(ROOT, "public", "api", "catalog.json");
-const CATALOG_PLAIN = path.join(ROOT, "public", "api", "catalog");
 
 /** Client names that must never appear in generated (public) output. */
 const BLOCKED_TERMS = [/starbucks/i];
@@ -543,7 +542,6 @@ async function run() {
 
   fs.writeFileSync(SEED_OUT, seedText);
   fs.writeFileSync(CATALOG_JSON, catalogText);
-  fs.writeFileSync(CATALOG_PLAIN, catalogText);
 
   console.log(`Wrote ${allFinishes.length} finishes → ${path.relative(ROOT, SEED_OUT)}, ${path.relative(ROOT, CATALOG_JSON)}`);
   console.log(`USD unit prices: ${includeUsdPrices ? "included" : "omitted (pass --include-usd-prices to include)"}`);

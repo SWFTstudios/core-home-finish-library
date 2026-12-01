@@ -13,7 +13,6 @@ import { imageFieldsFor, renderSqlLines } from "./lib/finish-renders.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CATALOG_JSON = path.join(ROOT, "public", "api", "catalog.json");
-const CATALOG_PLAIN = path.join(ROOT, "public", "api", "catalog");
 const SEED_OUT = path.join(ROOT, "seed.sql");
 const MARKER = "-- Finish renders (public/assets/renders)";
 
@@ -32,7 +31,6 @@ catalog.finishes = catalog.finishes.map((f) => {
 });
 const catalogText = JSON.stringify(catalog, null, 2) + "\n";
 fs.writeFileSync(CATALOG_JSON, catalogText);
-fs.writeFileSync(CATALOG_PLAIN, catalogText);
 
 let seed = fs.readFileSync(SEED_OUT, "utf8");
 const at = seed.indexOf(MARKER);
