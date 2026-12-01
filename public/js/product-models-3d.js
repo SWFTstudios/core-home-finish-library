@@ -19,7 +19,7 @@ const SEGMENTS = 128;
 /** Body seam faces away from the default camera. */
 const SEAM_PHI = Math.PI;
 /** Logo patch centre, roughly toward the default camera position. */
-const LOGO_PHI = 0.6;
+export const LOGO_PHI = 0.6;
 const LOGO_SPAN = 1.2;
 
 const v2 = ([r, y]) => new THREE.Vector2(r * MM, y * MM);

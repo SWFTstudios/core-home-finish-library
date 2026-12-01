@@ -219,7 +219,7 @@ Part fields: `part`, `color_kind` (`pantone` · `palette` · `finish` · `materi
 | `DELETE /api/requests/:id/assets/:assetId` | Removes the file; the stored file is deleted once no duplicated item still uses it |
 | `GET /api/assets/:assetId` | The file, after the same access check as its request (404 otherwise). `?size=thumb` for the thumbnail. `HEAD` and `If-None-Match` work |
 
-Kinds: `item_image`, `reference_render`, `reference_graphic`, `stock_example`, `color_story`, `dieline`, `translation`, `delivered_render`.
+Kinds: `item_image`, `reference_render`, `reference_graphic`, `stock_example`, `color_story`, `dieline`, `translation`, `delivered_render`, `snapshot`. A `snapshot` upload can send `meta`: JSON with `view`, `product`, `material`, `body`, `logo`, `graphic`, `camera` (`azimuth`, `elevation`, `zoom`) and `taken_at`. Unknown keys are dropped, it's limited to 2 KB, and files return it as `meta`.
 
 Upload rules ([`src/request-files.ts`](../src/request-files.ts)):
 

@@ -134,6 +134,12 @@ export function setPreviewAutoRotate(enabled) {
   else module3d?.setPreviewAutoRotate(enabled);
 }
 
+/** Capture what the preview shows now (3D or 2D), for a render request. */
+export async function snapshotPreview() {
+  if (!ready || !activeView) return null;
+  return activeView === "2d" ? module2d?.snapshot2d() : module3d?.snapshot3d();
+}
+
 export function getPreviewView() {
   return activeView ?? preferredView();
 }
