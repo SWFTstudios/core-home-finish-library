@@ -8,6 +8,7 @@ import {
   getPreviewView,
 } from "./configurator-preview.js";
 import { renderGraphicThumbs } from "./graphic-thumbs.js";
+import { openFolderPicker } from "./folder-picker.js";
 import { createFinishWheel } from "./finish-wheel.js";
 import { materialThumbHtml } from "./library-icons.js";
 import {
@@ -141,9 +142,33 @@ function bindCreateRequest() {
       setBanner("Pick a finish first, then create a render request.", "error");
       return;
     }
-    const params = new URLSearchParams({ body });
+    const params = new URLSearchParams({ material: state.material, body });
     if (state.logoFinishId) params.set("logo", state.logoFinishId);
-    location.href = `/request.html?${params}`;
+    if (state.graphicId) params.set("graphic", state.graphicId);
+    location.href = `/requests/new?${params}`;
+  });
+}
+
+/** Save the current look (material, body and logo finish, graphic) to one of your folders. */
+function bindAddToFolder() {
+  const btn = document.getElementById("add-to-folder");
+  btn?.addEventListener("click", () => {
+    const body = finishById(state.bodyFinishId) ?? selectedFinish();
+    if (!body) {
+      setBanner("Pick a finish first, then save it to a folder.", "error");
+      return;
+    }
+    const logo = finishById(state.logoFinishId);
+    const graphic = selectedGraphic(body);
+    openFolderPicker(btn, {
+      material_slug: state.material,
+      finish_id: body.id,
+      logo_finish_id: logo && logo.id !== body.id ? logo.id : null,
+      graphic_id: graphic?.id ?? null,
+      summary: [body.name, logo && logo.id !== body.id ? `logo: ${logo.name}` : null, graphic?.uiLabel ?? graphic?.label]
+        .filter(Boolean)
+        .join(" · "),
+    });
   });
 }
 
@@ -653,6 +678,7 @@ function bindControls() {
   bindViewToggle();
   bindZoneToggle();
   bindCreateRequest();
+  bindAddToFolder();
   bindFinishWheel();
   bindFinishSearch();
 

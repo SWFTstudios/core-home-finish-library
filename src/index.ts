@@ -116,6 +116,19 @@ export default {
       return redirect(url, "/configurator/");
     }
 
+    // The one-product request form was replaced by the render request form.
+    if (request.method === "GET" && path === "/request.html") {
+      return redirect(url, `/requests/new${url.search}`);
+    }
+
+    // Render request form: one page shell for a new request and for editing one.
+    if (wantsPage(request, path) && /^\/requests\/(new|[A-Za-z0-9-]+\/edit)\/?$/.test(path)) {
+      const shell = await env.STATIC_ASSETS.fetch(new Request(new URL("/requests/edit.html", url.origin), request));
+      const out = new Response(shell.body, shell);
+      out.headers.set("Cache-Control", "private, no-store");
+      return out;
+    }
+
     const res = await env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
     // Signed-in pages must not be cached by shared caches.
     const out = new Response(res.body, res);
@@ -262,6 +275,8 @@ async function handleDbApi(
   if (request.method === "GET" && url.pathname === "/api/finishes") {
     const category = url.searchParams.get("category");
     const q = url.searchParams.get("q");
+    const material = url.searchParams.get("material");
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 0, 0), 200);
 
     let query = "SELECT * FROM finishes";
     const binds: string[] = [];
@@ -272,11 +287,16 @@ async function handleDbApi(
       binds.push(category);
     }
     if (q) {
-      clauses.push("(name LIKE ? OR description LIKE ?)");
-      binds.push(`%${q}%`, `%${q}%`);
+      clauses.push("(name LIKE ? OR description LIKE ? OR category LIKE ?)");
+      binds.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    }
+    if (material) {
+      clauses.push("material_slug = ?");
+      binds.push(material);
     }
     if (clauses.length) query += ` WHERE ${clauses.join(" AND ")}`;
     query += " ORDER BY name ASC";
+    if (limit) query += ` LIMIT ${limit}`;
 
     const stmt = env.DB.prepare(query);
     const result = await (binds.length ? stmt.bind(...binds) : stmt).all();

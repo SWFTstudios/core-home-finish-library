@@ -197,12 +197,10 @@ export async function handleRequestsApi(
     const title = typeof body.title === "string" ? body.title.trim() : "";
     if (!title) return json({ error: "title is required" }, 400);
 
-    // Requesters may only save a draft or submit; later statuses belong to the render teams.
-    // v2 clients create a Draft and submit with PATCH, which checks the request is complete. A
-    // direct "Submitted" is the one-product form on /request.html, kept until phase 3 replaces it.
+    // A request starts as a draft; submitting is a PATCH, which checks the request is complete.
     const status = (body.status as string | undefined) ?? "Draft";
-    if (status !== "Draft" && status !== "Submitted") {
-      return json({ error: "status must be Draft or Submitted" }, 400);
+    if (status !== "Draft") {
+      return json({ error: "Create the request as a draft, then submit it" }, 400);
     }
     const header = cleanFields(
       Object.fromEntries(Object.entries(body).filter(([k]) => k in HEADER_FIELDS && k !== "status")),
@@ -237,10 +235,9 @@ export async function handleRequestsApi(
       material_slug: material,
       graphic_id: graphic,
       packaging_brief: brief.value,
-      submitted_at: status === "Submitted" ? new Date().toISOString() : null,
     };
     const cols = Object.keys(row);
-    // A one-product request (finishes from the configurator) becomes one item, like the backfill.
+    // Finishes picked by zone (body, logo) become the first item, like the backfill.
     const zone = (z: string) => selections.find((s) => s.zone === z)?.finish_id ?? null;
     const legacyItem = selections.length
       ? [
@@ -340,6 +337,12 @@ export async function handleRequestsApi(
     });
   }
 
+  // What submitting would still need, without submitting (the form's review step).
+  if (sub === "check" && method === "GET") {
+    if (!atLeast(level, "edit")) return json({ error: "You can view this request but not edit it" }, 403);
+    return json({ problems: validateForSubmit(await loadSubmitInput(db, row as unknown as Record<string, unknown>)) });
+  }
+
   if (!sub && method === "PATCH") {
     if (!atLeast(level, "edit")) return json({ error: "You can view this request but not edit it" }, 403);
     const body = await readBody(request);
@@ -432,7 +435,7 @@ export async function handleRequestsApi(
     return json({ access: value });
   }
 
-  if (sub && sub !== "comments" && sub !== "access") {
+  if (sub && sub !== "comments" && sub !== "access" && sub !== "check") {
     const child = await handleRequestChildren(request, db, {
       requestId,
       sub,

@@ -309,12 +309,14 @@ test("follow-ups: create, mark done, and they outlive a deleted item", async () 
   assert.equal(followups[0].owner_name, "Pat Preparer");
 });
 
-test("the one-product form still submits directly, and becomes one item", async () => {
+test("requests start as drafts; finishes picked by zone become the first item", async () => {
   const { call } = setup();
+  const direct = await call("pd", "POST", "/api/requests", { title: "Tumbler refresh", status: "Submitted" });
+  assert.equal(direct.status, 400, "no submitting without the check");
+
   const res = await call("pd", "POST", "/api/requests", {
     title: "Tumbler refresh",
     product_type: "Tumbler",
-    status: "Submitted",
     deadline: "2027-05-01",
     material_slug: "stainless_steel",
     finishes: [
@@ -323,13 +325,26 @@ test("the one-product form still submits directly, and becomes one item", async 
     ],
   });
   assert.equal(res.status, 201, JSON.stringify(res.body));
-  const { body } = await call("id", "GET", `/api/requests/${res.body.id}`);
+  assert.equal(res.body.status, "Draft");
+  const { body } = await call("pd", "GET", `/api/requests/${res.body.id}`);
   assert.equal(body.items.length, 1);
   assert.equal(body.items[0].name, "Tumbler");
   assert.equal(body.items[0].finish_id, "fin-brushed");
   assert.equal(body.items[0].logo_finish_id, "fin-black");
+  assert.equal(body.request.submitted_at, null);
   assert.equal(
     (await call("pd", "POST", "/api/requests", { title: "x", finishes: [{ finish_id: "nope", zone: "body" }] })).status,
     400,
   );
+});
+
+test("the check lists what submitting still needs, without submitting", async () => {
+  const { call } = setup();
+  const id = await newDraft(call);
+  const check = await call("pd", "GET", `/api/requests/${id}/check`);
+  assert.equal(check.status, 200);
+  assert.deepEqual(check.body.problems.map((p: any) => p.field), ["items"]);
+  assert.equal((await call("pd", "GET", `/api/requests/${id}`)).body.request.status, "Draft");
+  assert.equal((await call("id", "GET", `/api/requests/${id}/check`)).status, 404, "others can't see the draft");
+  assert.equal((await call("pd", "POST", `/api/requests/${id}/check`)).status, 405);
 });

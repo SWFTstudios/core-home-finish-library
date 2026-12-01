@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phases 0 (this spec), 1 (data model and API) and 2 (images and files) are built. No page uses them yet; the PD form is Phase 3, which mounts the file uploader in its item editor.
+**Status:** Phases 0 to 3 are built: the spec, the data model and API, images and files, and the PD request form at `/requests/new`. Next is Phase 4, the ID read view. Uploads and sharing are planned as Phases 9 and 10.
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -188,6 +188,21 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Thumbnails are what lists load.** The full file only loads when someone opens it.
 - **Not tested on a real phone.** The camera and photo picker were checked in a 360px touch emulation, not on a device.
 
+### Settled while building phase 3
+
+- **One page, five steps:** `/requests/new` and `/requests/:id/edit` serve `public/requests/edit.html` (a Worker rewrite). The URL hash keeps the step, the open item and the section (`#step=items&item=…&section=packaging`), so reloading, sharing a link to it, or following a review problem lands in the right place.
+- **The draft is created once it has a name**, and every later change autosaves after a 0.6 s pause. Saves to the same target go one at a time, and failed saves retry on their own; anything still waiting is sent with `keepalive` as the page closes. The logic is in `public/js/request-form-model.js` (tested).
+- **Requests can only be created as drafts.** `POST /api/requests` with `status: "Submitted"` now answers 400. The old one-product form (`/request.html`) is gone and redirects to `/requests/new`, keeping its query.
+- **`GET /api/requests/:id/check`** lists what submitting still needs, without submitting. The review step links each problem to its step, item and field.
+- **Entry points:**
+  - "New render request" on the dashboard.
+  - "Create render request" in the configurator, which now carries the material, body and logo finish and graphic (`?material=&body=&logo=&graphic=`).
+  - A folder of saved looks: in the Items step, or `?folder=<id>`.
+  - "Add to Folder" in the configurator is wired (it was disabled). Its confirmation links to "Start a render request from it".
+- **Dashboard:** rows the viewer can edit link to the form. The read view for everyone else is Phase 4.
+- **`GET /api/finishes`** takes `material` and `limit`, and also searches categories, for the form's finish picker.
+- **Not measured:** the "10 items in under 15 minutes" target needs a PD at the keyboard. In testing, quick add made 7 items in one paste and a folder import added 3.
+
 ---
 
 ## Data model
@@ -276,6 +291,8 @@ One branch and one draft PR per phase; nothing is merged, deployed or migrated r
 | **6 — PDF export** | `/requests/:id/export` cover page then one landscape-letter page per item in the deck's order and labels; print stylesheet + "Download PDF" first; server PDF via Cloudflare Browser Rendering (if the account has it) cached in R2 per request `version`; all items or a selection | A 20-item request exports as one file under 20 MB, no item splits across pages, images are sharp, it opens cleanly in Acrobat and on a phone |
 | **7 — Import a legacy deck** (optional) | Read a `.pptx` by its fixed labels into a draft; unknown text to notes; images to assets; PD checks before anything saves | The standard template imports with item names, layout, packaging type, brand and dieline for every slide |
 | **8 — monday.com** (later) | Store the monday.com item link; posting status back needs an API token and IT's OK | Not built without both |
+| **9 — Folder sharing and uploads** | Folders hold your own images and files (same upload rules and storage as request files) beside configurator looks. A folder owner shares it with named people or a department at `view` or `edit`, like `request_access`; shared folders show up in the form's folder import and finish picker | The owner can share and unshare; someone it isn't shared with gets 404; uploads follow the Phase 2 rules |
+| **10 — Share links** | A link to one request or one item for a named Core Home person, on top of department access. Then, **only after a security decision**, links for people without a corehome.com sign-in (a retailer or factory): read-only, limited to what's chosen (renders only, or the whole request), expiring, revocable, logged, with vendor names left out | Inside links respect sign-in; outside links can't reach anything not chosen, stop working when revoked or expired, and every open is logged |
 
 ---
 
@@ -288,6 +305,7 @@ One branch and one draft PR per phase; nothing is merged, deployed or migrated r
 - [ ] Does ID still need server paths once images are uploaded?
 - [ ] What's the full list of accounts and packaging types?
 - [ ] Is "In review" needed as a request status, or is it enough to see it from the items ([decision 3](#decisions-from-recon))?
+- [ ] Sharing outside Core Home (Phase 10): who may create an outside link, what it may show (renders only?), how long it lasts, and whether IT needs to approve it.
 
 ## Related chapters
 
