@@ -136,7 +136,7 @@ function renderSummary() {
                   .catch((err) => flash(err.message, "error")),
             })
           : null,
-        h("button", { type: "button", class: "btn btn-secondary", text: "Print", onclick: () => print() }),
+        h("a", { class: "btn btn-secondary", href: `/requests/${encodeURIComponent(state.id)}/export`, text: "Export PDF" }),
       ),
     ),
     h(
@@ -732,6 +732,7 @@ function renderDetail(item) {
     section("packaging", "Packaging", h("p", { class: "rv-muted", text: pack.needed }), pack.rows.length ? factList(pack.rows) : null),
     renderDelivered(item, section),
     section("thread", "Comments", renderThread(item.id)),
+    h("p", { class: "rv-export-item" }, h("a", { href: `/requests/${encodeURIComponent(state.id)}/export?items=${encodeURIComponent(item.id)}`, text: "Export this item as a PDF" })),
     h("nav", { class: "rv-pager", "aria-label": "Other items" }, navLink(prev, prev ? `← ${itemSummary(prev).title}` : ""), navLink(next, next ? `${itemSummary(next).title} →` : "")),
   );
 }

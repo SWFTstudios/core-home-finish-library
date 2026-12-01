@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phases 11 (sending to people, notifications and invites), 12 (the inbox, `/inbox/`) and 13 (3D snapshots) are built too. Next: the PDF export (Phase 6).
+**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phases 11 (sending to people, notifications and invites), 12 (the inbox, `/inbox/`), 13 (3D snapshots) and 6 (the PDF export, first version) are built too. Still open: a server-made PDF through Cloudflare Browser Rendering (Phase 6, second step), importing old decks (Phase 7), monday.com (Phase 8), and folder sharing and share links (Phases 9 and 10).
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -261,6 +261,17 @@ These adjust the build plan where the code says something different. Phase 1 fol
   - From the configurator on its own, "Snapshot for a request" opens a dialog: choose a request you can edit, then one of its items or "A new item from this look".
 - **Labels everywhere:** each snapshot reads like "Front-right, slightly above (32° right, 18° up)", then "Body: … · Logo: … · Graphic: …", then the product, material and view (`public/js/snapshot-labels.js`, tested). They show in the form's file list, under the read view's gallery, in the zoom view, and in the screen-reader label.
 - **Capture:** `stage.snapshot()` renders a frame and reads it straight away, so it works without `preserveDrawingBuffer`. The image is resized like any other upload: 2400px, a 480px thumbnail, WebP or JPEG. 2D snapshots are always the front.
+
+### Settled while building phase 6
+
+- **`/requests/:id/export`** (`?items=a,b` for some items) shows a cover page, then one landscape-letter page per item laid out like the old deck:
+  - **Cover:** due date, program, account, meeting date, round, palette swatches, packaging brief, PD's follow-ups and an item index.
+  - **Item pages:** the item name in capitals, then number, option, category and "New"; up to four full-size images (snapshots and item images first, with snapshot labels); the deck's labels with only the ones that have something to say; and the colorway table.
+  - **Footer:** the program, due date and page number.
+- **"Download PDF"** waits until every image has loaded, then opens the browser's print dialog ("Save as PDF"). The page title becomes the file name, e.g. "Spring line review - round 2".
+- **No item is cut off:** every page is exactly one sheet (sizes in container units, `@page` landscape letter). When an item has more than about ten colorway rows, or long notes, they move to a "(continued)" page for the same item instead.
+- **Links:** the read view has "Export PDF" for the request and "Export this item as a PDF" on each item. A "Choose items" list on the export page picks a subset.
+- **Server-made PDF (second step, not built):** it needs Cloudflare Browser Rendering, a `browser` binding in `wrangler.jsonc`, enabled on the account. That hasn't been checked; check it in the Cloudflare dashboard before building. The plan is to render `/requests/:id/export` with a service session and cache the PDF in R2 under `requests/<id>/export-v<version>.pdf`.
 
 ---
 

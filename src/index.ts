@@ -128,7 +128,9 @@ export default {
         ? "/requests/edit.html"
         : /^\/requests\/[A-Za-z0-9-]+(\/items\/[A-Za-z0-9-]+)?\/?$/.test(path)
           ? "/requests/view.html"
-          : null;
+          : /^\/requests\/[A-Za-z0-9-]+\/export\/?$/.test(path)
+            ? "/requests/export.html"
+            : null;
     if (requestPage) {
       const shell = await env.STATIC_ASSETS.fetch(new Request(new URL(requestPage, url.origin), request));
       const out = new Response(shell.body, shell);
