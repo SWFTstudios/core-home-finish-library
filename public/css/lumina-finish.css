@@ -3,7 +3,7 @@
 /*
  * Lumina tokens — Core Home "gallery" palette.
  * Light: ivory / stone surfaces, charcoal ink, Core Home gold accent (brand deep gold #b1872d).
- * Dark: graphite surfaces, bright gold accent (brand gold #ebbb53).
+ * Dark: neutral charcoal / graphite surfaces (#161616 base), bright gold accent (brand gold #ebbb53).
  * Token names follow the original Stitch export so every page picks the palette up unchanged.
  */
 
@@ -75,45 +75,48 @@
 
 [data-lumina-theme="dark"] {
   color-scheme: dark;
-  --lumina-background: #131210;
-  --lumina-on-background: #ece7de;
-  --lumina-surface: #131210;
-  --lumina-surface-dim: #0e0d0c;
-  --lumina-surface-bright: #36332e;
-  --lumina-surface-container-lowest: #0e0d0c;
-  --lumina-surface-container-low: #191816;
-  --lumina-surface-container: #1f1d1a;
-  --lumina-surface-container-high: #292622;
-  --lumina-surface-container-highest: #34302b;
-  --lumina-surface-variant: #34302b;
-  --lumina-on-surface: #ece7de;
-  --lumina-on-surface-variant: #b2aa9d;
-  --lumina-outline: #81796d;
-  --lumina-outline-variant: #3a3631;
+  /* Neutral charcoal (no warm cast): graphite #161616 base, lighter steps for raised containers. */
+  --lumina-background: #161616;
+  --lumina-on-background: #ececec;
+  --lumina-surface: #161616;
+  --lumina-surface-dim: #101010;
+  --lumina-surface-bright: #3a3a3a;
+  --lumina-surface-container-lowest: #111111;
+  --lumina-surface-container-low: #1b1b1b;
+  --lumina-surface-container: #212121;
+  --lumina-surface-container-high: #2a2a2a;
+  --lumina-surface-container-highest: #343434;
+  --lumina-surface-variant: #343434;
+  --lumina-on-surface: #ececec;
+  /* 8.4:1 on the background, 5.6:1 on container-highest */
+  --lumina-on-surface-variant: #b3b3b3;
+  /* 4.7:1 on the background: OK for meta text and input borders */
+  --lumina-outline: #828282;
+  --lumina-outline-variant: #3a3a3a;
   --lumina-primary: #e0b65c;
-  --lumina-on-primary: #2a1f0f;
-  --lumina-primary-container: #3a2c14;
+  --lumina-on-primary: #1f1a10;
+  --lumina-primary-container: #2f2a20;
   --lumina-on-primary-container: #f6e4bd;
   --lumina-primary-fixed-dim: #e0b65c;
   --lumina-accent: #ebbb53;
-  --lumina-secondary: #a9a194;
-  --lumina-on-secondary: #23201c;
-  --lumina-secondary-container: #34302b;
-  --lumina-on-secondary-container: #e3dccf;
-  --lumina-secondary-fixed-dim: #a9a194;
-  --lumina-inverse-on-surface: #23201c;
-  --lumina-inverse-surface: #ece7de;
-  /* Solid call-to-action buttons: pale gold on graphite */
+  --lumina-secondary: #a8a8a8;
+  --lumina-on-secondary: #1e1e1e;
+  --lumina-secondary-container: #343434;
+  --lumina-on-secondary-container: #e2e2e2;
+  --lumina-secondary-fixed-dim: #a8a8a8;
+  --lumina-inverse-on-surface: #1e1e1e;
+  --lumina-inverse-surface: #ececec;
+  /* Solid call-to-action buttons: pale gold on charcoal */
   --lumina-action: #ecdcb6;
   --lumina-action-hover: #f6ead0;
-  --lumina-on-action: #1b1916;
+  --lumina-on-action: #1a1a1a;
   --lumina-shadow-header: none;
-  --lumina-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -20px rgba(0, 0, 0, 0.6);
-  --lumina-shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
-  --lumina-active-ring: 0 0 0 2px #131210, 0 0 0 3.5px #e0b65c;
-  --lumina-hero-bg: #1f1d1a;
+  --lumina-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -20px rgba(0, 0, 0, 0.7);
+  --lumina-shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
+  --lumina-active-ring: 0 0 0 2px #161616, 0 0 0 3.5px #e0b65c;
+  --lumina-hero-bg: #212121;
   --lumina-error: #f0a493;
-  --lumina-error-container: #4a1d15;
+  --lumina-error-container: #4a1c1a;
   --lumina-on-error-container: #fbd9cf;
   --lumina-success: #9cc7a1;
 }

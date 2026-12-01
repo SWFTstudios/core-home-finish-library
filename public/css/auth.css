@@ -319,9 +319,9 @@
   margin: 16px 16px 16px 0;
   border-radius: var(--lumina-radius-2xl);
   background:
-    radial-gradient(90% 70% at 85% 0%, rgba(214, 184, 138, 0.22) 0%, transparent 60%),
-    linear-gradient(160deg, #24211d 0%, #161412 60%, #100f0d 100%);
-  color: #f1ebe1;
+    radial-gradient(90% 70% at 85% 0%, rgba(214, 184, 138, 0.14) 0%, transparent 60%),
+    linear-gradient(160deg, #262626 0%, #171717 60%, #101010 100%);
+  color: #eeeeee;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -340,7 +340,7 @@
 
 .auth-aside-copy p {
   margin: 0;
-  color: #b9b0a2;
+  color: #b3b3b3;
   max-width: 440px;
 }
 
@@ -377,8 +377,8 @@
 .auth-product span {
   display: block;
   padding: 10px 14px;
-  background: #1d1b18;
-  color: #e6ddcd;
+  background: #1c1c1c;
+  color: #e4e4e4;
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: var(--lumina-tracking-label);
@@ -405,7 +405,7 @@
 
 .auth-stats {
   padding-top: 24px;
-  border-top: 1px solid rgba(241, 235, 225, 0.14);
+  border-top: 1px solid rgba(238, 238, 238, 0.14);
 }
 
 .auth-stats b {
@@ -419,7 +419,7 @@
   font-size: 10.5px;
   letter-spacing: var(--lumina-tracking-label);
   text-transform: uppercase;
-  color: #b9b0a2;
+  color: #b3b3b3;
 }
 
 @media (max-width: 900px) {

@@ -16,14 +16,205 @@ export { loadRenderData };
 /** Default view direction (front-right, slightly above), matching the old cube framing. */
 const VIEW_DIR = new THREE.Vector3(0.62, 0.3, 0.72).normalize();
 
-/** Match `--lumina-background` in lumina-finish.css */
-function themeBackground(theme) {
-  return theme === "dark" ? 0x131210 : 0xf4f1eb;
+/**
+ * Viewport look, modelled on Blender's 3D viewport: a neutral grey gradient, a faint floor grid
+ * with red (X) and green (Y) axis lines, and a contact shadow. All of it is backdrop only: the
+ * product is lit by the environment and key light alone, so a finish reads the same on either theme.
+ */
+const VIEWPORT = {
+  dark: {
+    top: "#3d3d3d",
+    bottom: "#232323",
+    line: 0xffffff,
+    minor: 0.06,
+    major: 0.13,
+    axis: 0.5,
+    shadow: 0.36,
+  },
+  light: {
+    top: "#d9d9d9",
+    bottom: "#b3b3b3",
+    line: 0x000000,
+    minor: 0.07,
+    major: 0.13,
+    axis: 0.55,
+    shadow: 0.22,
+  },
+};
+
+/** Blender's axis colours (X red, Y green, Z blue). */
+const AXIS_COLORS = { x: "#ff3352", y: "#8bdc00", z: "#2890ff" };
+
+/** Grid spacing in scene units (1 unit = 100 mm): minor every 25 mm, major every 100 mm. */
+const GRID_MINOR = 0.25;
+const GRID_MAJOR = 1;
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Vertical gradient as a screen-space background texture (not used for lighting). */
+function gradientTexture(top, bottom) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * Infinite-looking floor grid: anti-aliased lines drawn in a shader, fading out with distance
+ * from the camera and where lines get too dense to read (grazing angles), like Blender's.
+ */
+function createFloorGrid() {
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uLine: { value: new THREE.Color(0xffffff) },
+      uMinorAlpha: { value: 0.06 },
+      uMajorAlpha: { value: 0.13 },
+      uAxisAlpha: { value: 0.5 },
+      uAxisX: { value: new THREE.Color(AXIS_COLORS.x) },
+      uAxisY: { value: new THREE.Color(AXIS_COLORS.y) },
+      uFadeNear: { value: 8 },
+      uFadeFar: { value: 30 },
+    },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `
+      uniform vec3 uLine; uniform float uMinorAlpha; uniform float uMajorAlpha; uniform float uAxisAlpha;
+      uniform vec3 uAxisX; uniform vec3 uAxisY; uniform float uFadeNear; uniform float uFadeFar;
+      varying vec3 vWorld;
+      float lines(vec2 p, float cell) {
+        vec2 c = p / cell;
+        vec2 w = fwidth(c);
+        vec2 g = abs(fract(c - 0.5) - 0.5) / max(w, vec2(1e-5));
+        float line = 1.0 - min(min(g.x, g.y), 1.0);
+        // Drop lines that are closer together than a few pixels (horizon moire).
+        return line * (1.0 - smoothstep(0.25, 0.6, max(w.x, w.y)));
+      }
+      float axisLine(float d) {
+        float w = fwidth(d);
+        return 1.0 - min(abs(d) / max(w * 1.25, 1e-5), 1.0);
+      }
+      void main() {
+        vec2 p = vWorld.xz;
+        float fade = 1.0 - smoothstep(uFadeNear, uFadeFar, distance(cameraPosition, vWorld));
+        float minor = lines(p, ${GRID_MINOR.toFixed(3)}) * uMinorAlpha;
+        float major = lines(p, ${GRID_MAJOR.toFixed(3)}) * uMajorAlpha;
+        vec4 color = vec4(uLine, max(minor, major));
+        // Blender: X axis red along the floor, Y axis green (three.js -Z).
+        float ax = axisLine(p.y) * uAxisAlpha;
+        float ay = axisLine(p.x) * uAxisAlpha;
+        if (ax > color.a) color = vec4(uAxisX, ax);
+        if (ay > color.a) color = vec4(uAxisY, ay);
+        color.a *= fade;
+        if (color.a < 0.002) discard;
+        gl_FragColor = color;
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 2;
+  mesh.name = "viewport-grid";
+  return mesh;
+}
+
+/**
+ * Small orientation gizmo (Blender's top-right axes). Decorative SVG overlay that follows the
+ * camera; Blender axes map to three.js as X = +X, Y = -Z, Z = +Y.
+ */
+function createAxisGizmo(container) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "stage-gizmo");
+  svg.setAttribute("viewBox", "-50 -50 100 100");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const axes = [
+    { label: "X", dir: new THREE.Vector3(1, 0, 0), color: AXIS_COLORS.x },
+    { label: "Y", dir: new THREE.Vector3(0, 0, -1), color: AXIS_COLORS.y },
+    { label: "Z", dir: new THREE.Vector3(0, 1, 0), color: AXIS_COLORS.z },
+  ];
+  const items = [];
+  for (const axis of axes) {
+    for (const sign of [1, -1]) {
+      const g = document.createElementNS(NS, "g");
+      const line = sign > 0 ? document.createElementNS(NS, "line") : null;
+      if (line) {
+        line.setAttribute("x1", "0");
+        line.setAttribute("y1", "0");
+        line.setAttribute("stroke", axis.color);
+        line.setAttribute("stroke-width", "3");
+        line.setAttribute("stroke-linecap", "round");
+        g.appendChild(line);
+      }
+      const dot = document.createElementNS(NS, "circle");
+      dot.setAttribute("r", sign > 0 ? "9" : "7");
+      dot.setAttribute("fill", axis.color);
+      if (sign < 0) {
+        dot.setAttribute("fill-opacity", "0.35");
+        dot.setAttribute("stroke", axis.color);
+        dot.setAttribute("stroke-width", "1.5");
+      }
+      g.appendChild(dot);
+      let text = null;
+      if (sign > 0) {
+        text = document.createElementNS(NS, "text");
+        text.textContent = axis.label;
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("dominant-baseline", "central");
+        g.appendChild(text);
+      }
+      svg.appendChild(g);
+      items.push({ g, line, dot, text, dir: axis.dir.clone().multiplyScalar(sign) });
+    }
+  }
+  container.appendChild(svg);
+
+  const inverse = new THREE.Quaternion();
+  const v = new THREE.Vector3();
+  const last = new THREE.Quaternion(NaN, NaN, NaN, NaN);
+  const R = 34;
+  function update(camera) {
+    if (last.equals(camera.quaternion)) return;
+    last.copy(camera.quaternion);
+    inverse.copy(camera.quaternion).invert();
+    for (const item of items) {
+      v.copy(item.dir).applyQuaternion(inverse);
+      item.depth = v.z;
+      const x = (v.x * R).toFixed(2);
+      const y = (-v.y * R).toFixed(2);
+      item.line?.setAttribute("x2", x);
+      item.line?.setAttribute("y2", y);
+      item.dot.setAttribute("cx", x);
+      item.dot.setAttribute("cy", y);
+      item.text?.setAttribute("x", x);
+      item.text?.setAttribute("y", y);
+    }
+    // Paint far axes first so the ones pointing at the viewer sit on top.
+    [...items].sort((a, b) => a.depth - b.depth).forEach((item) => svg.appendChild(item.g));
+  }
+  return { update, dispose: () => svg.remove() };
 }
 
 /**
  * @param {HTMLElement} container
- * @param {{ interactive?: boolean, preserveDrawingBuffer?: boolean, fit?: number, lift?: number, alpha?: boolean, showEnvironment?: boolean }} [options]
+ * @param {{ interactive?: boolean, preserveDrawingBuffer?: boolean, fit?: number, lift?: number, alpha?: boolean, showEnvironment?: boolean, axisGizmo?: boolean }} [options]
  */
 export function createProductStage(
   container,
@@ -34,6 +225,7 @@ export function createProductStage(
     lift = 0,
     alpha = false,
     showEnvironment = true,
+    axisGizmo = false,
   } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha, preserveDrawingBuffer });
@@ -64,22 +256,21 @@ export function createProductStage(
   Object.assign(keyLight.shadow.camera, { near: 1, far: 14, left: -2, right: 2, top: 2, bottom: -2 });
   scene.add(keyLight);
 
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.94, metalness: 0.02 });
+  // Shadow catcher: only the product's contact shadow shows on the floor; the backdrop stays grey.
+  const floorMat = new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.3, depthWrite: false });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.1;
   floor.receiveShadow = true;
+  floor.renderOrder = 1;
   floor.visible = showEnvironment;
   scene.add(floor);
 
-  const platformMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.04 });
-  const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.45, 0.1, 96), platformMat);
-  platform.position.y = -0.05;
-  platform.receiveShadow = true;
-  platform.visible = showEnvironment;
-  scene.add(platform);
+  const grid = createFloorGrid();
+  grid.visible = showEnvironment;
+  scene.add(grid);
 
-  let grid = null;
+  const gizmo = axisGizmo && showEnvironment ? createAxisGizmo(container) : null;
+  let backgroundTexture = null;
   let controls = null;
   /** True once the viewer has orbited / zoomed; a resize then keeps their angle. */
   let userMoved = false;
@@ -90,7 +281,8 @@ export function createProductStage(
     // Click-drag (or one-finger drag) orbits, wheel / pinch zooms. Panning is off so the
     // product always stays centred on the stage.
     controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
+    // Inertia keeps the view drifting after a drag; skip it when the viewer asks for less motion.
+    controls.enableDamping = !prefersReducedMotion();
     controls.dampingFactor = 0.08;
     controls.rotateSpeed = 0.85;
     controls.zoomSpeed = 0.8;
@@ -121,35 +313,25 @@ export function createProductStage(
   let theme = "light";
 
   function setTheme(next) {
+    const changed = (next === "dark" ? "dark" : "light") !== theme || !backgroundTexture;
     theme = next === "dark" ? "dark" : "light";
     const isDark = theme === "dark";
+    keyLight.intensity = isDark ? 1.2 : 1.4;
     if (alpha || !showEnvironment) {
       scene.background = null;
-      scene.fog = null;
-    } else {
-      const bg = new THREE.Color(themeBackground(theme));
-      scene.background = bg;
-      scene.fog = new THREE.Fog(bg, isDark ? 6 : 7, isDark ? 22 : 24);
+      return;
     }
-    floorMat.color.setHex(isDark ? 0x161513 : 0xf2eee7);
-    platformMat.color.setHex(isDark ? 0x26231f : 0xfbf9f5);
-    keyLight.intensity = isDark ? 1.2 : 1.4;
-    if (grid) {
-      scene.remove(grid);
-      grid.geometry.dispose();
-      [grid.material].flat().forEach((m) => m.dispose());
-      grid = null;
-    }
-    if (showEnvironment) {
-      grid = new THREE.GridHelper(24, 48, isDark ? 0x5a5247 : 0xd6cfc2, isDark ? 0x2a2622 : 0xe5dfd4);
-      grid.position.y = -0.095;
-      for (const m of [grid.material].flat()) {
-        m.transparent = true;
-        m.opacity = isDark ? 0.22 : 0.18;
-        m.depthWrite = false;
-      }
-      scene.add(grid);
-    }
+    if (!changed) return;
+    const look = VIEWPORT[theme];
+    backgroundTexture?.dispose();
+    backgroundTexture = gradientTexture(look.top, look.bottom);
+    scene.background = backgroundTexture;
+    floorMat.opacity = look.shadow;
+    const u = grid.material.uniforms;
+    u.uLine.value.setHex(look.line);
+    u.uMinorAlpha.value = look.minor;
+    u.uMajorAlpha.value = look.major;
+    u.uAxisAlpha.value = look.axis;
   }
 
   /**
@@ -402,6 +584,14 @@ export function createProductStage(
 
   function render() {
     controls?.update();
+    if (grid.visible) {
+      // Fade the grid relative to how far the camera sits from the product, so it reads the
+      // same for a mug and a tall tumbler and dissolves before the far plane.
+      const reach = controls ? camera.position.distanceTo(controls.target) : camera.position.length();
+      grid.material.uniforms.uFadeNear.value = reach * 0.9;
+      grid.material.uniforms.uFadeFar.value = reach * 2.6;
+    }
+    gizmo?.update(camera);
     renderer.render(scene, camera);
   }
 
@@ -431,12 +621,10 @@ export function createProductStage(
     pmrem.dispose();
     floor.geometry.dispose();
     floorMat.dispose();
-    platform.geometry.dispose();
-    platformMat.dispose();
-    if (grid) {
-      grid.geometry.dispose();
-      [grid.material].flat().forEach((m) => m.dispose());
-    }
+    grid.geometry.dispose();
+    grid.material.dispose();
+    backgroundTexture?.dispose();
+    gizmo?.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   }

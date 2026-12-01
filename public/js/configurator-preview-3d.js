@@ -59,7 +59,7 @@ export function initPreview3d(container, { onReady, onError } = {}) {
   containerEl.innerHTML = "";
 
   try {
-    stage = createProductStage(container, { fit: 2.1, lift: 0.12 });
+    stage = createProductStage(container, { fit: 2.1, lift: 0.12, axisGizmo: true });
   } catch (err) {
     console.error(err);
     const msg = "3D preview unavailable — WebGL could not start.";
