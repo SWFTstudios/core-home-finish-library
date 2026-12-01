@@ -85,6 +85,7 @@ See [finish-catalog-import.md](finish-catalog-import.md).
 | `/requests/new` | New render request (`/requests/:id/edit` to keep editing one) |
 | `/requests/:id` | Read view of a render request (`/requests/:id/items/:itemId` for one item) |
 | `/inbox/` | Your inbox: what needs you, what's coming up, notifications, your requests |
+| `/requests/:id/export` | PDF export of a request (print to PDF; `?items=` for some items) |
 
 Production Pages uses [`public/_redirects`](../public/_redirects) and [`public/_headers`](../public/_headers). See [07 — Deployment](07-deployment.md).
 

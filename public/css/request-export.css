@@ -1,0 +1,447 @@
+/* Render request PDF export. Every size on a page is in container units (cqw) so the page scales on
+   screen and prints at exactly landscape letter (11 × 8.5 in; 1cqw = 0.11 in). Always light. */
+
+@page {
+  size: letter landscape;
+  margin: 0;
+}
+
+.ex-body {
+  margin: 0;
+  background: #d9d6d0;
+  color: #1d1b18;
+  font-family: var(--lumina-font-body, system-ui, sans-serif);
+}
+
+/* ---- Toolbar (screen only) ---- */
+.ex-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 1rem;
+  background: #f4f1eb;
+  border-bottom: 1px solid #d8d1c4;
+}
+
+.ex-toolbar__main {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ex-toolbar__main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-status,
+.ex-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #5e584f;
+}
+
+.ex-hint {
+  flex-basis: 100%;
+}
+
+.ex-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid #b9b1a3;
+  border-radius: 4px;
+  background: transparent;
+  color: #1d1b18;
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ex-btn--primary {
+  border-color: #1d1b18;
+  background: #1d1b18;
+  color: #fcfbf8;
+}
+
+.ex-btn:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.ex-btn:focus-visible,
+.ex-choice input:focus-visible {
+  outline: 2px solid #86651f;
+  outline-offset: 2px;
+}
+
+.ex-choose {
+  position: relative;
+}
+
+.ex-choose summary {
+  list-style: none;
+}
+
+.ex-choose__panel {
+  position: absolute;
+  right: 0;
+  z-index: 11;
+  display: grid;
+  gap: 0.5rem;
+  width: min(360px, calc(100vw - 2rem));
+  max-height: 60vh;
+  margin-top: 0.4rem;
+  padding: 0.75rem;
+  overflow: auto;
+  background: #fcfbf8;
+  border: 1px solid #d8d1c4;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.ex-choose__list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.ex-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.ex-choice input {
+  width: 18px;
+  height: 18px;
+}
+
+.ex-loading {
+  padding: 2rem;
+  text-align: center;
+}
+
+/* ---- Pages ---- */
+.ex-pages {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: center;
+  padding: 1.5rem 0.75rem 3rem;
+}
+
+.ex-page {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(11in, 100%);
+  aspect-ratio: 11 / 8.5;
+  box-sizing: border-box;
+  padding: 3.6cqw 3.6cqw 2cqw;
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  font-size: 1.15cqw;
+  line-height: 1.35;
+}
+
+.ex-page__body {
+  display: grid;
+  align-content: start;
+  gap: 1.4cqw;
+  min-height: 0;
+}
+
+.ex-page__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding-top: 1cqw;
+  border-top: 0.1cqw solid #d8d1c4;
+  font-size: 0.95cqw;
+  color: #6d675d;
+}
+
+.ex-eyebrow {
+  margin: 0;
+  font-size: 0.95cqw;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #86651f;
+}
+
+.ex-muted {
+  margin: 0;
+  color: #6d675d;
+}
+
+.ex-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ex-swatch {
+  display: inline-block;
+  flex: none;
+  width: 1.8cqw;
+  height: 1.8cqw;
+  margin-right: 0.6cqw;
+  border-radius: 50%;
+  border: 0.1cqw solid rgba(0, 0, 0, 0.2);
+  vertical-align: middle;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-swatch--none {
+  background: repeating-linear-gradient(45deg, transparent 0 0.3cqw, #d8d1c4 0.3cqw 0.4cqw);
+}
+
+/* Cover */
+.ex-cover-title {
+  margin: 0;
+  font-family: var(--lumina-font-display, Georgia, serif);
+  font-size: 4.4cqw;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.ex-cover-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1cqw 3cqw;
+  margin: 0;
+}
+
+.ex-cover-facts dt,
+.ex-facts dt {
+  font-size: 0.9cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6d675d;
+}
+
+.ex-cover-facts dd {
+  margin: 0.2cqw 0 0;
+  font-size: 1.6cqw;
+}
+
+.ex-cover-facts > div {
+  min-width: 0;
+}
+
+.ex-cover-block h2,
+.ex-colorways h3,
+.ex-notes h3 {
+  margin: 0 0 0.6cqw;
+  font-size: 1.2cqw;
+  font-weight: 600;
+}
+
+.ex-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1cqw 2cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ex-palette li {
+  display: flex;
+  align-items: center;
+}
+
+.ex-palette .ex-swatch {
+  width: 3cqw;
+  height: 3cqw;
+}
+
+.ex-palette span {
+  display: grid;
+}
+
+.ex-palette small {
+  color: #6d675d;
+}
+
+.ex-index ol {
+  columns: 3;
+  column-gap: 3cqw;
+  margin: 0;
+  padding-left: 2.4cqw;
+  font-size: 1.05cqw;
+}
+
+.ex-list {
+  margin: 0;
+  padding-left: 2cqw;
+}
+
+/* Item */
+.ex-item-head {
+  display: grid;
+  gap: 0.3cqw;
+}
+
+.ex-item-title {
+  margin: 0;
+  font-size: 2.4cqw;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.ex-item-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 2.4cqw;
+  min-height: 0;
+}
+
+/* The images fill the left of the page: one large, two stacked, three or four in a 2 × 2 grid. */
+.ex-images {
+  display: grid;
+  align-content: start;
+  gap: 1cqw;
+  min-height: 0;
+}
+
+.ex-figures {
+  display: grid;
+  gap: 1cqw;
+  height: 52cqw;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.ex-figures--short {
+  height: 46cqw;
+}
+
+.ex-figures--3,
+.ex-figures--4 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.ex-figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.4cqw;
+  margin: 0;
+  min-height: 0;
+}
+
+.ex-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #f4f1eb;
+  border-radius: 0.4cqw;
+}
+
+.ex-figure figcaption {
+  font-size: 0.9cqw;
+  color: #5e584f;
+}
+
+.ex-paths {
+  margin: 0;
+  padding-left: 1.6cqw;
+  font-size: 0.9cqw;
+  color: #6d675d;
+  overflow-wrap: anywhere;
+}
+
+.ex-facts {
+  display: grid;
+  align-content: start;
+  gap: 1.2cqw;
+  min-width: 0;
+}
+
+.ex-facts dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.6cqw 1.4cqw;
+  margin: 0;
+}
+
+.ex-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ex-colorways table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1cqw;
+}
+
+.ex-colorways--big table {
+  font-size: 1.2cqw;
+}
+
+.ex-colorways th,
+.ex-colorways td {
+  padding: 0.4cqw 0.6cqw;
+  border-bottom: 0.1cqw solid #e5dfd4;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ex-colorways thead th {
+  font-size: 0.85cqw;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6d675d;
+}
+
+.ex-colorways tbody th {
+  font-weight: 600;
+  vertical-align: top;
+}
+
+.ex-notes .ex-pre {
+  font-size: 1.05cqw;
+}
+
+/* ---- Print: just the pages, each exactly one sheet ---- */
+@media print {
+  .ex-body {
+    background: #fff;
+  }
+
+  .ex-toolbar {
+    display: none;
+  }
+
+  .ex-pages {
+    display: block;
+    padding: 0;
+  }
+
+  .ex-page {
+    width: 11in;
+    height: 8.5in;
+    aspect-ratio: auto;
+    box-shadow: none;
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .ex-page:last-child {
+    break-after: auto;
+  }
+}
