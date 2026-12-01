@@ -27,15 +27,11 @@ async function loadRequests(tableBody) {
   for (const req of requests) {
     const tr = document.createElement("tr");
     const title = document.createElement("td");
-    // Requests the viewer can edit open in the form; the read view for everyone else comes next.
-    if (req.access === "edit") {
-      const a = document.createElement("a");
-      a.href = `/requests/${encodeURIComponent(req.id)}/edit`;
-      a.textContent = req.title;
-      title.append(a);
-    } else {
-      title.textContent = req.title;
-    }
+    // Drafts open in the form; everything else opens the read view (which links to the form).
+    const a = document.createElement("a");
+    a.href = req.status === "Draft" ? `/requests/${encodeURIComponent(req.id)}/edit` : `/requests/${encodeURIComponent(req.id)}`;
+    a.textContent = req.title;
+    title.append(a);
     const cell = (text) => {
       const td = document.createElement("td");
       td.textContent = text;

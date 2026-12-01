@@ -83,6 +83,7 @@ See [finish-catalog-import.md](finish-catalog-import.md).
 | `/dashboard.html` | Render request dashboard |
 | `/library.html` | Finish browse (standards library) |
 | `/requests/new` | New render request (`/requests/:id/edit` to keep editing one) |
+| `/requests/:id` | Read view of a render request (`/requests/:id/items/:itemId` for one item) |
 
 Production Pages uses [`public/_redirects`](../public/_redirects) and [`public/_headers`](../public/_headers). See [07 — Deployment](07-deployment.md).
 

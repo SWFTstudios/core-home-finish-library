@@ -121,9 +121,16 @@ export default {
       return redirect(url, `/requests/new${url.search}`);
     }
 
-    // Render request form: one page shell for a new request and for editing one.
-    if (wantsPage(request, path) && /^\/requests\/(new|[A-Za-z0-9-]+\/edit)\/?$/.test(path)) {
-      const shell = await env.STATIC_ASSETS.fetch(new Request(new URL("/requests/edit.html", url.origin), request));
+    // Render request pages: the form (new / edit) and the read view (a request, or one item in it).
+    const requestPage = !wantsPage(request, path)
+      ? null
+      : /^\/requests\/(new|[A-Za-z0-9-]+\/edit)\/?$/.test(path)
+        ? "/requests/edit.html"
+        : /^\/requests\/[A-Za-z0-9-]+(\/items\/[A-Za-z0-9-]+)?\/?$/.test(path)
+          ? "/requests/view.html"
+          : null;
+    if (requestPage) {
+      const shell = await env.STATIC_ASSETS.fetch(new Request(new URL(requestPage, url.origin), request));
       const out = new Response(shell.body, shell);
       out.headers.set("Cache-Control", "private, no-store");
       return out;

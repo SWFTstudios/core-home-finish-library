@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phases 0 to 3 are built: the spec, the data model and API, images and files, and the PD request form at `/requests/new`. Next is Phase 4, the ID read view. Uploads and sharing are planned as Phases 9 and 10.
+**Status:** Phases 0 to 4 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`) and the read view (`/requests/:id`). Next is Phase 5, statuses and assignment. Uploads and sharing are planned as Phases 9 and 10.
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -202,6 +202,16 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Dashboard:** rows the viewer can edit link to the form. The read view for everyone else is Phase 4.
 - **`GET /api/finishes`** takes `material` and `limit`, and also searches categories, for the form's finish picker.
 - **Not measured:** the "10 items in under 15 minutes" target needs a PD at the keyboard. In testing, quick add made 7 items in one paste and a folder import added 3.
+
+### Settled while building phase 4
+
+- **`/requests/:id` and `/requests/:id/items/:itemId`** serve `public/requests/view.html` (a Worker rewrite); anyone who can view the request can open them. Dashboard rows open the read view, drafts open the form, and editors get "Edit request" in the read view.
+- **"Done" means Approved** for the progress count until Phase 5 settles item statuses.
+- **Phones:** the item list and an item are separate screens. **From 960px:** the list sits on the left and the first item fills the detail pane until one is chosen. The due date and progress stay pinned under the navbar.
+- **Thumbnails load first:** lists and the gallery use the 480px thumbnail, lazily after the first two; the full image loads only in the zoom view.
+- **Colorways:** one card per colorway on phones and one table from 720px; swatches are 28–36px with the Pantone and hex spelled out.
+- **Print** shows the open item (or the request summary) with the colorway table; the full PDF export is Phase 6.
+- **Not run:** Lighthouse. Checked by hand at 375px with 30 items: the due date sits 321px down, nothing scrolls sideways, tap targets are 44px, every input has a label and every image has alt text, and the page loaded in about 0.1 s locally.
 
 ---
 
