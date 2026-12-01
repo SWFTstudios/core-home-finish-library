@@ -8,6 +8,7 @@ import {
   getPreviewView,
 } from "./configurator-preview.js";
 import { renderGraphicThumbs } from "./graphic-thumbs.js";
+import { takesLogoFinish } from "./graphic-application-spec.js";
 import { createFinishWheel } from "./finish-wheel.js";
 import { materialThumbHtml } from "./library-icons.js";
 import {
@@ -88,12 +89,36 @@ function recordZoneFinish(current) {
   }
 }
 
+/** The body's finish: the wheel's while painting the body, the one recorded for it otherwise. */
+function bodyFinish() {
+  const current = selectedFinish();
+  return state.activeZone === "body" ? current : finishById(state.bodyFinishId) ?? current;
+}
+
+/**
+ * Body / Logo toggle state, and a line under it saying what the wheel is doing. The logo finish
+ * colours the logo itself (its ink or foil); processes that show the material itself can't take one.
+ */
 function updateZoneControls() {
   document.querySelectorAll(".preview-zone-btn").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.dataset.zone === state.activeZone));
   });
   const reset = document.getElementById("preview-zone-reset");
   if (reset) reset.hidden = !state.logoFinishId;
+  const hint = document.getElementById("preview-zone-hint");
+  if (!hint) return;
+  let text = "";
+  if (state.activeZone === "logo") {
+    const graphic = selectedGraphic(bodyFinish());
+    const logo = finishById(state.logoFinishId);
+    if (!graphic) text = "This finish has no logo application, so there's no logo to finish.";
+    else if (!takesLogoFinish(graphic)) {
+      text = `${graphic.uiLabel ?? graphic.label} shows the material itself, so the logo can't take a finish. Pick a printed or foil application on the shelf.`;
+    } else if (logo) text = `Logo in ${logo.name}. Turn the finish wheel to change it.`;
+    else text = "Turn the finish wheel to choose the logo's finish.";
+  }
+  hint.textContent = text;
+  hint.hidden = !text;
 }
 
 function syncPreview() {
@@ -101,12 +126,12 @@ function syncPreview() {
   recordZoneFinish(current);
   updateZoneControls();
   if (!state.previewReady) return;
-  const body = state.activeZone === "body" ? current : finishById(state.bodyFinishId) ?? current;
+  const body = bodyFinish();
   updatePreview({
     materialSlug: state.material,
     finish: body,
-    logoFinish: getPreviewView() === "3d" ? finishById(state.logoFinishId) : null,
-    graphic: selectedGraphic(current),
+    logoFinish: finishById(state.logoFinishId),
+    graphic: selectedGraphic(body),
     theme: state.luminaTheme,
   });
 }
@@ -535,7 +560,8 @@ function renderCarousel() {
   const track = document.getElementById("carousel-track");
   track.innerHTML = "";
 
-  const finish = selectedFinish();
+  // Which applications are possible depends on the body, even while the wheel picks the logo.
+  const finish = bodyFinish();
   const graphics = compatibleGraphics(finish);
 
   if (!graphics.length) {
@@ -573,7 +599,7 @@ function renderCarousel() {
     });
     track.appendChild(card);
   });
-  renderGraphicThumbs({ materialSlug: state.material, finish, items: thumbs }).catch((err) =>
+  renderGraphicThumbs({ materialSlug: state.material, finish, logoFinish: finishById(state.logoFinishId), items: thumbs }).catch((err) =>
     console.warn("Graphic thumbnails", err),
   );
 }

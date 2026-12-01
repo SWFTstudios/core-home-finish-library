@@ -73,11 +73,24 @@ export function contrastInk(finishColor) {
 }
 
 /**
+ * Whether the logo can take a finish of its own with this application: printed inks and foils
+ * can be any colour; etching, frosting, embossing, wax resist and laser engraving show the
+ * material itself, so the process decides the look.
+ */
+export function takesLogoFinish(graphic) {
+  if (!graphic) return false;
+  const style = STYLES[graphic.templateKey] ?? DEFAULT_STYLE;
+  return style.kind === "ink" || (style.kind === "metal" && graphic.templateKey !== "graphic.laserEngraved");
+}
+
+/**
  * @param {object|null} graphic catalog graphicApplicationTypes row
  * @param {object|null} finishSpec finishRenderSpec() of the body finish (for contrast / emboss)
+ * @param {object|null} logoSpec finishRenderSpec() of the finish picked for the logo, if any: the
+ *   logo's ink or foil takes its colour and sheen, while the application keeps its relief and edge
  * @returns {object|null} null when there is no graphic
  */
-export function graphicRenderSpec(graphic, finishSpec = null) {
+export function graphicRenderSpec(graphic, finishSpec = null, logoSpec = null) {
   if (!graphic) return null;
   const style = STYLES[graphic.templateKey] ?? DEFAULT_STYLE;
   const base = finishSpec?.color ?? "#c9ccd0";
@@ -93,6 +106,17 @@ export function graphicRenderSpec(graphic, finishSpec = null) {
     relief: style.relief ?? 0,
     edge: style.edge ?? "crisp",
   };
+  if (logoSpec && takesLogoFinish(graphic)) {
+    Object.assign(spec, {
+      color: logoSpec.color ?? spec.color,
+      roughness: logoSpec.roughness ?? spec.roughness,
+      metalness: logoSpec.metalness ?? 0,
+      clearcoat: Math.max(spec.clearcoat, logoSpec.clearcoat ?? 0),
+      opacity: 1,
+      logoFinish: true,
+    });
+    return spec;
+  }
   // Emboss / deboss keeps the body finish; only the surface height changes.
   if (spec.kind === "relief") {
     spec.color = base;

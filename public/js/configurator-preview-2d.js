@@ -252,7 +252,7 @@ export function initPreview2d(container, { onReady, onError } = {}) {
 /**
  * @param {{ materialSlug?: string, finish?: object, graphic?: object, theme?: string }} opts
  */
-export function updatePreview2d({ materialSlug, finish, graphic, theme }) {
+export function updatePreview2d({ materialSlug, finish, logoFinish = null, graphic, theme }) {
   if (!containerEl || disposed) return;
 
   const slug = materialSlug ?? currentMaterial;
@@ -280,6 +280,8 @@ export function updatePreview2d({ materialSlug, finish, graphic, theme }) {
     if (token !== applyToken || disposed) return;
     const { sampled, override } = renderDataFor(data.renderData, data.overrides, slug, finish?.slug);
     const spec = finish ? finishRenderSpec(finish, slug, sampled, override) : null;
+    const logoData = logoFinish ? renderDataFor(data.renderData, data.overrides, slug, logoFinish.slug) : null;
+    const logoSpec = logoFinish ? finishRenderSpec(logoFinish, slug, logoData.sampled, logoData.override) : null;
 
     if (frontImg) frontImg.alt = `${materialLabel} ${finishName || "product"} front view`;
     if (backImg) backImg.alt = `${materialLabel} ${finishName || "product"} back view`;
@@ -311,7 +313,7 @@ export function updatePreview2d({ materialSlug, finish, graphic, theme }) {
             // The logo sits on the front; the back shows the other side of the product.
             { passes: back, canvas: next[1], logo: false },
           ],
-          graphic: graphic ? { gspec: graphicRenderSpec(graphic, spec), placement: badgePlacement(slug) } : null,
+          graphic: graphic ? { gspec: graphicRenderSpec(graphic, spec, logoSpec), placement: badgePlacement(slug) } : null,
         });
         if (token !== applyToken || disposed) return;
         copyCanvas(next[0], frontCanvas);

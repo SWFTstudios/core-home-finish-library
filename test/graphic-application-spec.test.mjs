@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contrastInk, graphicRenderSpec } from "../public/js/graphic-application-spec.js";
+import { contrastInk, graphicRenderSpec, takesLogoFinish } from "../public/js/graphic-application-spec.js";
 import { finishRenderSpec } from "../public/js/finish-render-spec.js";
 import { badgePlacement, surfaceRadius } from "../public/js/product-profiles.js";
 import catalog from "../public/api/catalog.json" with { type: "json" };
@@ -60,4 +60,32 @@ test("badge fits on every product", () => {
     assert.ok((center * height - diameter / 2) > 0 && center * height + diameter / 2 < height, slug);
     assert.ok(diameter < Math.PI * surfaceRadius(slug, center), `${slug} badge wraps less than half way round`);
   }
+});
+
+test("a logo finish colors printed and foil logos, keeping the application's relief and edge", () => {
+  const body = paint("#1d2b3a");
+  const gold = finishRenderSpec({ name: "Gold", hexColor: "#c9a24f", finishProcess: "PVD" }, "stainless_steel", { primary: "#c9a24f" });
+  const plain = graphicRenderSpec(gfx("graphic.uvDigital"), body);
+  const logo = graphicRenderSpec(gfx("graphic.uvDigital"), body, gold);
+  assert.equal(logo.color, gold.color);
+  assert.equal(logo.roughness, gold.roughness);
+  assert.equal(logo.relief, plain.relief, "UV print stays raised");
+  assert.equal(logo.edge, plain.edge);
+  assert.equal(logo.logoFinish, true);
+  const foil = graphicRenderSpec(gfx("graphic.hotStamping"), body, gold);
+  assert.equal(foil.color, gold.color);
+  assert.equal(foil.kind, "metal");
+});
+
+test("processes that show the material itself ignore a logo finish", () => {
+  const body = paint("#5f7d77");
+  const pink = paint("#e8a0b4");
+  for (const key of ["graphic.laserEngraved", "graphic.laserEtched", "graphic.embossDeboss", "graphic.waxResist", "graphic.sandblastEtch"]) {
+    assert.equal(takesLogoFinish(gfx(key)), false, key);
+    assert.deepEqual(graphicRenderSpec(gfx(key), body, pink), graphicRenderSpec(gfx(key), body), key);
+  }
+  for (const key of ["graphic.padPrinting", "graphic.waterDecal", "graphic.preciousMetalLustre"]) {
+    assert.equal(takesLogoFinish(gfx(key)), true, key);
+  }
+  assert.equal(takesLogoFinish(null), false);
 });
