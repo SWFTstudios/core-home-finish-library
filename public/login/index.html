@@ -6,20 +6,58 @@
     <title>Sign in | Core Home Finish Library</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/webflow/favicon-32.png" />
     <link rel="apple-touch-icon" href="/assets/brand/webflow/apple-touch-icon.png" />
+    <script>
+      // Before first paint: the saved theme (no light flash for dark users) and which entrance to play.
+      // Full brand intro once per tab; a short reveal after that; none when motion is reduced.
+      (function () {
+        var root = document.documentElement;
+        var mode = null;
+        try {
+          mode = localStorage.getItem("luminaTheme");
+        } catch (e) {}
+        if (mode !== "light" && mode !== "dark") {
+          mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        root.setAttribute("data-lumina-theme", mode);
+        var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var seen = false;
+        try {
+          seen = sessionStorage.getItem("chLoginIntro") === "1";
+          sessionStorage.setItem("chLoginIntro", "1");
+        } catch (e) {}
+        root.classList.add(still ? "motion-off" : seen ? "intro-short" : "intro-full");
+      })();
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three-0.180.0/build/three.module.js",
+          "three/addons/": "/vendor/three-0.180.0/examples/jsm/"
+        }
+      }
+    </script>
     <link rel="stylesheet" href="/css/lumina-finish.css" />
     <link rel="stylesheet" href="/css/auth.css" />
   </head>
-  <body class="auth-body">
+  <body class="auth-body auth-login">
+    <div class="auth-intro" aria-hidden="true">
+      <div class="auth-intro-mark">
+        <img src="/assets/brand/webflow/core-home-wordmark-white.svg" alt="" />
+        <span class="auth-intro-line"></span>
+        <span class="auth-intro-label">Finish Library</span>
+      </div>
+    </div>
+
     <div class="auth-shell">
       <main class="auth-main">
-        <a class="auth-brand" href="/login/"><img src="/assets/brand/webflow/core-home-wordmark-black.svg" alt="Core Home" /></a>
+        <a class="auth-brand" href="/login/" data-reveal style="--d: 0"><img src="/assets/brand/webflow/core-home-wordmark-black.svg" alt="Core Home" /></a>
 
         <div class="auth-card">
           <section id="step-email" class="auth-step" aria-labelledby="email-title">
-            <p class="auth-eyebrow">Finish Library</p>
-            <h1 id="email-title" class="auth-title">Sign in with your Core Home email</h1>
-            <p class="auth-lead">We’ll email you a 6-digit code. No password needed.</p>
-            <form id="email-form" class="auth-form" novalidate>
+            <p class="auth-eyebrow" data-reveal style="--d: 1">Finish Library</p>
+            <h1 id="email-title" class="auth-title" data-reveal style="--d: 2">Sign in with your Core Home email</h1>
+            <p class="auth-lead" data-reveal style="--d: 3">We’ll email you a 6-digit code. No password needed.</p>
+            <form id="email-form" class="auth-form" novalidate data-reveal style="--d: 4">
               <div class="field">
                 <label class="field-label" for="email">Work email</label>
                 <input
@@ -73,26 +111,40 @@
           </section>
         </div>
 
-        <p class="auth-foot">Core Home · Product Development</p>
+        <p class="auth-foot" data-reveal style="--d: 5">Core Home · Product Development</p>
       </main>
 
       <aside class="auth-aside" aria-hidden="true">
         <div class="auth-aside-copy">
-          <h2>Every finish, on the real product, before a sample exists.</h2>
-          <p>Choose a finish, see it in 2D or 3D with the logo applied, and share it with the team.</p>
+          <p class="auth-aside-eyebrow" data-reveal-aside style="--d: 0">Inside the library</p>
+          <h2 data-reveal-aside style="--d: 1">Every finish, on the real product, before a sample exists.</h2>
+          <p data-reveal-aside style="--d: 2">Choose a finish, see it in 2D or 3D with the logo applied, and share it with the team.</p>
         </div>
-        <div class="auth-products">
-          <figure class="auth-product" style="margin:0"><img src="/assets/brand/login-steel.jpg" alt="" /><span>Laser etch</span></figure>
-          <figure class="auth-product" style="margin:0"><img src="/assets/brand/login-mug.jpg" alt="" /><span>Emboss</span></figure>
-          <figure class="auth-product" style="margin:0"><img src="/assets/brand/login-glass.jpg" alt="" /><span>Glass etch</span></figure>
+
+        <div class="auth-stage" id="auth-stage" data-reveal-aside style="--d: 3">
+          <div class="auth-stage-glow"></div>
+          <div class="auth-stage-canvas" id="auth-stage-canvas"></div>
+          <div class="auth-products">
+            <figure class="auth-product"><img src="/assets/brand/login-steel.jpg" alt="" loading="lazy" /><span>Laser etch</span></figure>
+            <figure class="auth-product"><img src="/assets/brand/login-mug.jpg" alt="" loading="lazy" /><span>Emboss</span></figure>
+            <figure class="auth-product"><img src="/assets/brand/login-glass.jpg" alt="" loading="lazy" /><span>Glass etch</span></figure>
+          </div>
+          <div class="auth-stage-captions">
+            <p class="auth-caption" data-product="stainless_steel"><span>Tumbler<em> · Stainless steel</em></span><b>Sage · Powder Coating</b></p>
+            <p class="auth-caption" data-product="ceramic"><span>Mug<em> · Ceramic</em></span><b>Cream · Glossy Glaze</b></p>
+          </div>
         </div>
-        <div class="auth-stats">
-          <div><b>160</b><span>finishes</span></div>
-          <div><b>4</b><span>materials</span></div>
-          <div><b>26</b><span>logo methods</span></div>
+
+        <div class="auth-swatches" id="auth-swatches" data-reveal-aside style="--d: 4"></div>
+
+        <div class="auth-stats" data-reveal-aside style="--d: 5">
+          <div><b data-count="160">160</b><span>finishes</span></div>
+          <div><b data-count="4">4</b><span>materials</span></div>
+          <div><b data-count="26">26</b><span>logo methods</span></div>
         </div>
       </aside>
     </div>
     <script type="module" src="/js/auth/login.js"></script>
+    <script type="module" src="/js/auth/login-preview.js"></script>
   </body>
 </html>
