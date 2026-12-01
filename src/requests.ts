@@ -1,17 +1,31 @@
-import { DEPARTMENTS } from "./auth-policy";
-import type { SessionProfile } from "./auth";
+import { DEPARTMENTS } from "./auth-policy.ts";
+import type { SessionProfile } from "./auth.ts";
 import {
   BUILT_IN_ACCESS,
   atLeast,
   canManageAccess,
   cleanAccessMap,
-  resolveAccess,
+  resolveRequestAccess,
   type AccessLevel,
   type AccessMap,
-} from "./request-access";
+} from "./request-access.ts";
+import {
+  HEADER_FIELDS,
+  cleanFields,
+  cleanPackagingBrief,
+  parsePackagingBrief,
+  validateForSubmit,
+  type Row,
+} from "./render-request-schema.ts";
+import {
+  handleRequestChildren,
+  loadRequestTree,
+  loadSubmitInput,
+  paletteStatements,
+  touchRequest,
+} from "./request-items.ts";
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const STATUSES = ["Draft", "Submitted", "In Progress", "Delivered", "Revision Requested"];
 const MAX_FINISHES = 20;
 const MAX_COMMENT = 2000;
 
@@ -105,6 +119,8 @@ interface RequestRow {
   deadline: string | null;
   material_slug: string | null;
   graphic_id: string | null;
+  packaging_brief: string | null;
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -156,12 +172,14 @@ export async function handleRequestsApi(
     // Only requests the viewer prepared, that their department can see, or (Admin) everything.
     let query = `SELECT * FROM (
         SELECT r.id, r.title, r.product_type, r.status, r.deadline, r.created_at, r.updated_at,
-               r.requested_by,
+               r.requested_by, r.account, r.meeting_date, r.round,
+               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS item_count,
                CASE WHEN r.requested_by = ?1 OR ?2 = 1 THEN 'edit'
                     ELSE (SELECT a.level FROM request_access a
                           WHERE a.request_id = r.id AND a.department = ?3) END AS access
         FROM render_requests r
-      ) WHERE access IS NOT NULL`;
+      ) WHERE access IS NOT NULL
+        AND (status <> 'Draft' OR requested_by = ?1 OR ?2 = 1)`;
     const binds: (string | number | null)[] = [profile.id, isAdmin, profile.department ?? null];
     if (status) {
       query += " AND status = ?4";
@@ -174,21 +192,33 @@ export async function handleRequestsApi(
 
   if (path === "/api/requests" && method === "POST") {
     const body = await readBody(request);
-    const title = typeof body?.title === "string" ? body.title.trim() : "";
+    if (!body) return json({ error: "Send a JSON body" }, 400);
+    const title = typeof body.title === "string" ? body.title.trim() : "";
     if (!title) return json({ error: "title is required" }, 400);
 
     // Requesters may only save a draft or submit; later statuses belong to the render teams.
-    const status = (body?.status as string | undefined) ?? "Draft";
+    // v2 clients create a Draft and submit with PATCH, which checks the request is complete. A
+    // direct "Submitted" is the one-product form on /request.html, kept until phase 3 replaces it.
+    const status = (body.status as string | undefined) ?? "Draft";
     if (status !== "Draft" && status !== "Submitted") {
       return json({ error: "status must be Draft or Submitted" }, 400);
     }
-    const selections = cleanSelections(body?.finishes);
+    const header = cleanFields(
+      Object.fromEntries(Object.entries(body).filter(([k]) => k in HEADER_FIELDS && k !== "status")),
+      HEADER_FIELDS,
+    );
+    const brief = cleanPackagingBrief(body.packaging_brief);
+    const errors = [...header.errors, ...brief.errors];
+    if (errors.length) return json({ error: errors.join(". ") }, 400);
+    const selections = cleanSelections(body.finishes);
     if (!selections) {
       return json({ error: `finishes need a finish_id and zone each (max ${MAX_FINISHES})` }, 400);
     }
+    const material = typeof body.material_slug === "string" ? body.material_slug.trim() || null : null;
+    const graphic = typeof body.graphic_id === "string" ? body.graphic_id.trim() || null : null;
 
     let access: AccessMap;
-    if (body?.access === undefined) {
+    if (body.access === undefined) {
       access = (await loadDefaults(db, profile.id)).access;
     } else {
       const cleaned = cleanAccessMap(body.access, DEPARTMENTS);
@@ -197,33 +227,54 @@ export async function handleRequestsApi(
     }
 
     const requestId = crypto.randomUUID();
+    const row: Row = {
+      ...header.value,
+      id: requestId,
+      title,
+      requested_by: profile.id,
+      status,
+      material_slug: material,
+      graphic_id: graphic,
+      packaging_brief: brief.value,
+      submitted_at: status === "Submitted" ? new Date().toISOString() : null,
+    };
+    const cols = Object.keys(row);
+    // A one-product request (finishes from the configurator) becomes one item, like the backfill.
+    const zone = (z: string) => selections.find((s) => s.zone === z)?.finish_id ?? null;
+    const legacyItem = selections.length
+      ? [
+          db
+            .prepare(
+              `INSERT INTO request_items (id, request_id, sort, name, category, material_slug, finish_id,
+                 logo_finish_id, graphic_id, arrangement)
+               VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, 'single')`,
+            )
+            .bind(
+              crypto.randomUUID(),
+              requestId,
+              (header.value.product_type as string | null) ?? title,
+              (header.value.product_type as string | null) ?? null,
+              material,
+              zone("body") ?? selections.find((s) => s.zone !== "logo")?.finish_id ?? null,
+              zone("logo"),
+              graphic,
+            ),
+        ]
+      : [];
     const failed = await runBatch(db, [
       db
-        .prepare(
-          `INSERT INTO render_requests
-             (id, title, product_type, requested_by, status, notes, deadline, material_slug, graphic_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          requestId,
-          title,
-          typeof body?.product_type === "string" ? body.product_type.trim() || null : null,
-          profile.id,
-          status,
-          typeof body?.notes === "string" ? body.notes.trim() || null : null,
-          typeof body?.deadline === "string" ? body.deadline || null : null,
-          typeof body?.material_slug === "string" ? body.material_slug.trim() || null : null,
-          typeof body?.graphic_id === "string" ? body.graphic_id.trim() || null : null,
-        ),
+        .prepare(`INSERT INTO render_requests (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`)
+        .bind(...cols.map((c) => row[c])),
       ...accessInserts(db, requestId, access),
       ...selectionInserts(db, requestId, selections),
+      ...legacyItem,
     ]);
     if (failed) return failed;
     return json({ id: requestId, status, access }, 201);
   }
 
   // ---- One request ----
-  const match = path.match(/^\/api\/requests\/([A-Za-z0-9-]+)(?:\/(comments|access))?$/);
+  const match = path.match(/^\/api\/requests\/([A-Za-z0-9-]+)(?:\/(.+))?$/);
   if (!match) return null;
   const [, requestId, sub] = match;
 
@@ -239,11 +290,12 @@ export async function handleRequestsApi(
     .bind(requestId)
     .first<RequestRow>();
   const access = row ? await loadAccess(db, requestId) : {};
-  const level = row ? resolveAccess(profile, row.requested_by, access) : null;
+  // Drafts are private to their preparer until submitted.
+  const level = row ? resolveRequestAccess(profile, row.requested_by, row.status, access) : null;
   if (!row || !level) return json({ error: "Request not found" }, 404);
 
   if (!sub && method === "GET") {
-    const [finishes, comments] = await Promise.all([
+    const [finishes, comments, tree] = await Promise.all([
       db
         .prepare(
           `SELECT rf.id, rf.finish_id, rf.zone, rf.notes, f.name AS finish_name, f.category,
@@ -261,10 +313,16 @@ export async function handleRequestsApi(
         )
         .bind(requestId)
         .all(),
+      loadRequestTree(db, requestId),
     ]);
     const manage = canManageAccess(profile, row.requested_by);
     return json({
-      request: row,
+      request: { ...row, packaging_brief: parsePackagingBrief(row.packaging_brief) },
+      palette: tree.palette,
+      items: tree.items,
+      assets: tree.assets,
+      followups: tree.followups,
+      // The one-product selection from before v2; kept as history.
       finishes: finishes.results ?? [],
       comments: comments.results ?? [],
       my_access: level,
@@ -279,28 +337,14 @@ export async function handleRequestsApi(
     const body = await readBody(request);
     if (!body) return json({ error: "Send a JSON body" }, 400);
 
-    const sets: string[] = [];
-    const binds: (string | null)[] = [];
-    if ("title" in body) {
-      const title = typeof body.title === "string" ? body.title.trim() : "";
-      if (!title) return json({ error: "title cannot be empty" }, 400);
-      sets.push("title = ?");
-      binds.push(title);
-    }
-    for (const key of ["product_type", "notes", "deadline"] as const) {
-      if (key in body) {
-        const v = body[key];
-        if (v !== null && typeof v !== "string") return json({ error: `${key} must be text` }, 400);
-        sets.push(`${key} = ?`);
-        binds.push(v ? v.trim() || null : null);
-      }
-    }
-    if ("status" in body) {
-      if (typeof body.status !== "string" || !STATUSES.includes(body.status)) {
-        return json({ error: `status must be one of ${STATUSES.join(", ")}` }, 400);
-      }
-      sets.push("status = ?");
-      binds.push(body.status);
+    const header = cleanFields(body, HEADER_FIELDS, ["finishes", "packaging_brief", "palette"]);
+    if (header.errors.length) return json({ error: header.errors.join(". ") }, 400);
+    const sets: Row = { ...header.value };
+    if ("title" in sets && !sets.title) return json({ error: "title cannot be empty" }, 400);
+    if ("packaging_brief" in body) {
+      const brief = cleanPackagingBrief(body.packaging_brief);
+      if (brief.errors.length) return json({ error: brief.errors.join(". ") }, 400);
+      sets.packaging_brief = brief.value;
     }
     let selections: Selection[] | undefined;
     if ("finishes" in body) {
@@ -308,18 +352,48 @@ export async function handleRequestsApi(
       if (!cleaned) return json({ error: `finishes need a finish_id and zone each (max ${MAX_FINISHES})` }, 400);
       selections = cleaned;
     }
-    if (!sets.length && !selections) return json({ error: "Nothing to update" }, 400);
+    let palette: { statements: D1PreparedStatement[]; count: number } | undefined;
+    if ("palette" in body) {
+      const result = await paletteStatements(db, requestId, body.palette);
+      if ("error" in result) return json({ error: result.error }, 400);
+      palette = result;
+    }
+    if (!Object.keys(sets).length && !selections && !palette) return json({ error: "Nothing to update" }, 400);
 
-    sets.push("updated_at = datetime('now')");
+    const nextStatus = (sets.status as string | undefined) ?? row.status;
+    if (nextStatus === "Draft" && row.status !== "Draft" && !canManageAccess(profile, row.requested_by)) {
+      return json({ error: "Only the person who prepared this request can move it back to a draft" }, 403);
+    }
+    // A draft leaves Draft only by being submitted, which checks the request as it will be after
+    // this change.
+    if (row.status === "Draft" && nextStatus !== "Draft" && nextStatus !== "Submitted") {
+      return json({ error: "Submit the draft first" }, 400);
+    }
+    if (nextStatus === "Submitted" && row.status === "Draft") {
+      const merged = { ...row, ...sets } as unknown as Record<string, unknown>;
+      const problems = validateForSubmit(await loadSubmitInput(db, merged, palette?.count));
+      if (problems.length) {
+        return json({ error: "This request isn't ready to submit yet", problems }, 422);
+      }
+      if (!row.submitted_at) sets.submitted_at = new Date().toISOString();
+    }
+
+    const cols = Object.keys(sets);
     const failed = await runBatch(db, [
-      db.prepare(`UPDATE render_requests SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, requestId),
-      ...(selections
-        ? [db.prepare("DELETE FROM request_finishes WHERE request_id = ?").bind(requestId)]
+      ...(cols.length
+        ? [
+            db
+              .prepare(`UPDATE render_requests SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+              .bind(...cols.map((c) => sets[c]), requestId),
+          ]
         : []),
+      ...(palette?.statements ?? []),
+      ...(selections ? [db.prepare("DELETE FROM request_finishes WHERE request_id = ?").bind(requestId)] : []),
       ...(selections ? selectionInserts(db, requestId, selections) : []),
+      touchRequest(db, requestId),
     ]);
     if (failed) return failed;
-    return json({ ok: true });
+    return json({ ok: true, palette: palette ? (await loadRequestTree(db, requestId)).palette : undefined });
   }
 
   if (sub === "comments" && method === "POST") {
@@ -348,6 +422,12 @@ export async function handleRequestsApi(
       ...accessInserts(db, requestId, value),
     ]);
     return json({ access: value });
+  }
+
+  if (sub && sub !== "comments" && sub !== "access") {
+    const child = await handleRequestChildren(request, db, { requestId, sub, level, profileId: profile.id });
+    if (child) return child;
+    return json({ error: "Not found" }, 404);
   }
 
   return json({ error: "Method not allowed" }, 405);

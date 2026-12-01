@@ -29,6 +29,8 @@
     "db:migrate:access:local": "wrangler d1 execute render-portal-db --local --file=./migrations/004_request_access.sql",
     "db:migrate:folders": "wrangler d1 execute render-portal-db --remote --file=./migrations/005_folders.sql",
     "db:migrate:folders:local": "wrangler d1 execute render-portal-db --local --file=./migrations/005_folders.sql",
+    "db:migrate:v2": "wrangler d1 execute render-portal-db --remote --file=./migrations/006_render_request_v2.sql",
+    "db:migrate:v2:local": "wrangler d1 execute render-portal-db --local --file=./migrations/006_render_request_v2.sql",
     "fetch:stitch-specs": "node scripts/fetch-stitch-specs.mjs"
   },
   "devDependencies": {
