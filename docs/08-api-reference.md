@@ -148,18 +148,16 @@ Requests the viewer prepared, their department can see, or all for Admin; other 
 
 #### `POST /api/requests`
 
-Creates a request. v2 clients create a `Draft` and submit with `PATCH`.
+Creates a request, always as a `Draft` (`status: "Submitted"` is a 400); submit with `PATCH`.
 
 | Field | Notes |
 |-------|-------|
 | `title` | Required. The program or meeting name |
 | `account`, `meeting_date`, `deadline`, `round`, `default_brand`, `product_type`, `notes` | Optional header fields; dates are `YYYY-MM-DD` |
 | `packaging_brief` | `{ style, languages: [], brand }` |
-| `status` | `Draft` (default) or `Submitted` |
+| `status` | `Draft` only |
 | `access` | `{ department: level }`; defaults to the preparer's saved defaults |
-| `finishes`, `material_slug`, `graphic_id` | The one-product form on `/request.html`: `finishes` is `[{ finish_id, zone }]`, and the request gets one item from it |
-
-A direct `Submitted` is only for that one-product form (kept until phase 3 replaces it) and isn't checked against the v2 submit rules.
+| `finishes`, `material_slug`, `graphic_id` | Optional: `finishes` is `[{ finish_id, zone }]` (`body`, `logo`), and the request gets its first item from them |
 
 **Response:** `201` — `{ id, status, access }`
 
@@ -172,6 +170,10 @@ A direct `Submitted` is only for that one-product form (kept until phase 3 repla
 - `assets` here are the request-level files (stock example, color story); item files sit on their item. Files show `has_file` and `legacy_path`, never storage keys.
 - `finishes` is the old one-product selection, kept as history.
 - `access` is only returned to the preparer and Admins.
+
+#### `GET /api/requests/:id/check`
+
+Needs `edit`. Runs the submit check without submitting: `{ problems: [ { field, message, item_id?, variant_id? } ] }`, an empty list when it's ready. The form's review step uses it.
 
 #### `PATCH /api/requests/:id`
 

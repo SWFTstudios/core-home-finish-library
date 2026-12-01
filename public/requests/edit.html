@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-lumina-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Render request — Core Home</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/webflow/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/brand/webflow/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/css/lumina-finish.css" />
+    <link rel="stylesheet" href="/css/core-home-navbar.css" />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/request-files.css" />
+    <link rel="stylesheet" href="/css/request-form.css" />
+  </head>
+  <body class="portal-body">
+    <div id="core-home-navbar-mount" data-active="projects"></div>
+
+    <main class="rf">
+      <header class="rf-head">
+        <p class="lumina-eyebrow"><a href="/dashboard.html">Render requests</a></p>
+        <h1 id="rf-title">New render request</h1>
+        <p class="rf-head__meta">
+          <span id="rf-status" class="status-pill draft">Draft</span>
+          <span id="rf-saved" class="rf-saved" role="status" aria-live="polite"></span>
+        </p>
+      </header>
+
+      <nav class="rf-steps" aria-label="Request steps">
+        <p class="rf-steps__count" id="rf-step-count" aria-hidden="true">Step 1 of 5</p>
+        <ol class="rf-steps__list" id="rf-stepper"></ol>
+      </nav>
+
+      <div id="rf-banner" class="status-banner" role="alert" hidden></div>
+
+      <section id="rf-panel" class="rf-panel" aria-live="off">
+        <p class="empty-state">Loading…</p>
+      </section>
+
+      <nav class="rf-pager" id="rf-pager" aria-label="Step navigation"></nav>
+    </main>
+
+    <dialog id="rf-dialog" class="rf-dialog" aria-labelledby="rf-dialog-title"></dialog>
+
+    <script type="module" src="/js/portal.js"></script>
+    <script type="module" src="/js/request-form.js"></script>
+  </body>
+</html>

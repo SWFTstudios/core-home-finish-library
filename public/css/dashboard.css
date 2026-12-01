@@ -145,3 +145,13 @@
     display: none;
   }
 }
+
+.dash-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.portal-body main a.btn.btn-secondary {
+  color: var(--lumina-on-surface);
+}

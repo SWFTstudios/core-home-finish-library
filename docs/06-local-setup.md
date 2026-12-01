@@ -82,7 +82,7 @@ See [finish-catalog-import.md](finish-catalog-import.md).
 | `/api/catalog` | Catalog JSON (static file in dev and on Pages) |
 | `/dashboard.html` | Render request dashboard |
 | `/library.html` | Finish browse (standards library) |
-| `/request.html` | New render request |
+| `/requests/new` | New render request (`/requests/:id/edit` to keep editing one) |
 
 Production Pages uses [`public/_redirects`](../public/_redirects) and [`public/_headers`](../public/_headers). See [07 — Deployment](07-deployment.md).
 
