@@ -69,6 +69,7 @@ test("notifications read as sentences and open the right page", () => {
   assert.equal(notificationText({ ...base, kind: "assigned", item_name: "Mug" }), 'Pat assigned you "Mug" in "Spring"');
   assert.equal(notificationText({ ...base, kind: "needs_info", item_name: "Mug" }), 'Pat asked a question about "Mug" in "Spring"');
   assert.equal(notificationText({ kind: "changes" }), "Someone asked for changes to an item in a render request");
+  assert.equal(notificationText({ ...base, kind: "updated" }), 'Pat sent an update to "Spring"');
   assert.equal(notificationHref({ request_id: "r1", item_id: "i1" }), "/requests/r1/items/i1");
   assert.equal(notificationHref({ request_id: "r1" }), "/requests/r1");
 });

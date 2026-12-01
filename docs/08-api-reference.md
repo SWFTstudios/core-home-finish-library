@@ -255,6 +255,15 @@ The browser side, [`public/js/request-files.js`](../public/js/request-files.js),
 
 The request list adds `sent_to_me`, and its `access` is the higher of your department's and your own.
 
+#### Updates after sending (phase 14)
+
+Once a request is submitted, edits still save to the one shared request straight away. Each save to the request, its items, colorways or files records what changed (field, before, after) until someone sends an update. Status and assignment changes aren't recorded here; they have their own notifications.
+
+| Route | Who | What |
+|-------|-----|------|
+| `GET /api/requests/:id/changes` | `view` | `{ pending, recipients, updates }`. `pending` (editors only): changes nobody has been told about, each with a `line` in words; changing something back drops it. `recipients`: how many people an update goes to. `updates`: the last 30 sent, newest first, each `{ id, note, sent_at, sent_by_name, change_count, notified, lines }` |
+| `POST /api/requests/:id/updates` | `edit` | `{ note? }` (up to 1,000 characters). Stamps the pending changes and notifies everyone linked to the request (the preparer, the people it was sent to, and anyone assigned an item), except the sender, by email and in their inbox (kind `updated`). 400 on a draft, or with no changes and no note |
+
 #### Comments and access
 
 | Route | Who | What |

@@ -273,6 +273,14 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Links:** the read view has "Export PDF" for the request and "Export this item as a PDF" on each item. A "Choose items" list on the export page picks a subset.
 - **Server-made PDF (second step, not built):** it needs Cloudflare Browser Rendering, a `browser` binding in `wrangler.jsonc`, enabled on the account. That hasn't been checked; check it in the Cloudflare dashboard before building. The plan is to render `/requests/:id/export` with a service session and cache the PDF in R2 under `requests/<id>/export-v<version>.pdf`.
 
+### Settled while building phase 14
+
+- **Edits after sending save for everyone right away,** as before: there's one shared request, not copies. What was missing was telling people, so a sent request now keeps a change log.
+- **The change log is a diff, not per-route bookkeeping:** before and after each write to the request, an item, a colorway or a file, the request is described as labelled values (`src/request-changes.ts`) and the difference is recorded in `request_changes`. A second edit to the same field before an update keeps the first "before" and takes the latest "after"; changing it back removes it. An added or removed item is one change, not one per field. Status, assignment, comments and people aren't recorded (they notify on their own).
+- **Updates are sent on purpose, not on every keystroke:** autosave would otherwise email people every few seconds. The form and the request page show "This request has been sent. Edits save for everyone right away" with how many changes nobody has been told about, and a **Send update** button. The dialog lists the changes, who it goes to, and takes an optional note; with no changes it sends just a note.
+- **Who hears:** the preparer, everyone the request was sent to by name, and anyone assigned an item, once each, never the sender. They get an email listing the first eight changes and the note, and an inbox notification ("Pat sent an update to …").
+- **Everyone with access sees the history** on the request page: the latest update (who, when, note, "What changed") and earlier updates folded away.
+
 ---
 
 ## Data model
@@ -320,6 +328,10 @@ New migration: `migrations/006_render_request_v2.sql`, plus `db:migrate:v2` / `d
 
 `item_id` (nullable).
 
+### `request_updates` and `request_changes` (Phase 14, migration 011)
+
+`request_updates`: `id`, `request_id`, `sent_by` → `profiles`, `note`, `change_count`, `notified`, `sent_at`. `request_changes`: `id`, `request_id`, `change_key` (e.g. `request:deadline`, `item:<id>:finish`, `item:<id>`), `item_id` and `item_name` (no foreign key, so removed items keep their name), `label`, `old_value`, `new_value`, `changed_by`, `changed_at`, `update_id` (NULL until sent).
+
 ### Backfill (in migration 006)
 
 Each existing request becomes one item named after its `product_type` (or its title), carrying the request's `material_slug` and `graphic_id`, its `body` finish as `finish_id` and its `logo` finish as `logo_finish_id`. Old requests keep opening, and `request_finishes` stays read-only for history.
@@ -364,6 +376,7 @@ One branch and one draft PR per phase; nothing is merged, deployed or migrated r
 | **11 — Send to people, with notifications** | When submitting, PD picks who gets the request: named @corehome.com people as well as departments (a `request_people` table: person, role, added by, when). Each person gets an email through Cloudflare Email Routing (the `EMAIL` binding the sign-in codes already use) saying a request was sent to them, they were added to one, an item was assigned to them, or ID needs their answer; plus an in-app notification. People who have never signed in get an invite email saying they were added to a render request and can sign in with their @corehome.com address at the site; on first sign-in it's waiting for them. Demo @corehome.com users (seeded, local and preview only) for testing | Choosing people works by name or email; everyone chosen can open the request and no one else gains access; each event sends one email per person (no repeats on retries); invites reach people with no profile yet; emails link straight to the request; nothing is sent from local development unless it's turned on |
 | **12 — Inbox** | A home for each person: requests sent to them, items assigned to them, questions waiting on them, due dates and meeting dates on a timeline, with unread notifications | It shows only what the person can open; it's mobile first and loads fast with 50 requests |
 | **13 — 3D snapshots** | From the configurator's 3D view (or an item's 3D preview), capture the product at the current angle with the current finishes and parts as an image attached to the item, labelled with the camera angle, finish and part names, so the colors, parts and angle PD means are exact | A snapshot saves as an item image with its finish, parts and angle, from desktop and phone; the read view shows it with its labels |
+| **14 — Updates after sending** | Edit a sent request and tell everyone on it what changed: a change log of each field's before and after, a "Send update" step with an optional note, emails and inbox notifications to everyone linked, and the update history on the request page | Saving alone emails nobody; an update lists exactly what changed since the last one; everyone linked hears once, the sender doesn't; works at 360px |
 | **9 — Folder sharing and uploads** | Folders hold your own images and files (same upload rules and storage as request files) beside configurator looks. A folder owner shares it with named people or a department at `view` or `edit`, like `request_access`; shared folders show up in the form's folder import and finish picker | The owner can share and unshare; someone it isn't shared with gets 404; uploads follow the Phase 2 rules |
 | **10 — Share links** | A link to one request or one item for a named Core Home person, on top of department access. Then, **only after a security decision**, links for people without a corehome.com sign-in (a retailer or factory): read-only, limited to what's chosen (renders only, or the whole request), expiring, revocable, logged, with vendor names left out | Inside links respect sign-in; outside links can't reach anything not chosen, stop working when revoked or expired, and every open is logged |
 
