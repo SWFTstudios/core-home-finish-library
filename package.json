@@ -2,11 +2,16 @@
   "name": "core-home-finish-library",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Core Home Render Portal — Finish Library and render request workflow",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit && wrangler deploy --dry-run",
+    "lint": "eslint .",
+    "check:dead-code": "node scripts/check-dead-code.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "verify": "npm run lint && tsc --noEmit && npm test && npm run check:dead-code && npm run check:docs",
     "types": "wrangler types",
     "db:create": "wrangler d1 create render-portal-db",
     "db:migrate": "wrangler d1 execute render-portal-db --file=./schema.sql",
@@ -45,8 +50,12 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250317.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "sharp": "^0.35.5",
     "typescript": "^5.8.2",
+    "typescript-eslint": "^8.74.0",
     "wrangler": "^4.14.0",
     "xlsx": "^0.18.5"
   }

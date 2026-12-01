@@ -92,6 +92,7 @@ export function createNotifier(env: NotifyEnv, origin: string, actor: { id: stri
             status = "failed";
           }
         } else {
+          // eslint-disable-next-line no-console -- local/preview runs have no email binding; this is the only trace
           console.log(`[notify] ${e.kind} → ${e.email} (not emailed here): ${message.subject}`);
         }
         // A failed email frees its key, so the next save or submit tries that person again.
