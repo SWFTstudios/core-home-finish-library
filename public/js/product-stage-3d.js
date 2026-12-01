@@ -5,10 +5,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { buildProduct } from "./product-models-3d.js";
+import { buildProduct, LOGO_PHI } from "./product-models-3d.js";
 import { finishRenderSpec, renderDataFor } from "./finish-render-spec.js";
 import { createFinishMaterial, createGraphicMaterial, disposeFinishMaterial } from "./finish-material-3d.js";
 import { graphicRenderSpec } from "./graphic-application-spec.js";
+import { azimuthFrom, elevationFrom } from "./snapshot-labels.js";
 import { loadRenderData } from "./finish-render-data.js";
 
 export { loadRenderData };
@@ -630,6 +631,32 @@ export function createProductStage(
     renderer.render(scene, camera);
   }
 
+  /**
+   * The current view as a PNG, with the camera angle relative to the product's front (the logo
+   * side) so the picture can be labelled exactly. Rendered and read in one go, so it works without
+   * preserveDrawingBuffer.
+   */
+  async function snapshot() {
+    render();
+    const canvas = renderer.domElement;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    const target = controls?.target ?? new THREE.Vector3();
+    const offset = new THREE.Vector3().subVectors(camera.position, target);
+    const rotation = product?.group.rotation.y ?? 0;
+    const frontDeg = ((LOGO_PHI + rotation) * 180) / Math.PI;
+    const base = controls ? (controls.minDistance / 0.4) : offset.length();
+    return {
+      blob,
+      width: canvas.width,
+      height: canvas.height,
+      camera: {
+        azimuth: azimuthFrom(offset.x, offset.z, frontDeg),
+        elevation: elevationFrom(offset.x, offset.y, offset.z),
+        zoom: Math.round((base / Math.max(offset.length(), 1e-6)) * 100),
+      },
+    };
+  }
+
   function zoom(delta) {
     if (!controls) return;
     const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
@@ -674,6 +701,7 @@ export function createProductStage(
     setTheme,
     setView,
     capturePasses,
+    snapshot,
     resize,
     setInsets,
     render,

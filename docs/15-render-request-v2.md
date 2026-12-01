@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phase 0 (this spec). No app code has changed yet.
+**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phases 11 (sending to people, notifications and invites), 12 (the inbox, `/inbox/`), 13 (3D snapshots) and 6 (the PDF export, first version) are built too. Still open: a server-made PDF through Cloudflare Browser Rendering (Phase 6, second step), importing old decks (Phase 7), monday.com (Phase 8), and folder sharing and share links (Phases 9 and 10).
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -170,6 +170,109 @@ These adjust the build plan where the code says something different. Phase 1 fol
 8. **Page routes need a Worker rewrite.** Assets use `html_handling: "none"`, so `/requests/:id` and `/requests/:id/items/:itemId` must be rewritten in `src/index.ts` to one static shell (for example `public/requests/index.html`).
 9. **"Due soon" changes** from 7 calendar days to 3 business days in Phase 5, as the build plan asks. `summarizeRequests` is pure and already tested, so the change is a test update.
 
+### Settled while building phase 1
+
+- **A draft leaves `Draft` only by being submitted**, so nobody can skip the submit check by jumping to `In Progress`. Only the preparer or an Admin can move a request back to `Draft`.
+- **The one-product form still submits directly.** `/request.html` posts `status: "Submitted"` with `finishes`; that path keeps working, isn't checked against the v2 rules, and creates one item the way the backfill does. It goes away when phase 3 replaces the form.
+- **Phase 1 records legacy server paths as files** (`POST /api/requests/:id/assets` with `legacy_path`), so a request can be submitted before uploads exist. Phase 2 adds uploads to the same route.
+- **Follow-ups outlive their item:** deleting an item unlinks its follow-ups instead of deleting them.
+- **Duplicates share files.** A duplicated item gets new file rows that point at the same stored file, so phase 2 must only delete a file from R2 when no row still points at it.
+- **Route tests run on Node's built-in SQLite** ([`test/helpers/d1-sqlite.ts`](../test/helpers/d1-sqlite.ts)) with the real `schema.sql` and migrations, so `src/` imports use `.ts` extensions (`allowImportingTsExtensions` in `tsconfig.json`).
+
+### Settled while building phase 2
+
+- **Files use the existing `RENDERS` bucket** (`render-portal-files`) under `requests/<request id>/`; nothing new to set up.
+- **Types are checked by their first bytes.** SVG is refused outright, because it can carry script.
+- **`POST /api/renders/upload` is retired (410).** No page used it. Migration 007 copies its `renders` rows into `request_assets` as `delivered_render`. Those old files have no checked type, so they download instead of opening in the browser.
+- **The browser re-encodes every image**, not only large ones, so phone photos lose their location data. Images that may be transparent stay WebP (PNG where the browser can't write WebP); photos become JPEG. Pasted images and camera shots, which arrive named "image", get a dated name.
+- **Thumbnails are what lists load.** The full file only loads when someone opens it.
+- **Not tested on a real phone.** The camera and photo picker were checked in a 360px touch emulation, not on a device.
+
+### Settled while building phase 3
+
+- **One page, five steps:** `/requests/new` and `/requests/:id/edit` serve `public/requests/edit.html` (a Worker rewrite). The URL hash keeps the step, the open item and the section (`#step=items&item=…&section=packaging`), so reloading, sharing a link to it, or following a review problem lands in the right place.
+- **The draft is created once it has a name**, and every later change autosaves after a 0.6 s pause. Saves to the same target go one at a time, and failed saves retry on their own; anything still waiting is sent with `keepalive` as the page closes. The logic is in `public/js/request-form-model.js` (tested).
+- **Requests can only be created as drafts.** `POST /api/requests` with `status: "Submitted"` now answers 400. The old one-product form (`/request.html`) is gone and redirects to `/requests/new`, keeping its query.
+- **`GET /api/requests/:id/check`** lists what submitting still needs, without submitting. The review step links each problem to its step, item and field.
+- **Entry points:**
+  - "New render request" on the dashboard.
+  - "Create render request" in the configurator, which now carries the material, body and logo finish and graphic (`?material=&body=&logo=&graphic=`).
+  - A folder of saved looks: in the Items step, or `?folder=<id>`.
+  - "Add to Folder" in the configurator is wired (it was disabled). Its confirmation links to "Start a render request from it".
+- **Dashboard:** rows the viewer can edit link to the form. The read view for everyone else is Phase 4.
+- **`GET /api/finishes`** takes `material` and `limit`, and also searches categories, for the form's finish picker.
+- **Not measured:** the "10 items in under 15 minutes" target needs a PD at the keyboard. In testing, quick add made 7 items in one paste and a folder import added 3.
+
+### Settled while building phase 4
+
+- **`/requests/:id` and `/requests/:id/items/:itemId`** serve `public/requests/view.html` (a Worker rewrite); anyone who can view the request can open them. Dashboard rows open the read view, drafts open the form, and editors get "Edit request" in the read view.
+- **"Done" means Approved** for the progress count until Phase 5 settles item statuses.
+- **Phones:** the item list and an item are separate screens. **From 960px:** the list sits on the left and the first item fills the detail pane until one is chosen. The due date and progress stay pinned under the navbar.
+- **Thumbnails load first:** lists and the gallery use the 480px thumbnail, lazily after the first two; the full image loads only in the zoom view.
+- **Colorways:** one card per colorway on phones and one table from 720px; swatches are 28–36px with the Pantone and hex spelled out.
+- **Print** shows the open item (or the request summary) with the colorway table; the full PDF export is Phase 6.
+- **Not run:** Lighthouse. Checked by hand at 375px with 30 items: the due date sits 321px down, nothing scrolls sideways, tap targets are 44px, every input has a label and every image has alt text, and the page loaded in about 0.1 s locally.
+
+### Settled while building phase 5
+
+- **Item flow:** Not Started → In Progress → (Needs Info) → Ready for Review → Approved, or → Changes Requested → In Progress. "Changes Requested" is an item status, checked in code like the others. The render team (anyone with `edit` who didn't prepare the request) moves items up to Ready for Review. The preparer approves them or asks for changes, and Admins can do anything. The rules are in `src/request-status.ts` (tested).
+- **The request's status follows its items** once submitted: all approved → Delivered; any change requested → Revision Requested; any started → In Progress; otherwise Submitted. People only submit or take a request back to a draft; setting any other status by hand is a 400. "In Review" (everything open waits on PD) and "Archived" (`archived_at`, set by the preparer) are shown on screen, not stored, so `render_requests` keeps its old `CHECK`.
+- **Assignment:** the render team takes an item for themselves or lets it go, but can't take someone else's. The preparer can hand an item to anyone with `edit` access.
+- **Questions for PD:** comments can belong to an item (`request_comments.item_id`) and can ask for information (`needs_info`) until marked answered (`resolved_at`). The read view lists everything waiting on PD; the dashboard row shows "N need info".
+- **Delivered renders** are request files of kind `delivered_render` on the item; the render team and the preparer add them in the read view.
+- **Dashboard:** archived requests are left out of the tiles and hidden behind "Show archived"; "Due soon" means overdue or due within 3 business days.
+
+### Settled while building phase 11
+
+- **People are kept by email** in `request_people` (with a level: view, comment or edit), so someone who has never signed in can be added. When they first sign in with that address, the request is in their list. A person's own level and their department's combine, and the higher one wins.
+- **Only the preparer chooses people.** Anyone who can see the request sees who it went to. Only @corehome.com addresses (`ALLOWED_EMAIL_DOMAIN`) can be added.
+- **Emails** go through the same Cloudflare `EMAIL` binding and sender as the sign-in codes (`src/notify.ts`):
+  - On submit, everyone named gets one email; people who haven't signed in get an invite that links to sign-in and then to the request.
+  - People added after submitting get one email.
+  - Someone given an item by someone else gets "assigned".
+  - The preparer gets an email for each question ID asks.
+  - Whoever has an item gets "changes requested".
+- **Nobody is emailed about their own action. "Sent" and "added" go once per person per request** (a unique key); a failed email frees its key so the next save tries again.
+- **Every notification is also a row in `notifications`** (`GET /api/notifications`, `POST /api/notifications/read`) for the inbox (Phase 12).
+- **From localhost nothing is emailed unless `NOTIFY_LOCAL=1`.** Even then, Wrangler only simulates the send and writes the email to a temp file.
+- **Demo people for local testing** are in `scripts/seed-demo-users.sql` (`npm run db:seed:demo-users:local`). They're made-up @corehome.com addresses, so don't run it on production.
+
+### Settled while building phase 12
+
+- **`/inbox/`** answers from one call (`GET /api/inbox`) and shows four things:
+  - **Needs you:** questions to answer and items to review on requests you prepared, plus items assigned to you, with changes asked of you first. Most urgent first.
+  - **Coming up:** due dates and meeting dates of your requests, grouped as Overdue, Today, This week and Later (up to 60 days). Delivered work has nothing due.
+  - **Notifications:** opening one marks it read; "Mark all read" clears them.
+  - **Your requests:** ones you prepared or that were sent to you first, then soonest due.
+- **Only what you can open:** the inbox reuses the request list's access rules. An item assigned to you on a request you can no longer open isn't listed, and an old notification about one stays but can't be opened. Archived requests drop out.
+- **The navbar** has an Inbox link and icon with the unread count (`GET /api/notifications?count=1`).
+- **Checked with 50 requests at 375px:** the API answered in about 30 ms, the page loaded in about 0.13 s locally, nothing scrolled sideways, and tap targets were 44px.
+
+### Settled while building phase 13
+
+- **A snapshot is a request file of kind `snapshot`**, with the details it was taken with in `request_assets.meta` (migration 010):
+  - the view (3D or 2D), product and material;
+  - the body finish, logo finish and graphic;
+  - the camera angle: degrees around from the product's front (the logo side), degrees up, and zoom.
+
+  The server keeps only known keys, up to 2 KB. Snapshots count as item images for submitting.
+- **Taking one:**
+  - From the request form's item editor, "Take a 3D snapshot" opens the configurator on that item's material, finishes and graphic. There, "Add snapshot to <item>" saves the view straight to that item and links back.
+  - From the configurator on its own, "Snapshot for a request" opens a dialog: choose a request you can edit, then one of its items or "A new item from this look".
+- **Labels everywhere:** each snapshot reads like "Front-right, slightly above (32° right, 18° up)", then "Body: … · Logo: … · Graphic: …", then the product, material and view (`public/js/snapshot-labels.js`, tested). They show in the form's file list, under the read view's gallery, in the zoom view, and in the screen-reader label.
+- **Capture:** `stage.snapshot()` renders a frame and reads it straight away, so it works without `preserveDrawingBuffer`. The image is resized like any other upload: 2400px, a 480px thumbnail, WebP or JPEG. 2D snapshots are always the front.
+
+### Settled while building phase 6
+
+- **`/requests/:id/export`** (`?items=a,b` for some items) shows a cover page, then one landscape-letter page per item laid out like the old deck:
+  - **Cover:** due date, program, account, meeting date, round, palette swatches, packaging brief, PD's follow-ups and an item index.
+  - **Item pages:** the item name in capitals, then number, option, category and "New"; up to four full-size images (snapshots and item images first, with snapshot labels); the deck's labels with only the ones that have something to say; and the colorway table.
+  - **Footer:** the program, due date and page number.
+- **"Download PDF"** waits until every image has loaded, then opens the browser's print dialog ("Save as PDF"). The page title becomes the file name, e.g. "Spring line review - round 2".
+- **No item is cut off:** every page is exactly one sheet (sizes in container units, `@page` landscape letter). When an item has more than about ten colorway rows, or long notes, they move to a "(continued)" page for the same item instead.
+- **Links:** the read view has "Export PDF" for the request and "Export this item as a PDF" on each item. A "Choose items" list on the export page picks a subset.
+- **Server-made PDF (second step, not built):** it needs Cloudflare Browser Rendering, a `browser` binding in `wrangler.jsonc`, enabled on the account. That hasn't been checked; check it in the Cloudflare dashboard before building. The plan is to render `/requests/:id/export` with a service session and cache the PDF in R2 under `requests/<id>/export-v<version>.pdf`.
+
 ---
 
 ## Data model
@@ -258,6 +361,11 @@ One branch and one draft PR per phase; nothing is merged, deployed or migrated r
 | **6 — PDF export** | `/requests/:id/export` cover page then one landscape-letter page per item in the deck's order and labels; print stylesheet + "Download PDF" first; server PDF via Cloudflare Browser Rendering (if the account has it) cached in R2 per request `version`; all items or a selection | A 20-item request exports as one file under 20 MB, no item splits across pages, images are sharp, it opens cleanly in Acrobat and on a phone |
 | **7 — Import a legacy deck** (optional) | Read a `.pptx` by its fixed labels into a draft; unknown text to notes; images to assets; PD checks before anything saves | The standard template imports with item names, layout, packaging type, brand and dieline for every slide |
 | **8 — monday.com** (later) | Store the monday.com item link; posting status back needs an API token and IT's OK | Not built without both |
+| **11 — Send to people, with notifications** | When submitting, PD picks who gets the request: named @corehome.com people as well as departments (a `request_people` table: person, role, added by, when). Each person gets an email through Cloudflare Email Routing (the `EMAIL` binding the sign-in codes already use) saying a request was sent to them, they were added to one, an item was assigned to them, or ID needs their answer; plus an in-app notification. People who have never signed in get an invite email saying they were added to a render request and can sign in with their @corehome.com address at the site; on first sign-in it's waiting for them. Demo @corehome.com users (seeded, local and preview only) for testing | Choosing people works by name or email; everyone chosen can open the request and no one else gains access; each event sends one email per person (no repeats on retries); invites reach people with no profile yet; emails link straight to the request; nothing is sent from local development unless it's turned on |
+| **12 — Inbox** | A home for each person: requests sent to them, items assigned to them, questions waiting on them, due dates and meeting dates on a timeline, with unread notifications | It shows only what the person can open; it's mobile first and loads fast with 50 requests |
+| **13 — 3D snapshots** | From the configurator's 3D view (or an item's 3D preview), capture the product at the current angle with the current finishes and parts as an image attached to the item, labelled with the camera angle, finish and part names, so the colors, parts and angle PD means are exact | A snapshot saves as an item image with its finish, parts and angle, from desktop and phone; the read view shows it with its labels |
+| **9 — Folder sharing and uploads** | Folders hold your own images and files (same upload rules and storage as request files) beside configurator looks. A folder owner shares it with named people or a department at `view` or `edit`, like `request_access`; shared folders show up in the form's folder import and finish picker | The owner can share and unshare; someone it isn't shared with gets 404; uploads follow the Phase 2 rules |
+| **10 — Share links** | A link to one request or one item for a named Core Home person, on top of department access. Then, **only after a security decision**, links for people without a corehome.com sign-in (a retailer or factory): read-only, limited to what's chosen (renders only, or the whole request), expiring, revocable, logged, with vendor names left out | Inside links respect sign-in; outside links can't reach anything not chosen, stop working when revoked or expired, and every open is logged |
 
 ---
 
@@ -270,6 +378,7 @@ One branch and one draft PR per phase; nothing is merged, deployed or migrated r
 - [ ] Does ID still need server paths once images are uploaded?
 - [ ] What's the full list of accounts and packaging types?
 - [ ] Is "In review" needed as a request status, or is it enough to see it from the items ([decision 3](#decisions-from-recon))?
+- [ ] Sharing outside Core Home (Phase 10): who may create an outside link, what it may show (renders only?), how long it lasts, and whether IT needs to approve it.
 
 ## Related chapters
 

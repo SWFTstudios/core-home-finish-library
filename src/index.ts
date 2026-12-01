@@ -40,21 +40,6 @@ async function staticCatalog(request: Request, env: Env, url: URL, reason: strin
   );
 }
 
-async function uploadRender(
-  env: Env,
-  file: File,
-  requestId: string,
-): Promise<string> {
-  if (!env.RENDERS) {
-    throw new Error("R2 storage is not configured");
-  }
-  const key = `renders/${requestId}/${crypto.randomUUID()}-${file.name}`;
-  await env.RENDERS.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type },
-  });
-  return key;
-}
-
 /** Trailing-slash paths → index.html (Pages does this automatically; Worker assets do not). */
 function assetRequestForPath(request: Request, pathname: string): Request {
   if (!pathname.endsWith("/")) {
@@ -87,7 +72,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (request.method === "GET" && (path === "/login" || path === "/welcome" || path === "/settings")) {
+    if (request.method === "GET" && (path === "/login" || path === "/welcome" || path === "/settings" || path === "/inbox")) {
       return redirect(url, `${path}/${url.search}`);
     }
 
@@ -129,6 +114,28 @@ export default {
 
     if (request.method === "GET" && (path === "/" || path === "" || path === "/configurator")) {
       return redirect(url, "/configurator/");
+    }
+
+    // The one-product request form was replaced by the render request form.
+    if (request.method === "GET" && path === "/request.html") {
+      return redirect(url, `/requests/new${url.search}`);
+    }
+
+    // Render request pages: the form (new / edit) and the read view (a request, or one item in it).
+    const requestPage = !wantsPage(request, path)
+      ? null
+      : /^\/requests\/(new|[A-Za-z0-9-]+\/edit)\/?$/.test(path)
+        ? "/requests/edit.html"
+        : /^\/requests\/[A-Za-z0-9-]+(\/items\/[A-Za-z0-9-]+)?\/?$/.test(path)
+          ? "/requests/view.html"
+          : /^\/requests\/[A-Za-z0-9-]+\/export\/?$/.test(path)
+            ? "/requests/export.html"
+            : null;
+    if (requestPage) {
+      const shell = await env.STATIC_ASSETS.fetch(new Request(new URL(requestPage, url.origin), request));
+      const out = new Response(shell.body, shell);
+      out.headers.set("Cache-Control", "private, no-store");
+      return out;
     }
 
     const res = await env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
@@ -277,6 +284,8 @@ async function handleDbApi(
   if (request.method === "GET" && url.pathname === "/api/finishes") {
     const category = url.searchParams.get("category");
     const q = url.searchParams.get("q");
+    const material = url.searchParams.get("material");
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 0, 0), 200);
 
     let query = "SELECT * FROM finishes";
     const binds: string[] = [];
@@ -287,11 +296,16 @@ async function handleDbApi(
       binds.push(category);
     }
     if (q) {
-      clauses.push("(name LIKE ? OR description LIKE ?)");
-      binds.push(`%${q}%`, `%${q}%`);
+      clauses.push("(name LIKE ? OR description LIKE ? OR category LIKE ?)");
+      binds.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    }
+    if (material) {
+      clauses.push("material_slug = ?");
+      binds.push(material);
     }
     if (clauses.length) query += ` WHERE ${clauses.join(" AND ")}`;
     query += " ORDER BY name ASC";
+    if (limit) query += ` LIMIT ${limit}`;
 
     const stmt = env.DB.prepare(query);
     const result = await (binds.length ? stmt.bind(...binds) : stmt).all();
@@ -304,67 +318,12 @@ async function handleDbApi(
   const foldersResponse = await handleFoldersApi(request, env, url, profile);
   if (foldersResponse) return foldersResponse;
 
-  if (request.method === "POST" && url.pathname === "/api/renders/upload") {
-    if (!env.RENDERS) {
-      return Response.json(
-        { error: "R2 storage is not configured for this environment" },
-        { status: 503, headers: JSON_HEADERS },
-      );
-    }
-
-    if (profile?.team !== "ID" && profile?.team !== "Admin") {
-      return Response.json(
-        { error: "Only ID or Admin can upload renders" },
-        { status: 403, headers: JSON_HEADERS },
-      );
-    }
-
-    const form = await request.formData();
-    const file = form.get("file");
-    const requestId = form.get("request_id");
-
-    if (
-      typeof requestId !== "string" ||
-      typeof file !== "object" ||
-      file === null ||
-      !("stream" in file) ||
-      !("name" in file) ||
-      !("type" in file)
-    ) {
-      return Response.json(
-        { error: "file and request_id are required" },
-        { status: 400, headers: JSON_HEADERS },
-      );
-    }
-
-    const key = await uploadRender(env, file as File, requestId);
-    const renderId = crypto.randomUUID();
-
-    const versionRow = await env.DB.prepare(
-      "SELECT COALESCE(MAX(version), 0) AS max_version FROM renders WHERE request_id = ?",
-    )
-      .bind(requestId)
-      .first<{ max_version: number }>();
-
-    const version = (versionRow?.max_version ?? 0) + 1;
-
-    await env.DB.prepare(
-      `INSERT INTO renders (id, request_id, uploaded_by, file_url, version, notes)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        renderId,
-        requestId,
-        profile!.id,
-        key,
-        version,
-        (form.get("notes") as string) ?? null,
-      )
-      .run();
-
+  // Retired: it didn't check the request or the uploader's access. Files, delivered renders
+  // included, go through POST /api/requests/:id/assets.
+  if (url.pathname === "/api/renders/upload") {
     return Response.json(
-      { id: renderId, file_url: key, version },
-      { status: 201, headers: JSON_HEADERS },
+      { error: "This upload route has moved to POST /api/requests/:id/assets with kind=delivered_render" },
+      { status: 410, headers: JSON_HEADERS },
     );
   }
 

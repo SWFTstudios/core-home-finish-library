@@ -114,7 +114,7 @@ export function openFolderPicker(anchor, look) {
       });
       setStatus(
         `${duplicate ? "Already in" : "Saved to"} <strong>${esc(folder.name)}</strong>
-         <a href="/folders/?id=${encodeURIComponent(folder.id)}">View folder</a>`,
+         <a href="/requests/new?folder=${encodeURIComponent(folder.id)}">Start a render request from it</a>`,
         "success",
       );
       await renderList();
