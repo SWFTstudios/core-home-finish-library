@@ -971,3 +971,12 @@
   align-items: center;
   min-height: 44px;
 }
+
+.portal-body main a.btn.rf-snapshot-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--lumina-on-surface);
+  text-decoration: none;
+}

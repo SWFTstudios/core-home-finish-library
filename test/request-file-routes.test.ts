@@ -177,3 +177,39 @@ test("renders delivered through the old upload route become request files", asyn
   assert.match(served.headers.get("Content-Disposition") ?? "", /^attachment;/);
   assert.equal((await fetchAs("sales", "GET", "/api/assets/render-1")).status, 404);
 });
+
+test("snapshots keep their angle and finishes, count as item images, and refuse bad details", async () => {
+  const { call, fetchAs } = setup();
+  const id = await newDraft(call);
+  const itemId = await itemIn(call, id);
+  const meta = {
+    view: "3d",
+    product: "24oz tumbler",
+    material: { slug: "stainless_steel", label: "S. Steel" },
+    body: { id: "fin-brushed", name: "Brushed" },
+    graphic: { id: "gfx-1", label: "Laser" },
+    camera: { azimuth: 32.4, elevation: 18, zoom: 100 },
+    extra: "dropped",
+  };
+  const res = await fetchAs(
+    "pd",
+    "POST",
+    `/api/requests/${id}/assets`,
+    form({ kind: "snapshot", item_id: itemId, meta: JSON.stringify(meta) }, { file: [fakeImage(PNG), "snapshot.png"] }),
+  );
+  assert.equal(res.status, 201);
+  const { asset } = (await res.json()) as any;
+  const stored = JSON.parse(asset.meta);
+  assert.deepEqual(stored.camera, { azimuth: 32, elevation: 18, zoom: 100 });
+  assert.equal(stored.body.name, "Brushed");
+  assert.equal(stored.extra, undefined, "unknown keys are dropped");
+
+  const item = (await call("pd", "GET", `/api/requests/${id}/items/${itemId}`)).body.item;
+  assert.equal(item.assets[0].kind, "snapshot");
+  assert.equal((await call("pd", "PATCH", `/api/requests/${id}`, { status: "Submitted" })).status, 200, "a snapshot is enough to submit");
+
+  const bad = await fetchAs("pd", "POST", `/api/requests/${id}/assets`, form({ kind: "snapshot", item_id: itemId, meta: "{nope" }, { file: [fakeImage(PNG), "s.png"] }));
+  assert.equal(bad.status, 400);
+  const huge = await fetchAs("pd", "POST", `/api/requests/${id}/assets`, form({ kind: "snapshot", item_id: itemId, meta: JSON.stringify({ product: "x".repeat(3000) }) }, { file: [fakeImage(PNG), "s.png"] }));
+  assert.equal(huge.status, 400);
+});

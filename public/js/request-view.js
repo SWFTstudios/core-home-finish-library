@@ -7,6 +7,7 @@ import { ARRANGEMENTS, itemSummary } from "./request-form-model.js";
 import { mountFileDrop } from "./request-files.js";
 import { mountPeoplePicker } from "./people-picker.js";
 import { getMe } from "./session.js";
+import { parseMeta, snapshotCaption } from "./snapshot-labels.js";
 import {
   colorRows,
   deliveredOf,
@@ -377,7 +378,8 @@ function openZoom(images, index) {
     img.src = `/api/assets/${encodeURIComponent(a.id)}`;
     img.alt = a.filename || `Image ${i + 1}`;
     img.classList.remove("is-zoomed");
-    caption.textContent = `${i + 1} of ${images.length}${a.filename ? ` · ${a.filename}` : ""}`;
+    const snap = snapshotCaption(parseMeta(a.meta));
+    caption.textContent = `${i + 1} of ${images.length}${snap.length ? ` · ${snap.join(" · ")}` : a.filename ? ` · ${a.filename}` : ""}`;
   };
   img.addEventListener("click", (e) => {
     // Tap to zoom in at the tapped point, tap again to fit.
@@ -428,7 +430,12 @@ function renderGallery(item) {
             {},
             h(
               "button",
-              { type: "button", class: "rv-gallery__btn", "aria-label": `Open image ${i + 1} of ${images.length}${a.filename ? `: ${a.filename}` : ""}`, onclick: () => openZoom(images, i) },
+              {
+                type: "button",
+                class: "rv-gallery__btn",
+                "aria-label": `Open image ${i + 1} of ${images.length}${snapshotCaption(parseMeta(a.meta))[0] ? `: 3D snapshot, ${snapshotCaption(parseMeta(a.meta))[0]}` : a.filename ? `: ${a.filename}` : ""}`,
+                onclick: () => openZoom(images, i),
+              },
               h("img", {
                 src: `/api/assets/${encodeURIComponent(a.id)}${a.has_thumb ? "?size=thumb" : ""}`,
                 alt: "",
@@ -438,6 +445,9 @@ function renderGallery(item) {
                 height: a.width && a.height ? Math.round((480 * a.height) / a.width) : 360,
               }),
             ),
+            snapshotCaption(parseMeta(a.meta)).length
+              ? h("ul", { class: "rv-snap-caption" }, h("li", { class: "rv-tag", text: "3D snapshot" }), snapshotCaption(parseMeta(a.meta)).map((line) => h("li", { text: line })))
+              : null,
           ),
         ),
       ),

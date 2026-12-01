@@ -338,6 +338,13 @@ function copyCanvas(from, to) {
   to.getContext("2d").drawImage(from, 0, 0);
 }
 
+/** The 2D front view as a PNG (no camera angle: 2D is always the front); null if not drawn yet. */
+export async function snapshot2d() {
+  if (!frontCanvas || !frontCanvas.width) return null;
+  const blob = await new Promise((resolve) => frontCanvas.toBlob(resolve, "image/png"));
+  return blob ? { blob, width: frontCanvas.width, height: frontCanvas.height, camera: { azimuth: 0, elevation: 0, zoom: 100 }, view: "2d" } : null;
+}
+
 export function setPreviewAutoRotate(_enabled) {
   scale = DEFAULT_SCALE;
   applyScale();

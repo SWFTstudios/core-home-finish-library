@@ -97,7 +97,8 @@ export function effectiveBrand(itemValue, defaultBrand) {
 /** What an item card shows. */
 export function itemSummary(item) {
   const variants = item.variants ?? [];
-  const image = (item.assets ?? []).find((a) => a.has_thumb && ["item_image", "reference_render"].includes(a.kind));
+  const imageKinds = ["item_image", "snapshot", "reference_render"];
+  const image = (item.assets ?? []).find((a) => a.has_thumb && imageKinds.includes(a.kind));
   let packaging = "Packaging not set";
   if (item.packaging_needed === "no") packaging = "No packaging";
   else if (item.packaging_needed === "na") packaging = "Packaging n/a";
@@ -108,7 +109,7 @@ export function itemSummary(item) {
     packaging,
     colorways: variants.length ? `${variants.length} colorway${variants.length === 1 ? "" : "s"}` : "No colorways",
     thumbAssetId: image?.id ?? null,
-    imageCount: (item.assets ?? []).filter((a) => ["item_image", "reference_render"].includes(a.kind)).length,
+    imageCount: (item.assets ?? []).filter((a) => imageKinds.includes(a.kind)).length,
   };
 }
 

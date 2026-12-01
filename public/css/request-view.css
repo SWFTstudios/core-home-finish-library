@@ -978,3 +978,18 @@
     display: none !important;
   }
 }
+
+/* Labels under a 3D snapshot in the gallery. */
+.rv-snap-caption {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--lumina-on-surface-variant);
+}
+
+.rv-snap-caption .rv-tag {
+  justify-self: start;
+}

@@ -1119,9 +1119,34 @@ function renderItemEditor(item, route) {
     }
   };
   pathInput.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), addPath()));
+  // A labelled 3D snapshot: the configurator opens on this item's look and sends the view back here.
+  const snapshotsBox = h("div");
+  const snapshotHref = () => {
+    const q = new URLSearchParams({ request: state.id, item: item.id, item_name: itemSummary(item).title });
+    if (item.material_slug) q.set("material", item.material_slug);
+    if (item.finish_id) q.set("body", item.finish_id);
+    if (item.logo_finish_id) q.set("logo", item.logo_finish_id);
+    if (item.graphic_id) q.set("graphic", item.graphic_id);
+    return `/configurator/?${q}`;
+  };
+  queueMicrotask(() =>
+    mountFileDrop(snapshotsBox, {
+      requestId: state.id,
+      itemId: item.id,
+      kind: "snapshot",
+      label: "3D snapshots",
+      assets: byKind(["snapshot"]),
+      allowUpload: false,
+      onChange: (list) => (item.assets = [...(item.assets ?? []).filter((a) => a.kind !== "snapshot"), ...list]),
+    }),
+  );
   const images = section(
     "images",
     "Images",
+    h("h4", { text: "3D snapshots" }),
+    h("p", { class: "rf-hint", text: "Show ID exactly which parts, colors and angle you mean: set up the view in the configurator and snap it. Each snapshot is labelled with its angle and finishes." }),
+    h("a", { class: "btn btn-secondary rf-snapshot-link", href: snapshotHref(), onclick: (e) => saver.flush().catch(() => {}) }, "Take a 3D snapshot"),
+    snapshotsBox,
     h("p", { class: "rf-hint", "data-field": "images", text: "Paste, drop or choose images; on a phone you can take a photo. Each item needs at least one image or reference." }),
     h("h4", { text: "Item images" }),
     imagesBox,

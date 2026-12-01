@@ -110,6 +110,13 @@ export function zoomPreview(delta) {
   stage?.zoom(delta);
 }
 
+/** The 3D view as a PNG, with the camera angle; null before the preview is ready. */
+export async function snapshot3d() {
+  if (!stage) return null;
+  const shot = await stage.snapshot();
+  return shot?.blob ? { ...shot, view: "3d", product: stage.productLabel } : null;
+}
+
 export function disposePreview3d() {
   disposed = true;
   if (animationId) {
