@@ -1,6 +1,6 @@
 import { iconSvg } from "../icons.js";
 import { setLuminaTheme } from "../components/core-home-navbar.js";
-import { DEPARTMENTS, getMe, initials, signOut, updateMe } from "../session.js";
+import { DEPARTMENTS, getMe, initials, listPeople, setPersonAdmin, signOut, updateMe } from "../session.js";
 import { loadAccessDefaults, readAccessEditor, renderAccessEditor, saveAccessDefaults } from "../request-access-ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +36,59 @@ function render(me) {
 
 const me = await getMe();
 if (me) render(me);
+
+/** Admins only: list everyone and grant or revoke Admin. Names are set as text, never as HTML. */
+const adminsStatus = $("admins-status");
+const adminsList = $("admins-list");
+async function renderAdmins() {
+  adminsList.replaceChildren();
+  let people;
+  try {
+    people = await listPeople();
+  } catch (err) {
+    adminsStatus.textContent = err.message;
+    return;
+  }
+  for (const p of people) {
+    const isAdmin = p.team === "Admin";
+    const row = document.createElement("li");
+    row.className = "admins-row";
+    const who = document.createElement("div");
+    const name = document.createElement("b");
+    name.textContent = p.full_name || p.email;
+    const meta = document.createElement("span");
+    meta.className = "admins-meta";
+    meta.textContent = [p.full_name ? p.email : null, p.team || "No team yet"].filter(Boolean).join(" · ");
+    who.append(name, meta);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = isAdmin ? "btn btn-secondary" : "btn btn-primary";
+    button.textContent = isAdmin ? "Remove Admin" : "Make Admin";
+    if (p.locked) {
+      button.disabled = true;
+      button.title = "Bootstrap admin: always Admin";
+    }
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      adminsStatus.textContent = "Saving…";
+      try {
+        await setPersonAdmin(p.id, !isAdmin);
+        adminsStatus.textContent = `${isAdmin ? "Removed Admin from" : "Made Admin:"} ${p.full_name || p.email}.`;
+        adminsStatus.classList.add("is-ok");
+        await renderAdmins();
+      } catch (err) {
+        adminsStatus.textContent = err.message;
+        button.disabled = false;
+      }
+    });
+    row.append(who, button);
+    adminsList.append(row);
+  }
+}
+if (me?.team === "Admin") {
+  $("admins-section").hidden = false;
+  renderAdmins();
+}
 
 for (const input of [nameInput, titleInput, deptSelect]) {
   input.addEventListener("input", () => {

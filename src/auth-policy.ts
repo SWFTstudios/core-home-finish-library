@@ -24,6 +24,38 @@ export const DEPARTMENTS = [
   "Other",
 ] as const;
 
+/**
+ * People who are always Admin. Their profile is created as Admin, and it is set back to Admin on every
+ * sign-in, so nobody can lock them out by changing or removing the role. Other Admins are granted by
+ * an Admin (Settings → Admins). Keep this list short.
+ */
+const BOOTSTRAP_ADMIN_EMAILS: readonly string[] = ["elombe.kisala@corehome.com"];
+
+/** The team that follows from a department. Admin is never derived from a department; it is granted. */
+export const TEAM_BY_DEPARTMENT: Readonly<Record<string, string>> = {
+  "Product Development": "PD",
+  "Industrial Design": "ID",
+  "Graphic Design": "GD",
+};
+
+export function isBootstrapAdmin(email: string | null | undefined): boolean {
+  return !!email && BOOTSTRAP_ADMIN_EMAILS.includes(email.trim().toLowerCase());
+}
+
+/** The team a profile should hold: Admin when granted, otherwise the team its department implies. */
+export function teamFor(department: string | null | undefined, admin: boolean): string | null {
+  return admin ? "Admin" : (TEAM_BY_DEPARTMENT[department ?? ""] ?? null);
+}
+
+/**
+ * May `viewer` set Admin on `target` (makeAdmin true = grant, false = revoke)? Only Admins can. A
+ * bootstrap admin's Admin can never be revoked, so the portal always has someone who can grant it again.
+ */
+export function canSetAdmin(viewer: { team: string | null }, target: { email: string }, makeAdmin: boolean): boolean {
+  if (viewer.team !== "Admin") return false;
+  return makeAdmin || !isBootstrapAdmin(target.email);
+}
+
 /** Trim and lower-case an address; null when it is not a plausible single address. */
 export function normalizeEmail(input: unknown): string | null {
   if (typeof input !== "string") return null;

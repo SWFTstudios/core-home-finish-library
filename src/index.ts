@@ -1,4 +1,4 @@
-import { currentProfile, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
+import { currentProfile, handleAdminApi, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
 import { isPublicPath, safeNextPath } from "./auth-policy";
 import { handleFoldersApi } from "./folders";
 import { handleRequestsApi } from "./requests";
@@ -180,6 +180,10 @@ async function handleApi(
   }
   if (url.pathname === "/api/me/request-access") {
     return (await handleRequestsApi(request, env as Env & { DB: D1Database }, url, profile)) ??
+      Response.json({ error: "Not found" }, { status: 404, headers: JSON_HEADERS });
+  }
+  if (url.pathname.startsWith("/api/admin/")) {
+    return (await handleAdminApi(request, db, url, profile)) ??
       Response.json({ error: "Not found" }, { status: 404, headers: JSON_HEADERS });
   }
   if (url.pathname === "/api/me" || url.pathname.startsWith("/api/me/")) {

@@ -17,12 +17,16 @@ import {
   generateToken,
   hashCode,
   hashToken,
+  TEAM_BY_DEPARTMENT,
+  canSetAdmin,
   isAllowedEmail,
+  isBootstrapAdmin,
   normalizeEmail,
   readCookie,
   safeEqual,
   sessionCookie,
-} from "./auth-policy";
+  teamFor,
+} from "./auth-policy.ts";
 
 export interface AuthEnv {
   DB?: D1Database;
@@ -47,11 +51,6 @@ export interface SessionProfile {
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const TEAM_BY_DEPARTMENT: Record<string, string> = {
-  "Product Development": "PD",
-  "Industrial Design": "ID",
-  "Graphic Design": "GD",
-};
 const PROFILE_COLUMNS =
   "id, email, full_name, team, department, job_title, onboarding_completed_at, created_at";
 
@@ -213,14 +212,19 @@ async function verifyCode(request: Request, env: AuthEnv & { DB: D1Database }): 
     .first<SessionProfile>();
   const nowIso = new Date(now).toISOString();
   if (!profile) {
-    await env.DB.prepare("INSERT INTO profiles (id, email, created_at, last_sign_in_at) VALUES (?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), email, nowIso, nowIso)
+    await env.DB.prepare("INSERT INTO profiles (id, email, team, created_at, last_sign_in_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), email, isBootstrapAdmin(email) ? "Admin" : null, nowIso, nowIso)
       .run();
     profile = await env.DB.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE email = ?`)
       .bind(email)
       .first<SessionProfile>();
   }
   if (!profile) return json({ error: "Could not create your profile." }, 500);
+  // Bootstrap admins are always Admin, even if their team was changed by hand in the database.
+  if (isBootstrapAdmin(email) && profile.team !== "Admin") {
+    await env.DB.prepare("UPDATE profiles SET team = 'Admin' WHERE id = ?").bind(profile.id).run();
+    profile.team = "Admin";
+  }
 
   const token = generateToken();
   await env.DB.batch([
@@ -269,6 +273,51 @@ export async function handleAuthApi(
   if (url.pathname === "/api/auth/verify") return verifyCode(request, env);
   if (url.pathname === "/api/auth/sign-out") return signOut(request, env);
   return null;
+}
+
+/**
+ * /api/admin/people — Admins only. Lists people and grants or revokes the Admin team (Settings → Admins).
+ * Routes: GET /api/admin/people, POST /api/admin/people/:id/admin with { admin: true | false }.
+ */
+export async function handleAdminApi(
+  request: Request,
+  db: D1Database,
+  url: URL,
+  profile: SessionProfile,
+): Promise<Response | null> {
+  if (!url.pathname.startsWith("/api/admin/")) return null;
+  if (profile.team !== "Admin") return json({ error: "Only Admins can do this." }, 403);
+
+  if (url.pathname === "/api/admin/people" && request.method === "GET") {
+    const { results } = await db
+      .prepare(
+        "SELECT id, email, full_name, team, department, last_sign_in_at FROM profiles ORDER BY lower(COALESCE(full_name, email))",
+      )
+      .all<{ id: string; email: string } & Record<string, unknown>>();
+    const people = results.map((p) => ({ ...p, locked: isBootstrapAdmin(p.email) }));
+    return json({ people });
+  }
+
+  const match = url.pathname.match(/^\/api\/admin\/people\/([A-Za-z0-9-]+)\/admin$/);
+  if (match && request.method === "POST") {
+    const body = await readJson(request);
+    if (typeof body.admin !== "boolean") return json({ error: 'Send { "admin": true } or { "admin": false }.' }, 400);
+    const target = await db
+      .prepare("SELECT id, email, department FROM profiles WHERE id = ?")
+      .bind(match[1])
+      .first<{ id: string; email: string; department: string | null }>();
+    if (!target) return json({ error: "Person not found." }, 404);
+    if (!canSetAdmin(profile, target, body.admin)) {
+      return json({ error: "Bootstrap admins always keep Admin." }, 403);
+    }
+    const team = teamFor(target.department, body.admin);
+    await db
+      .prepare("UPDATE profiles SET team = ?, updated_at = ? WHERE id = ?")
+      .bind(team, new Date().toISOString(), target.id)
+      .run();
+    return json({ ok: true, id: target.id, team });
+  }
+  return json({ error: "Not found" }, 404);
 }
 
 /** /api/me — the signed-in person's own profile and onboarding state. */
