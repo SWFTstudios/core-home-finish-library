@@ -160,6 +160,8 @@ async function requestCode(request: Request, env: AuthEnv & { DB: D1Database }, 
   ]);
 
   if (isLocal(url) && env.DEV_SHOW_CODES === "1") {
+    // Local development only (localhost + DEV_SHOW_CODES=1): no email is sent, so the code is shown here and in the response.
+    // eslint-disable-next-line no-console
     console.log(`[auth] sign-in code for ${email}: ${code}`);
     return json({ ok: true, email, devCode: code });
   }

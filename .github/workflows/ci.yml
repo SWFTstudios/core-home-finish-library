@@ -24,8 +24,9 @@ jobs:
 
       - run: npm ci
 
-      - name: Typecheck Worker
-        run: npx tsc --noEmit
+      # lint + typecheck + unit tests + dead-code check + docs check (see "verify" in package.json)
+      - name: Verify
+        run: npm run verify
 
       - name: Wrangler config dry-run
         run: npx wrangler deploy --dry-run

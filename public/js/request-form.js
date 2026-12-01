@@ -1143,7 +1143,7 @@ async function catalogFor(material) {
   return state.catalogs.get(material);
 }
 
-function renderItemEditor(item, route) {
+function renderItemEditor(item) {
   const save = (patch) => saver.queue(`item:${item.id}`, patch);
   const set = (name) => (value) => {
     item[name] = typeof value === "string" ? value.trim() || null : value;
@@ -1312,7 +1312,7 @@ function renderItemEditor(item, route) {
     "Images",
     h("h4", { text: "3D snapshots" }),
     h("p", { class: "rf-hint", text: "Show ID exactly which parts, colors and angle you mean: set up the view in the configurator and snap it. Each snapshot is labelled with its angle and finishes." }),
-    h("a", { class: "btn btn-secondary rf-snapshot-link", href: snapshotHref(), onclick: (e) => saver.flush().catch(() => {}) }, "Take a 3D snapshot"),
+    h("a", { class: "btn btn-secondary rf-snapshot-link", href: snapshotHref(), onclick: () => saver.flush().catch(() => {}) }, "Take a 3D snapshot"),
     snapshotsBox,
     h("p", { class: "rf-hint", "data-field": "images", text: "Paste, drop or choose images; on a phone you can take a photo. Each item needs at least one image or reference." }),
     h("h4", { text: "Item images" }),
@@ -1445,7 +1445,7 @@ function renderColorways(item) {
       }
     }
 
-    const variants = (item.variants ?? []).map((v, i) => renderVariant(item, v, i, call, () => wrap.replaceChildren(...build())));
+    const variants = (item.variants ?? []).map((v, i) => renderVariant(item, v, i, call));
     const addColorway = h("button", {
       type: "button",
       class: "btn btn-secondary",
@@ -1469,7 +1469,7 @@ function renderColorways(item) {
   return wrap;
 }
 
-function renderVariant(item, v, i, call, redraw) {
+function renderVariant(item, v, i, call) {
   const save = (patch) => saver.queue(`variant:${v.id}`, patch);
   const saveParts = () => save({ parts: true });
   const quantity = h("input", { type: "number", min: 1, max: 999, inputmode: "numeric", value: v.quantity ?? "" });
@@ -1883,7 +1883,7 @@ function render() {
   else if (route.step === "review") nodes = renderReview();
   else {
     const item = route.itemId ? findItem(route.itemId) : null;
-    nodes = item ? renderItemEditor(item, route) : renderItemList();
+    nodes = item ? renderItemEditor(item) : renderItemList();
   }
   panel.replaceChildren(...nodes.flat().filter(Boolean));
 
