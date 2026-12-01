@@ -8,6 +8,7 @@ let module2d = null;
 let module3d = null;
 let containerEl = null;
 let lastOpts = {};
+let lastInsets = {};
 let ready = false;
 let callbacks = {};
 
@@ -94,6 +95,7 @@ async function startView(view) {
     activeView = null;
     return false;
   }
+  if (view === "3d") mod.setPreviewInsets?.(lastInsets);
   rememberView(view);
   return true;
 }
@@ -127,6 +129,12 @@ export function updatePreview(opts = {}) {
 export function zoomPreview(delta) {
   if (activeView === "2d") module2d?.zoomPreview(delta);
   else module3d?.zoomPreview(delta);
+}
+
+/** Edges covered by HUD panels (CSS px). Only the 3D view re-centres; 2D keeps its own layout. */
+export function setPreviewInsets(insets = {}) {
+  lastInsets = insets;
+  if (activeView === "3d") module3d?.setPreviewInsets(insets);
 }
 
 export function setPreviewAutoRotate(enabled) {
