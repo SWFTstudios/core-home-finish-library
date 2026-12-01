@@ -9,8 +9,11 @@ import {
   palettePreview,
   parseQuickAdd,
   partColor,
+  itemProblems,
   problemTarget,
   stepCounter,
+  stepProgress,
+  whatsLeft,
 } from "../public/js/request-form-model.js";
 
 test("five steps, counted for phones", () => {
@@ -193,4 +196,53 @@ test("drain hands back what's waiting, for a last save as the page closes", () =
     { key: "variant:9", payload: { label: "Set 1" } },
   ]);
   assert.equal(saver.busy, false);
+});
+
+test("step progress: counts per step, ticks only when there's nothing left", () => {
+  const problems = [
+    { field: "deadline", message: "Add a due date" },
+    { field: "arrangement", item_id: "i1", message: "Pick a layout" },
+    { field: "color", item_id: "i2", variant_id: "v1", message: "Pick a color" },
+    { field: "packaging_type", item_id: "i2", message: "Pick a packaging type" },
+  ];
+  const p = stepProgress(problems, { paletteCount: 2, itemCount: 2 });
+  assert.deepEqual(p.program, { count: 1, done: false });
+  assert.deepEqual(p.palette, { count: 0, done: true });
+  assert.deepEqual(p.packaging, { count: 0, done: false }, "optional: never ticked");
+  assert.deepEqual(p.items, { count: 3, done: false });
+  assert.deepEqual(p.review, { count: 4, done: false });
+
+  const clear = stepProgress([], { paletteCount: 0, itemCount: 1 });
+  assert.equal(clear.program.done, true);
+  assert.equal(clear.palette.done, false, "no colors yet");
+  assert.equal(clear.items.done, true);
+  assert.equal(clear.review.done, true);
+  assert.equal(stepProgress([], { itemCount: 0 }).items.done, false, "no items is not done");
+  assert.equal(stepProgress(null).program.done, false, "nothing ticked before the check runs");
+});
+
+test("item problems count one item's problems", () => {
+  const problems = [{ field: "arrangement", item_id: "i1" }, { field: "color", item_id: "i1", variant_id: "v" }, { field: "deadline" }];
+  assert.equal(itemProblems(problems, "i1"), 2);
+  assert.equal(itemProblems(problems, "i2"), 0);
+  assert.equal(itemProblems(null, "i1"), null);
+});
+
+test("what's left groups problems by program, then items in form order", () => {
+  const items = [{ id: "a", name: "Whisk", option_label: "Option 1" }, { id: "b", name: "" }];
+  const groups = whatsLeft(
+    [
+      { field: "arrangement", item_id: "b", message: "Pick a layout" },
+      { field: "deadline", message: "Add a due date" },
+      { field: "color", item_id: "a", variant_id: "v", message: "Pick a color" },
+      { field: "items", message: "Add an item" },
+      { field: "images", item_id: "a", message: "Add an image" },
+    ],
+    items,
+  );
+  assert.deepEqual(groups.map((g) => [g.title, g.problems.length]), [["Program", 1], ["Items", 1], ["Whisk · Option 1", 2], ["Untitled item", 1]]);
+  assert.deepEqual(groups[2].problems.map((p) => p.text), ["Pick a color", "Add an image"]);
+  const named = whatsLeft([{ field: "arrangement", item_id: "a", message: "Whisk: choose single, lineup, nested or group" }], items);
+  assert.equal(named[0].problems[0].text, "Choose single, lineup, nested or group");
+  assert.deepEqual(whatsLeft(null), []);
 });

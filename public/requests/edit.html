@@ -32,11 +32,16 @@
 
       <div id="rf-banner" class="status-banner" role="alert" hidden></div>
 
-      <section id="rf-panel" class="rf-panel" aria-live="off">
-        <p class="empty-state">Loading…</p>
-      </section>
+      <div class="rf-body">
+        <aside class="rf-left" id="rf-left" aria-label="What's left before submitting" hidden></aside>
+        <div class="rf-main">
+          <section id="rf-panel" class="rf-panel" aria-live="off">
+            <p class="empty-state">Loading…</p>
+          </section>
 
-      <nav class="rf-pager" id="rf-pager" aria-label="Step navigation"></nav>
+          <nav class="rf-pager" id="rf-pager" aria-label="Step navigation"></nav>
+        </div>
+      </div>
     </main>
 
     <dialog id="rf-dialog" class="rf-dialog" aria-labelledby="rf-dialog-title"></dialog>

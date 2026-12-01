@@ -19,6 +19,7 @@ import {
   createSaver,
   effectiveBrand,
   itemNameFromLook,
+  itemProblems,
   itemSummary,
   palettePreview,
   parseQuickAdd,
@@ -26,6 +27,8 @@ import {
   problemTarget,
   stepCounter,
   stepIndex,
+  stepProgress,
+  whatsLeft,
 } from "./request-form-model.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -49,6 +52,8 @@ const state = {
   departments: [],
   materials: [],
   catalogs: new Map(),
+  // The submit check's problems (GET /requests/:id/check); null until it first runs.
+  problems: null,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -166,6 +171,11 @@ function swatch(hex, extraClass = "") {
   });
 }
 
+/** A finish's photo from the library, small; the name sits beside it, so alt is empty. */
+function finishPhoto(url, extraClass = "") {
+  return h("img", { class: `rf-finish-photo ${extraClass}`.trim(), src: url, alt: "", loading: "lazy", decoding: "async", width: 40, height: 40 });
+}
+
 function formatDate(value) {
   if (!value) return "—";
   const d = new Date(`${value}T00:00:00`);
@@ -254,6 +264,7 @@ const saver = createSaver({
     else {
       savedAt = new Date();
       savedEl.textContent = `Saved ${savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      scheduleCheck();
     }
     savedEl.classList.toggle("is-error", status === "error");
   },
@@ -321,30 +332,40 @@ function renderHeader() {
   pill.className = `status-pill ${status.toLowerCase().replace(/\s+/g, "-")}`;
 }
 
+function paletteCount() {
+  return state.palette.filter((p) => p.id || p.name || p.hex || p.pantone).length;
+}
+
 function renderStepper(current) {
   const list = $("#rf-stepper");
+  const progress = stepProgress(state.id ? state.problems : null, { paletteCount: paletteCount(), itemCount: state.items.length });
   list.replaceChildren(
-    ...STEPS.map((s, i) =>
-      h(
+    ...STEPS.map((s, i) => {
+      const p = progress[s.id];
+      // Counts on the steps where things are filled in; Review shows a tick once it's ready.
+      const count = s.id !== "review" && p.count ? p.count : 0;
+      return h(
         "li",
         {},
         h(
           "button",
           {
             type: "button",
-            class: "rf-step",
+            class: `rf-step${p.done ? " is-done" : ""}`,
             "aria-current": s.id === current ? "step" : null,
             disabled: !state.id && s.id !== "program",
             onclick: () => go({ step: s.id }),
           },
-          h("span", { class: "rf-step__n", text: String(i + 1), "aria-hidden": "true" }),
+          h("span", { class: "rf-step__n", text: p.done ? "✓" : String(i + 1), "aria-hidden": "true" }),
           h("span", { class: "rf-step__label", text: s.label }),
-          s.optional ? h("span", { class: "visually-hidden", text: " (optional)" }) : null,
+          count ? h("span", { class: "rf-step__badge", text: String(count), "aria-hidden": "true" }) : null,
+          h("span", { class: "visually-hidden", text: [s.optional ? " (optional)" : "", p.done ? " (done)" : "", count ? ` (${count} to fill in)` : ""].join("") }),
         ),
-      ),
-    ),
+      );
+    }),
   );
-  $("#rf-step-count").textContent = `${stepCounter(current)}: ${STEPS[stepIndex(current)].label}`;
+  const left = progress.review.count;
+  $("#rf-step-count").textContent = `${stepCounter(current)}: ${STEPS[stepIndex(current)].label}${state.id && state.problems ? (left ? ` · ${left} left to fill in` : " · ready to submit") : ""}`;
 }
 
 function renderPager(current) {
@@ -352,17 +373,122 @@ function renderPager(current) {
   const i = stepIndex(current);
   const prev = STEPS[i - 1];
   const next = STEPS[i + 1];
+  // Phones show "Back" / "Next" plus the step name when there's room; screen readers get it all.
+  const label = (verb, step) => [h("span", { text: verb }), h("span", { class: "rf-pager__where", text: `: ${step.label}` })];
   pager.replaceChildren(
-    prev ? h("button", { type: "button", class: "btn btn-secondary", text: `Back: ${prev.label}`, onclick: () => go({ step: prev.id }) }) : h("span"),
+    prev
+      ? h("button", { type: "button", class: "btn btn-secondary", "aria-label": `Back: ${prev.label}`, onclick: () => go({ step: prev.id }) }, label("Back", prev))
+      : h("span"),
     next
-      ? h("button", {
-          type: "button",
-          class: "btn",
-          text: STEPS[i].optional ? `Skip to ${next.label}` : `Next: ${next.label}`,
-          disabled: !state.id,
-          onclick: () => go({ step: next.id }),
-        })
+      ? h(
+          "button",
+          {
+            type: "button",
+            class: "btn",
+            "aria-label": STEPS[i].optional ? `Skip to ${next.label}` : `Next: ${next.label}`,
+            disabled: !state.id,
+            onclick: () => go({ step: next.id }),
+          },
+          label(STEPS[i].optional ? "Skip" : "Next", next),
+        )
       : null,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Progress: the submit check, re-run after saves, drives the stepper ticks, the "What's left"
+// list and the item cards' badges.
+// ---------------------------------------------------------------------------------------------
+
+let checkTimer = null;
+let checkSeq = 0;
+
+function scheduleCheck(delay = 900) {
+  if (!state.id) return;
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(runCheck, delay);
+}
+
+async function runCheck() {
+  if (!state.id) return;
+  const seq = ++checkSeq;
+  try {
+    const { problems } = await api(`/requests/${state.id}/check`);
+    if (seq === checkSeq) setProblems(problems);
+  } catch {
+    // The list keeps what it last showed; the Review step reports errors itself.
+  }
+}
+
+function setProblems(problems) {
+  state.problems = problems;
+  renderProgress();
+}
+
+function renderProgress() {
+  renderStepper(readRoute().step);
+  renderLeft();
+  for (const badge of panel.querySelectorAll("[data-badge-for]")) drawBadge(badge, badge.dataset.badgeFor);
+}
+
+function drawBadge(el, itemId) {
+  const n = itemProblems(state.problems, itemId);
+  el.hidden = n === null;
+  el.className = `rf-badge ${n ? "rf-badge--todo" : "rf-badge--ok"}`;
+  el.textContent = n ? `${n} to fix` : "Ready";
+}
+
+const leftBox = $("#rf-left");
+const leftSummary = h("summary", { class: "rf-left__summary" });
+const leftBody = h("div", { class: "rf-left__body" });
+const leftDetails = h("details", { class: "rf-left__box" }, leftSummary, leftBody);
+leftBox.append(leftDetails);
+// Wide screens: always open in the side column. Phones: a closed row above the panel.
+const wide = matchMedia("(min-width: 1100px)");
+leftDetails.open = wide.matches;
+wide.addEventListener("change", () => (leftDetails.open = wide.matches));
+leftSummary.addEventListener("click", (e) => {
+  if (wide.matches) e.preventDefault();
+});
+
+function renderLeft() {
+  leftBox.hidden = !state.id;
+  if (!state.id) return;
+  const problems = state.problems;
+  const submitted = state.request?.status && state.request.status !== "Draft";
+  if (!problems) {
+    leftSummary.replaceChildren(h("span", { class: "rf-left__title", text: "What's left" }));
+    leftBody.replaceChildren(h("p", { class: "rf-hint", text: "Checking…" }));
+    return;
+  }
+  if (!problems.length) {
+    leftSummary.replaceChildren(h("span", { class: "rf-left__title", text: submitted ? "Everything's filled in" : "Ready to submit" }), h("span", { class: "rf-badge rf-badge--ok", text: "✓" }));
+    const onReview = readRoute().step === "review";
+    leftBody.replaceChildren(
+      h("p", { class: "rf-ok", text: "Everything ID needs is filled in." }),
+      submitted || onReview ? null : h("a", { class: "rf-left__go", href: "#step=review", text: "Go to Review and submit" }),
+    );
+    return;
+  }
+  leftSummary.replaceChildren(
+    h("span", { class: "rf-left__title", text: "What's left" }),
+    h("span", { class: "rf-badge rf-badge--todo", text: `${problems.length} to fill in` }),
+  );
+  const jump = (p) => (e) => {
+    e.preventDefault();
+    if (!wide.matches) leftDetails.open = false;
+    go(problemTarget(p));
+  };
+  leftBody.replaceChildren(
+    h("p", { class: "rf-hint", text: submitted ? "ID needs these before the renders can start." : "Fill these in, then submit. Tap one to go to it." }),
+    ...whatsLeft(problems, state.items).map((g) =>
+      h(
+        "section",
+        { class: "rf-left__group" },
+        h("h3", { text: g.title }),
+        h("ul", {}, g.problems.map((p) => h("li", {}, h("a", { href: "#", onclick: jump(p), text: p.text })))),
+      ),
+    ),
   );
 }
 
@@ -738,7 +864,9 @@ function renderFollowups() {
 async function structural(fn) {
   try {
     await saver.flush();
-    return await fn();
+    const out = await fn();
+    scheduleCheck(0);
+    return out;
   } catch (err) {
     showError(err);
     return null;
@@ -790,7 +918,16 @@ function renderItemList() {
           h(
             "div",
             { class: "rf-card__body" },
-            h("a", { class: "rf-card__open", href }, h("span", { class: "visually-hidden", text: `Item ${i + 1}: ` }), s.title),
+            h(
+              "div",
+              { class: "rf-card__title-row" },
+              h("a", { class: "rf-card__open", href }, h("span", { class: "visually-hidden", text: `Item ${i + 1}: ` }), s.title),
+              (() => {
+                const badge = h("span", { "data-badge-for": item.id });
+                drawBadge(badge, item.id);
+                return badge;
+              })(),
+            ),
             h("p", { class: "rf-card__meta", text: [s.arrangement, s.packaging, s.colorways, s.imageCount ? `${s.imageCount} image${s.imageCount === 1 ? "" : "s"}` : "No images"].join(" · ") }),
           ),
           h(
@@ -1041,10 +1178,13 @@ function renderItemEditor(item, route) {
   });
   graphicSelect.addEventListener("change", () => set("graphic_id")(graphicSelect.value));
 
-  const finishButton = (fieldName, nameKey, hexKey, label) => {
+  const finishButton = (fieldName, nameKey, hexKey, imageKey, label) => {
     const btn = h("button", { type: "button", class: "rf-color-btn", "data-field": fieldName });
     const draw = () =>
-      btn.replaceChildren(swatch(item[hexKey]), h("span", { text: item[nameKey] || `Choose ${label.toLowerCase()}` }));
+      btn.replaceChildren(
+        item[imageKey] ? finishPhoto(item[imageKey], "rf-finish-photo--btn") : swatch(item[hexKey]),
+        h("span", { text: item[nameKey] || `Choose ${label.toLowerCase()}` }),
+      );
     draw();
     btn.addEventListener("click", () =>
       openPicker({
@@ -1055,6 +1195,7 @@ function renderItemEditor(item, route) {
           item[fieldName] = pick.finish_id ?? null;
           item[nameKey] = pick.finish_name ?? null;
           item[hexKey] = pick.finish_hex ?? null;
+          item[imageKey] = pick.finish_image ?? null;
           save({ [fieldName]: item[fieldName] });
           draw();
           btn.focus();
@@ -1075,8 +1216,8 @@ function renderItemEditor(item, route) {
       field("Finish for all renders", textInput(item.finish_text, set("finish_text"), { maxlength: 400, placeholder: "Clear glass with a colored PP top" }), { wide: true, name: "finish_text" }),
       field("Material", materialSelect, { name: "material_slug" }),
       field("Graphic application", graphicSelect, { name: "graphic_id" }),
-      h("div", { class: "rf-field" }, h("span", { class: "rf-label", text: "Body finish" }), finishButton("finish_id", "finish_name", "finish_hex", "Body finish")),
-      h("div", { class: "rf-field" }, h("span", { class: "rf-label", text: "Logo finish" }), finishButton("logo_finish_id", "logo_finish_name", "logo_finish_hex", "Logo finish")),
+      h("div", { class: "rf-field" }, h("span", { class: "rf-label", text: "Body finish" }), finishButton("finish_id", "finish_name", "finish_hex", "finish_image_url", "Body finish")),
+      h("div", { class: "rf-field" }, h("span", { class: "rf-label", text: "Logo finish" }), finishButton("logo_finish_id", "logo_finish_name", "logo_finish_hex", "logo_finish_image_url", "Logo finish")),
       field("Logo on product", textInput(item.product_logo, set("product_logo"), { maxlength: 80, placeholder: logo.isDefault ? `${logo.value} (program default)` : "Brand name, or n/a" }), { name: "product_logo" }),
       h("div", { class: "rf-field" }, checkbox("Render at 1:1 scale", !!item.render_1to1, set("render_1to1"))),
     ),
@@ -1462,7 +1603,7 @@ function openPicker({ title, tabs, material, current = {}, onPick }) {
       results.replaceChildren(
         ...(list.length
           ? list.map((f) =>
-              h("li", {}, h("button", { type: "button", class: "rf-pick", onclick: () => pick({ color_kind: "finish", finish_id: f.id, finish_name: f.name, finish_hex: f.hex_color ?? null }) }, swatch(f.hex_color), h("span", { text: f.name }), f.category ? h("small", { text: f.category }) : null)),
+              h("li", {}, h("button", { type: "button", class: "rf-pick rf-pick--finish", onclick: () => pick({ color_kind: "finish", finish_id: f.id, finish_name: f.name, finish_hex: f.hex_color ?? null, finish_image: f.image_url ?? null }) }, f.image_url ? finishPhoto(f.image_url) : swatch(f.hex_color, "rf-swatch--lg"), h("span", { text: f.name }), f.category ? h("small", { text: f.category }) : null)),
             )
           : [h("li", { class: "rf-hint", text: "No finishes match." })]),
       );
@@ -1478,7 +1619,7 @@ function openPicker({ title, tabs, material, current = {}, onPick }) {
     folderSelect.addEventListener("change", async () => {
       if (!folderSelect.value) return run();
       const { items } = await api(`/folders/${encodeURIComponent(folderSelect.value)}`);
-      showFinishes(items.map((i) => ({ id: i.finish_id, name: i.finish_name, hex_color: i.finish_hex_color, category: i.material_label })));
+      showFinishes(items.map((i) => ({ id: i.finish_id, name: i.finish_name, hex_color: i.finish_hex_color, image_url: i.finish_image_url, category: i.material_label })));
     });
     run();
     tabpanel(
@@ -1560,6 +1701,7 @@ function renderReview() {
     await saver.flush().catch(() => {});
     const { problems } = await api(`/requests/${state.id}/check`);
     drawProblems(problems);
+    setProblems(problems);
   };
   const drawProblems = (problems) => {
     if (!problems.length) {
@@ -1596,7 +1738,10 @@ function renderReview() {
       );
       render();
     } catch (err) {
-      if (err.status === 422) drawProblems(err.data.problems ?? []);
+      if (err.status === 422) {
+        drawProblems(err.data.problems ?? []);
+        setProblems(err.data.problems ?? []);
+      }
       else showError(err);
     }
   });
@@ -1703,6 +1848,7 @@ function render() {
   renderHeader();
   renderStepper(route.step);
   renderPager(route.step);
+  renderLeft();
 
   let nodes;
   if (route.step === "program") nodes = renderProgram();
@@ -1732,6 +1878,7 @@ async function start() {
   try {
     if (match) await load(match[1]);
     render();
+    if (state.id) runCheck();
   } catch (err) {
     panel.replaceChildren(
       h("h2", { class: "rf-panel__title", text: err.status === 404 ? "Request not found" : "Couldn't open this request" }),

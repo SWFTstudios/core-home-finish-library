@@ -273,6 +273,15 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Links:** the read view has "Export PDF" for the request and "Export this item as a PDF" on each item. A "Choose items" list on the export page picks a subset.
 - **Server-made PDF (second step, not built):** it needs Cloudflare Browser Rendering, a `browser` binding in `wrangler.jsonc`, enabled on the account. That hasn't been checked; check it in the Cloudflare dashboard before building. The plan is to render `/requests/:id/export` with a service session and cache the PDF in R2 under `requests/<id>/export-v<version>.pdf`.
 
+### Settled while making the form easier to follow
+
+- **The submit check drives the form's guidance.** `GET /api/requests/:id/check` runs when the form opens and again shortly after each save, and the results feed:
+  - **The stepper:** a count on Program and Items while something is missing there, and a tick on steps with nothing left. Palette gets a tick once it has a color; the packaging brief is optional and never gets one.
+  - **A "What's left" list:** grouped under Program and each item's name, where each line goes straight to its field. It sits in a side column from 1100px wide and is a closed row above the step on smaller screens. It says "Ready to submit" when the list is empty.
+  - **Item cards:** each card has a "Ready" or "N to fix" badge.
+- **Finish photos:** the finish picker shows each Finish Library photo, and the chosen body and logo finishes show theirs. Items now return `logo_finish_image_url` as well as `finish_image_url`.
+- **Phones (640px and narrower):** Back and Next stay pinned to the bottom of the screen. Below 400px they read "Back" and "Next", and screen readers still hear the step name.
+
 ---
 
 ## Data model
