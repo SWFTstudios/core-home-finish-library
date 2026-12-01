@@ -5,6 +5,7 @@
  */
 import { ARRANGEMENTS, itemSummary } from "./request-form-model.js";
 import { mountFileDrop } from "./request-files.js";
+import { mountPeoplePicker } from "./people-picker.js";
 import { getMe } from "./session.js";
 import {
   colorRows,
@@ -217,6 +218,30 @@ function renderProgram() {
         briefFiles.length ? renderFiles(briefFiles) : null,
       ),
     );
+  }
+  // Who it was sent to by name; the preparer can add or remove people (new people are emailed).
+  const peopleBox = h("div");
+  const manage = state.data.my_role === "preparer";
+  queueMicrotask(() =>
+    mountPeoplePicker(peopleBox, {
+      people: state.data.people ?? [],
+      domain: state.me?.email?.split("@")[1] ?? "corehome.com",
+      canEdit: manage,
+      onChange: async (list) => {
+        try {
+          const before = new Set((state.data.people ?? []).map((p) => p.email));
+          const res = await api(`/requests/${encodeURIComponent(state.id)}/people`, { method: "PUT", body: { people: list } });
+          const added = res.people.filter((p) => !before.has(p.email)).length;
+          state.data.people = res.people;
+          if (added) flash(state.data.request.status === "Draft" ? "Added. They'll be emailed when you submit." : `Added and emailed ${added} ${added === 1 ? "person" : "people"}.`);
+        } catch (err) {
+          flash(err.message, "error");
+        }
+      },
+    }),
+  );
+  if (manage || (state.data.people ?? []).length) {
+    blocks.push(h("section", { class: "rv-block", "aria-labelledby": "rv-people-h" }, h("h2", { id: "rv-people-h", text: "Sent to" }), peopleBox));
   }
   blocks.push(
     h(

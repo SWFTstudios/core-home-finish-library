@@ -242,6 +242,18 @@ The browser side, [`public/js/request-files.js`](../public/js/request-files.js),
 
 `PATCH /api/requests/:id/items/:itemId` with `status` or `assignee_id` follows the rules in `src/request-status.ts`; a change the viewer may not make is a **403** with the reason. The response includes `request_status` when the request's status changed with it. `GET /api/requests/:id` adds `my_role` (`preparer`, `renderer`, `commenter` or `viewer`) and `request.display_status` (`In Review`, `Archived`, or the stored status). `PATCH /api/requests/:id` with `{ archived: true | false }` (preparer only) archives a request. The list adds `archived_at`, `approved_count`, `ready_count` and `needs_info_count`.
 
+#### People and notifications (phase 11)
+
+| Route | Who | What |
+|-------|-----|------|
+| `GET /api/requests/:id/people` | `view` | Who the request was sent to by name: `[{ email, level, full_name, department, has_signed_in }]` (also in `GET /api/requests/:id` as `people`) |
+| `PUT /api/requests/:id/people` | Preparer or Admin | `{ people: [{ email, level? }] }` replaces the list (level defaults to `edit`; only company addresses). On a submitted request, newly added people are emailed |
+| `GET /api/people?q=` | Signed in | Find people by name or email (up to 20) for choosing who gets a request |
+| `GET /api/notifications` | Signed in | Your latest 50 notifications and how many are unread |
+| `POST /api/notifications/read` | Signed in | `{ ids: [...] }` or `{ all: true }` |
+
+The request list adds `sent_to_me`, and its `access` is the higher of your department's and your own.
+
 #### Comments and access
 
 | Route | Who | What |

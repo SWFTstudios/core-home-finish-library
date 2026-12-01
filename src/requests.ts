@@ -19,6 +19,9 @@ import {
 } from "./render-request-schema.ts";
 import { serveHeaders, typeForMime } from "./request-files.ts";
 import { displayStatus, roleFor } from "./request-status.ts";
+import { cleanPeople, diffPeople, type Person } from "./request-people.ts";
+import { createNotifier, type NotifyEnv } from "./notify.ts";
+import { DEFAULT_ALLOWED_DOMAIN } from "./auth-policy.ts";
 import {
   handleRequestChildren,
   loadRequestTree,
@@ -55,6 +58,28 @@ async function loadAccess(db: D1Database, requestId: string): Promise<AccessMap>
     .bind(requestId)
     .all<{ department: string; level: AccessLevel }>();
   return accessMapFromRows(results ?? []);
+}
+
+/** The level someone was given by name (by their email), if any. */
+async function loadPersonLevel(db: D1Database, requestId: string, email: string): Promise<AccessLevel | null> {
+  const row = await db
+    .prepare("SELECT level FROM request_people WHERE request_id = ? AND email = ?")
+    .bind(requestId, email.toLowerCase())
+    .first<{ level: AccessLevel }>();
+  return row?.level ?? null;
+}
+
+/** Everyone the request was sent to by name, with their name when they have signed in. */
+async function loadPeople(db: D1Database, requestId: string): Promise<(Person & { full_name: string | null; department: string | null; has_signed_in: number })[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT pp.email, pp.level, p.full_name, p.department, (p.last_sign_in_at IS NOT NULL) AS has_signed_in
+       FROM request_people pp LEFT JOIN profiles p ON p.email = pp.email
+       WHERE pp.request_id = ? ORDER BY p.full_name IS NULL, p.full_name, pp.email`,
+    )
+    .bind(requestId)
+    .all<Person & { full_name: string | null; department: string | null; has_signed_in: number }>();
+  return results ?? [];
 }
 
 /** The preparer's saved defaults, or the built-in ones until they save their own. */
@@ -135,13 +160,61 @@ interface RequestRow {
  */
 export async function handleRequestsApi(
   request: Request,
-  env: { DB: D1Database; RENDERS?: R2Bucket },
+  env: NotifyEnv & { RENDERS?: R2Bucket; ALLOWED_EMAIL_DOMAIN?: string },
   url: URL,
   profile: SessionProfile,
 ): Promise<Response | null> {
   const db = env.DB;
   const path = url.pathname;
   const method = request.method;
+  const notify = createNotifier(env, url.origin, profile);
+
+  // ---- The signed-in person's notifications ----
+  if (path === "/api/notifications" && method === "GET") {
+    const { results } = await db
+      .prepare(
+        `SELECT n.id, n.kind, n.request_id, n.item_id, n.note, n.read_at, n.created_at,
+                r.title AS request_title, i.name AS item_name, p.full_name AS actor_name
+         FROM notifications n
+         LEFT JOIN render_requests r ON r.id = n.request_id
+         LEFT JOIN request_items i ON i.id = n.item_id
+         LEFT JOIN profiles p ON p.id = n.actor_id
+         WHERE n.email = ? ORDER BY n.created_at DESC LIMIT 50`,
+      )
+      .bind(profile.email)
+      .all();
+    const unread = await db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE email = ? AND read_at IS NULL").bind(profile.email).first<{ n: number }>();
+    return json({ notifications: results ?? [], unread: unread?.n ?? 0 });
+  }
+  if (path === "/api/notifications/read" && method === "POST") {
+    const body = await readBody(request);
+    const ids = Array.isArray(body?.ids) ? (body.ids as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 200) : null;
+    const now = new Date().toISOString();
+    if (ids?.length) {
+      await db.batch(ids.map((id) => db.prepare("UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE id = ? AND email = ?").bind(now, id, profile.email)));
+    } else if (body?.all === true) {
+      await db.prepare("UPDATE notifications SET read_at = ? WHERE email = ? AND read_at IS NULL").bind(now, profile.email).run();
+    } else {
+      return json({ error: "Send ids or all: true" }, 400);
+    }
+    return json({ ok: true });
+  }
+
+  // ---- People directory, for choosing who gets a request ----
+  if (path === "/api/people" && method === "GET") {
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 80);
+    const like = `%${q.replace(/[%_]/g, "")}%`;
+    const { results } = await db
+      .prepare(
+        `SELECT id, full_name, email, department, (last_sign_in_at IS NOT NULL) AS has_signed_in
+         FROM profiles
+         WHERE lower(email) LIKE ?1 OR lower(COALESCE(full_name, '')) LIKE ?1
+         ORDER BY full_name IS NULL, full_name, email LIMIT 20`,
+      )
+      .bind(like)
+      .all();
+    return json({ people: results ?? [] });
+  }
 
   // ---- The preparer's saved defaults (settings page) ----
   if (path === "/api/me/request-access") {
@@ -186,18 +259,26 @@ export async function handleRequestsApi(
                     WHERE c.request_id = r.id AND c.needs_info = 1 AND c.resolved_at IS NULL) AS needs_info_count,
                CASE WHEN r.requested_by = ?1 OR ?2 = 1 THEN 'edit'
                     ELSE (SELECT a.level FROM request_access a
-                          WHERE a.request_id = r.id AND a.department = ?3) END AS access
+                          WHERE a.request_id = r.id AND a.department = ?3) END AS dept_access,
+               (SELECT pp.level FROM request_people pp WHERE pp.request_id = r.id AND pp.email = ?4) AS person_access
         FROM render_requests r
-      ) WHERE access IS NOT NULL
+      ) WHERE (dept_access IS NOT NULL OR person_access IS NOT NULL)
         AND (status <> 'Draft' OR requested_by = ?1 OR ?2 = 1)`;
-    const binds: (string | number | null)[] = [profile.id, isAdmin, profile.department ?? null];
+    const binds: (string | number | null)[] = [profile.id, isAdmin, profile.department ?? null, profile.email];
     if (status) {
-      query += " AND status = ?4";
+      query += " AND status = ?5";
       binds.push(status);
     }
     query += " ORDER BY updated_at DESC";
-    const { results } = await db.prepare(query).bind(...binds).all();
-    return json({ requests: results ?? [] });
+    const { results } = await db.prepare(query).bind(...binds).all<Record<string, unknown>>();
+    const rank: Record<string, number> = { view: 1, comment: 2, edit: 3 };
+    // The higher of the department's level and the person's own.
+    const requests = (results ?? []).map(({ dept_access, person_access, ...r }) => {
+      const a = dept_access as string | null;
+      const b = person_access as string | null;
+      return { ...r, access: !a ? b : !b ? a : rank[a] >= rank[b] ? a : b, sent_to_me: !!b };
+    });
+    return json({ requests });
   }
 
   if (path === "/api/requests" && method === "POST") {
@@ -304,8 +385,9 @@ export async function handleRequestsApi(
     .bind(requestId)
     .first<RequestRow>();
   const access = row ? await loadAccess(db, requestId) : {};
+  const personLevel = row ? await loadPersonLevel(db, requestId, profile.email) : null;
   // Drafts are private to their preparer until submitted.
-  const level = row ? resolveRequestAccess(profile, row.requested_by, row.status, access) : null;
+  const level = row ? resolveRequestAccess(profile, row.requested_by, row.status, access, personLevel) : null;
   if (!row || !level) return json({ error: "Request not found" }, 404);
 
   if (!sub && method === "GET") {
@@ -347,6 +429,7 @@ export async function handleRequestsApi(
       comments: comments.results ?? [],
       my_access: level,
       my_role: roleFor(profile, row.requested_by, level),
+      people: await loadPeople(db, requestId),
       can_manage_access: manage,
       // Who else can see it is the preparer's business; collaborators only see their own level.
       access: manage ? access : undefined,
@@ -435,6 +518,10 @@ export async function handleRequestsApi(
     ]);
     if (failed) return failed;
     const status = nextStatus === "Submitted" ? await syncRequestStatus(db, requestId) : nextStatus;
+    if (nextStatus === "Submitted" && row.status === "Draft") {
+      const people = await loadPeople(db, requestId);
+      await notify(people.map((p) => ({ kind: "sent", email: p.email, requestId })));
+    }
     return json({ ok: true, status, palette: palette ? (await loadRequestTree(db, requestId)).palette : undefined });
   }
 
@@ -459,6 +546,10 @@ export async function handleRequestsApi(
         .bind(id, requestId, profile.id, text, itemId, body?.needs_info ? 1 : 0),
       touchRequest(db, requestId),
     ]);
+    if (body?.needs_info && row.requested_by) {
+      const preparer = await db.prepare("SELECT email FROM profiles WHERE id = ?").bind(row.requested_by).first<{ email: string }>();
+      if (preparer) await notify([{ kind: "needs_info", email: preparer.email, requestId, itemId, note: text.slice(0, 300) }]);
+    }
     return json({ id }, 201);
   }
 
@@ -477,6 +568,33 @@ export async function handleRequestsApi(
     return json({ ok: true });
   }
 
+  // ---- Who the request is sent to, by name ----
+  if (sub === "people") {
+    if (method === "GET") return json({ people: await loadPeople(db, requestId) });
+    if (method !== "PUT") return json({ error: "Method not allowed" }, 405);
+    if (!canManageAccess(profile, row.requested_by)) {
+      return json({ error: "Only the person who prepared this request can choose who gets it" }, 403);
+    }
+    const body = await readBody(request);
+    const domain = (env.ALLOWED_EMAIL_DOMAIN || DEFAULT_ALLOWED_DOMAIN).trim().toLowerCase();
+    const { value, errors } = cleanPeople(body?.people, domain);
+    if (errors.length) return json({ error: errors.join(". ") }, 400);
+    const before = await loadPeople(db, requestId);
+    const { added } = diffPeople(before, value);
+    await db.batch([
+      db.prepare("DELETE FROM request_people WHERE request_id = ?").bind(requestId),
+      ...value.map((p) =>
+        db
+          .prepare("INSERT INTO request_people (request_id, email, level, added_by) VALUES (?, ?, ?, ?)")
+          .bind(requestId, p.email, p.level, profile.id),
+      ),
+      touchRequest(db, requestId),
+    ]);
+    // A draft tells nobody yet; everyone hears when it's submitted.
+    if (row.status !== "Draft") await notify(added.map((p) => ({ kind: "added", email: p.email, requestId })));
+    return json({ people: await loadPeople(db, requestId) });
+  }
+
   if (sub === "access" && method === "PUT") {
     if (!canManageAccess(profile, row.requested_by)) {
       return json({ error: "Only the person who prepared this request can change who has access" }, 403);
@@ -491,7 +609,7 @@ export async function handleRequestsApi(
     return json({ access: value });
   }
 
-  if (sub && sub !== "comments" && sub !== "access" && sub !== "check" && !commentMatch) {
+  if (sub && sub !== "comments" && sub !== "access" && sub !== "check" && sub !== "people" && !commentMatch) {
     const child = await handleRequestChildren(request, db, {
       requestId,
       sub,
@@ -502,6 +620,7 @@ export async function handleRequestsApi(
       isAdmin: profile.team === "Admin",
       requestedBy: row.requested_by,
       access,
+      notify,
     });
     if (child) return child;
     return json({ error: "Not found" }, 404);
@@ -538,7 +657,13 @@ async function serveAsset(
       status: string;
     }>();
   if (!row) return notFound();
-  const level = resolveRequestAccess(profile, row.requested_by, row.status, await loadAccess(env.DB, row.request_id));
+  const level = resolveRequestAccess(
+    profile,
+    row.requested_by,
+    row.status,
+    await loadAccess(env.DB, row.request_id),
+    await loadPersonLevel(env.DB, row.request_id, profile.email),
+  );
   if (!level) return notFound();
 
   const thumb = url.searchParams.get("size") === "thumb";
