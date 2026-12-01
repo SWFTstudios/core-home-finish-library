@@ -28,7 +28,10 @@
             Shared source of truth for PD &amp; ID — replace spreadsheet chaos with
             visual finish selection and versioned render deliverables.
           </p>
-          <a class="btn" href="/configurator/" data-reveal>Start from the library</a>
+          <span class="dash-hero__actions" data-reveal>
+            <a class="btn" href="/requests/new">New render request</a>
+            <a class="btn btn-secondary" href="/configurator/">Start from the library</a>
+          </span>
         </div>
         <span class="hero-rule" aria-hidden="true"></span>
       </section>
@@ -51,7 +54,7 @@
         <div class="dash-stat" data-stat="dueSoon" data-reveal>
           <span class="lumina-eyebrow">Due soon</span>
           <strong class="dash-stat__value">0</strong>
-          <span class="dash-stat__hint">Overdue or due within 7 days</span>
+          <span class="dash-stat__hint">Overdue or due within 3 business days</span>
           <span class="dash-stat__bar" aria-hidden="true"><span></span></span>
         </div>
         <div class="dash-stat" data-stat="delivered" data-reveal>
@@ -67,15 +70,16 @@
         <table class="request-table">
           <thead>
             <tr>
-              <th>Title</th>
-              <th>Product</th>
+              <th>Program</th>
+              <th>Items</th>
               <th>Status</th>
-              <th>Deadline</th>
+              <th>Due</th>
               <th>Updated</th>
             </tr>
           </thead>
           <tbody id="requests-body"></tbody>
         </table>
+        <p class="dash-archived"><button type="button" id="show-archived" class="btn btn-secondary" hidden></button></p>
       </section>
     </main>
 

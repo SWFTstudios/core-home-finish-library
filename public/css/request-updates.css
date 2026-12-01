@@ -1,0 +1,177 @@
+/* The update bar on a sent render request (request-updates.js): form and read view. */
+
+.ru {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  min-width: 0;
+}
+
+.ru-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-left: 4px solid var(--lumina-outline);
+  border-radius: var(--lumina-radius-md);
+  background: var(--lumina-surface-container-low);
+}
+
+.ru-bar.is-pending {
+  border-left-color: var(--lumina-primary);
+}
+
+.ru-bar__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.ru-bar.is-pending .ru-bar__pending {
+  font-weight: 600;
+}
+
+.ru .btn,
+.ru-dialog .btn {
+  min-height: 44px;
+}
+
+.ru-flash:empty {
+  display: none;
+}
+
+.ru-flash {
+  margin: 0;
+  color: var(--lumina-on-surface-variant);
+}
+
+.ru-update {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-md);
+}
+
+.ru-earlier .ru-update {
+  margin-top: 0.5rem;
+}
+
+.ru-update__meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--lumina-on-surface-variant);
+}
+
+.ru-update__note {
+  margin: 0.4rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ru-update__changes,
+.ru-earlier {
+  margin-top: 0.4rem;
+}
+
+.ru summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ru-lines {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.3rem;
+  overflow-wrap: anywhere;
+}
+
+.ru-dialog {
+  width: min(560px, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-xl);
+  background: var(--lumina-surface-container-lowest);
+  color: var(--lumina-on-surface);
+}
+
+.ru-dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.ru-dialog__body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.25rem;
+}
+
+.ru-dialog h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.ru-dialog__sub {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+}
+
+.ru-dialog__to,
+.ru-dialog__hint {
+  margin: 0;
+  color: var(--lumina-on-surface-variant);
+}
+
+.ru-dialog .ru-lines {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+.ru-dialog__label {
+  margin-top: 0.4rem;
+  font-weight: 600;
+}
+
+.ru-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-md);
+  background: var(--lumina-surface-container-lowest);
+  color: var(--lumina-on-surface);
+  font: inherit;
+  resize: vertical;
+}
+
+.ru-dialog :is(textarea, button):focus-visible,
+.ru :is(button, summary):focus-visible {
+  outline: 2px solid var(--lumina-primary);
+  outline-offset: 2px;
+}
+
+.ru-dialog__error {
+  margin: 0;
+  color: var(--lumina-error, #b3261e);
+}
+
+.ru-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 480px) {
+  .ru-bar .btn,
+  .ru-dialog__actions .btn {
+    flex: 1 1 100%;
+  }
+}

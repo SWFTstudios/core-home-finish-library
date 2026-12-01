@@ -132,71 +132,165 @@ Boot payload for [`/configurator/`](../public/configurator/index.html). All UI o
 
 ---
 
-### `GET /api/requests`
+### Render requests
 
-**Auth:** required profile.
+Code: [`src/requests.ts`](../src/requests.ts) (requests, comments, access), [`src/request-items.ts`](../src/request-items.ts) (items, colorways, files, follow-ups), rules in [`src/render-request-schema.ts`](../src/render-request-schema.ts) and [`src/request-access.ts`](../src/request-access.ts). The model is in [15 — Render request v2](15-render-request-v2.md).
 
-**Query parameters:**
+**Access.** The preparer (`requested_by`) and Admins have `edit`; everyone else gets their department's level from `request_access` (`view` < `comment` < `edit`), or nothing. A **draft** is private to its preparer and Admins until it is submitted. A request (or anything under it) the viewer can't see answers **404**, so its existence isn't revealed. Reads need `view`, comments need `comment`, every other write needs `edit` (**403** otherwise).
 
-| Param | Description |
-|-------|-------------|
-| `status` | Filter by `render_requests.status` |
+**Validation.** Unknown fields, wrong types and values outside the allowed lists are **400** with a readable `error`. Drafts may leave anything blank. Every change bumps `render_requests.version` and `updated_at`.
 
-**Response:** `{ "requests": [ { id, title, product_type, status, deadline, created_at, updated_at } ] }`
+#### `GET /api/requests`
 
-Ordered by `updated_at` descending.
+Requests the viewer prepared, their department can see, or all for Admin; other people's drafts are left out. `?status=` filters by status. Newest change first.
+
+**Response:** `{ "requests": [ { id, title, product_type, status, deadline, account, meeting_date, round, item_count, requested_by, access, created_at, updated_at } ] }`
+
+#### `POST /api/requests`
+
+Creates a request, always as a `Draft` (`status: "Submitted"` is a 400); submit with `PATCH`.
+
+| Field | Notes |
+|-------|-------|
+| `title` | Required. The program or meeting name |
+| `account`, `meeting_date`, `deadline`, `round`, `default_brand`, `product_type`, `notes` | Optional header fields; dates are `YYYY-MM-DD` |
+| `packaging_brief` | `{ style, languages: [], brand }` |
+| `status` | `Draft` only |
+| `access` | `{ department: level }`; defaults to the preparer's saved defaults |
+| `finishes`, `material_slug`, `graphic_id` | Optional: `finishes` is `[{ finish_id, zone }]` (`body`, `logo`), and the request gets its first item from them |
+
+**Response:** `201` — `{ id, status, access }`
+
+#### `GET /api/requests/:id`
+
+**Response:** `{ request, palette, items, assets, followups, finishes, comments, my_access, can_manage_access, access? }`
+
+- `request.packaging_brief` is an object (or `null`).
+- `items` are in order, each with `variants` (each with `parts`) and `assets`; booleans are `true` / `false`; joined names such as `finish_name`, `assignee_name`, `palette_name`.
+- `assets` here are the request-level files (stock example, color story); item files sit on their item. Files show `has_file` and `legacy_path`, never storage keys.
+- `finishes` is the old one-product selection, kept as history.
+- `access` is only returned to the preparer and Admins.
+
+#### `GET /api/requests/:id/check`
+
+Needs `edit`. Runs the submit check without submitting: `{ problems: [ { field, message, item_id?, variant_id? } ] }`, an empty list when it's ready. The form's review step uses it.
+
+#### `PATCH /api/requests/:id`
+
+Any of the header fields above, `status`, `packaging_brief`, and:
+
+- `palette`: the whole list, in order, as `[{ id?, name, pantone, hex, finish_id }]`. Entries that keep their `id` are updated, so colorway parts that use them keep the link; entries without one are added; entries left out are deleted (their parts lose the link). The response returns the saved `palette`.
+- `finishes`: replaces the old one-product selection.
+
+Status rules: a draft leaves `Draft` only by becoming `Submitted`; only the preparer or an Admin can move a request back to `Draft`. Submitting runs the submit check on the request as it will be after the change; if it fails, nothing is saved and the answer is **422** `{ error, problems: [ { field, message, item_id?, variant_id? } ] }`.
+
+The submit check needs the program name, account, meeting date, due date and at least one item. Each item needs a name, an arrangement, an item image or reference render (uploaded or a legacy path), and a packaging answer. When packaging is `yes` it also needs a packaging type, a packaging brand (or the request's default brand) and a dieline answer (`reuse_item` names another item, `reuse_other` says which program). Colorways need a label, and each part needs a name and a color unless `needs_help` is on. "Render in every palette color" needs a palette.
+
+#### Items
+
+| Route | What |
+|-------|------|
+| `GET /api/requests/:id/items` | All items (same shape as in the request) |
+| `POST /api/requests/:id/items` | Create at the end. Any item field, plus optional `variants: [{ label, print_name, quantity, notes, parts: [...] }]`. **201** `{ item }` |
+| `GET` · `PATCH` · `DELETE /api/requests/:id/items/:itemId` | Read, change any fields, delete (with its colorways and files; follow-ups stay, unlinked) |
+| `POST /api/requests/:id/items/reorder` | `{ ids }` listing every item once |
+| `POST /api/requests/:id/items/:itemId/duplicate` | Copy with colorways, parts and file links, named "… (copy)", placed right after. **201** `{ item, source }` |
+| `POST /api/requests/:id/items/:itemId/option` | Same, kept under the same name as the next "Option N"; an unlabeled source becomes "Option 1" |
+| `POST /api/requests/:id/items/:itemId/expand-palette` | `{ part? }` (default "All"): one colorway per palette color the item doesn't have yet. `{ added, item }` |
+
+Item fields: `name`, `option_label`, `item_number`, `stock_image_id`, `category`, `is_new`, `vendor`, `dimensions`, `render_1to1`, `product_logo`, `finish_text`, `material_slug`, `finish_id`, `logo_finish_id`, `graphic_id`, `arrangement` (`single` · `lineup` · `nested` · `group`), `packaging_state` (`out` · `in` · `in_and_out`), `notes`, `render_each_palette_color`, `packaging_needed` (`yes` · `no` · `na`), `packaging_type`, `peggable`, `packaging_brand`, `dieline_status` (`have` · `need` · `reuse_item` · `reuse_other` · `mock_white`), `dieline_item_id` (another item in this request), `dieline_note`, `packaging_arrangement`, `reuse_render_note`, `status` (`Not Started` · `In Progress` · `Needs Info` · `Ready for Review` · `Approved`), `assignee_id`.
+
+#### Colorways
+
+| Route | What |
+|-------|------|
+| `POST /api/requests/:id/items/:itemId/variants` | `{ label, print_name, quantity, notes, parts }`. **201** `{ variant_id, item }` |
+| `POST /api/requests/:id/items/:itemId/variants/reorder` | `{ ids }` |
+| `PATCH` · `DELETE /api/requests/:id/variants/:variantId` | Change fields; `parts`, when sent, replaces the whole list in order. Returns `{ item }` |
+
+Part fields: `part`, `color_kind` (`pantone` · `palette` · `finish` · `material`), `pantone`, `hex`, `palette_id` (this request's palette), `finish_id`, `material_text`, `needs_help`.
+
+#### Files
+
+| Route | What |
+|-------|------|
+| `GET /api/requests/:id/assets` | Request-level files (item files sit on their item) |
+| `POST /api/requests/:id/assets` | **Upload:** `multipart/form-data` with `file`, `kind`, optional `item_id`, `thumb` (an image), `width`, `height`. **Server path:** JSON `{ item_id?, kind, legacy_path }`. **201** `{ id, asset }` |
+| `DELETE /api/requests/:id/assets/:assetId` | Removes the file; the stored file is deleted once no duplicated item still uses it |
+| `GET /api/assets/:assetId` | The file, after the same access check as its request (404 otherwise). `?size=thumb` for the thumbnail. `HEAD` and `If-None-Match` work |
+
+Kinds: `item_image`, `reference_render`, `reference_graphic`, `stock_example`, `color_story`, `dieline`, `translation`, `delivered_render`, `snapshot`. A `snapshot` upload can send `meta`: JSON with `view`, `product`, `material`, `body`, `logo`, `graphic`, `camera` (`azimuth`, `elevation`, `zoom`) and `taken_at`. Unknown keys are dropped, it's limited to 2 KB, and files return it as `meta`.
+
+Upload rules ([`src/request-files.ts`](../src/request-files.ts)):
+
+- PNG, JPG, WebP, PDF, AI or EPS, **checked by the file's first bytes**, not its name or the browser's claim. SVG, HTML and anything else get **415**.
+- Up to 20 MB (**413** over that); thumbnails up to 1 MB and must be images.
+- Needs `edit`; the request's viewers can open files.
+- Stored in R2 (`RENDERS`, `render-portal-files`) at `requests/<request id>/<asset id>.<ext>` and `…-thumb.<ext>`.
+- Served with `Cache-Control: private, max-age=31536000, immutable`, `nosniff` and a sandboxing CSP. Images and PDF open inline; AI, EPS and files without a checked type download.
+
+The browser side, [`public/js/request-files.js`](../public/js/request-files.js), takes drag and drop, paste, the file picker and the phone camera. It resizes images to 2400px with a 480px thumbnail before upload (re-encoding also drops phone location data) and shows legacy server paths as text with a Copy button.
+
+#### Follow-ups
+
+| Route | What |
+|-------|------|
+| `GET` · `POST /api/requests/:id/followups` | `{ what, item_id?, owner_id?, due_date? }`; `what` is required |
+| `PATCH` · `DELETE /api/requests/:id/followups/:followupId` | Any field, plus `done: true / false` (sets `done_at`) |
+
+#### Status and assignment (phase 5)
+
+`PATCH /api/requests/:id/items/:itemId` with `status` or `assignee_id` follows the rules in `src/request-status.ts`; a change the viewer may not make is a **403** with the reason. The response includes `request_status` when the request's status changed with it. `GET /api/requests/:id` adds `my_role` (`preparer`, `renderer`, `commenter` or `viewer`) and `request.display_status` (`In Review`, `Archived`, or the stored status). `PATCH /api/requests/:id` with `{ archived: true | false }` (preparer only) archives a request. The list adds `archived_at`, `approved_count`, `ready_count` and `needs_info_count`.
+
+#### People and notifications (phase 11)
+
+| Route | Who | What |
+|-------|-----|------|
+| `GET /api/requests/:id/people` | `view` | Who the request was sent to by name: `[{ email, level, full_name, department, has_signed_in }]` (also in `GET /api/requests/:id` as `people`) |
+| `PUT /api/requests/:id/people` | Preparer or Admin | `{ people: [{ email, level? }] }` replaces the list (level defaults to `edit`; only company addresses). On a submitted request, newly added people are emailed |
+| `GET /api/people?q=` | Signed in | Find people by name or email (up to 20) for choosing who gets a request |
+| `GET /api/notifications` | Signed in | Your latest 50 notifications and how many are unread (`?count=1` for just the count) |
+| `GET /api/inbox` | Signed in | Your inbox in one call: `{ requests, assigned, questions, waiting, notifications, unread }`, limited to requests you can open (archived ones left out) |
+| `POST /api/notifications/read` | Signed in | `{ ids: [...] }` or `{ all: true }` |
+
+The request list adds `sent_to_me`, and its `access` is the higher of your department's and your own.
+
+#### Updates after sending (phase 14)
+
+Once a request is submitted, edits still save to the one shared request straight away. Each save to the request, its items, colorways or files records what changed (field, before, after) until someone sends an update. Status and assignment changes aren't recorded here; they have their own notifications.
+
+| Route | Who | What |
+|-------|-----|------|
+| `GET /api/requests/:id/changes` | `view` | `{ pending, recipients, updates }`. `pending` (editors only): changes nobody has been told about, each with a `line` in words; changing something back drops it. `recipients`: how many people an update goes to. `updates`: the last 30 sent, newest first, each `{ id, note, sent_at, sent_by_name, change_count, notified, lines }` |
+| `POST /api/requests/:id/updates` | `edit` | `{ note? }` (up to 1,000 characters). Stamps the pending changes and notifies everyone linked to the request (the preparer, the people it was sent to, and anyone assigned an item), except the sender, by email and in their inbox (kind `updated`). 400 on a draft, or with no changes and no note |
+
+#### Comments and access
+
+| Route | Who | What |
+|-------|-----|------|
+| `POST /api/requests/:id/comments` | `comment` | `{ body, item_id?, needs_info? }`, up to 2,000 characters; `needs_info` asks PD for an answer |
+| `PATCH /api/requests/:id/comments/:commentId` | `comment` | `{ resolved: true \| false }` marks a question answered |
+| `PUT /api/requests/:id/access` | Preparer or Admin | `{ access: { department: level } }` replaces it |
+| `GET` · `PUT /api/me/request-access` | Signed in | The preparer's saved defaults for new requests |
 
 ---
 
-### `POST /api/requests`
+### Folders
 
-**Auth:** profile with `team` = `PD` or `Admin`.
+`/api/folders` ([`src/folders.ts`](../src/folders.ts)) holds each person's saved configurator looks (material, body finish, logo finish, graphic). Folders are private to their owner; anyone else's folder answers 404.
 
-**Body (JSON):**
-
-```json
-{
-  "title": "24oz bottle — Spring 2026",
-  "product_type": "Water bottle",
-  "notes": "Optional",
-  "deadline": "2026-06-15",
-  "status": "Submitted",
-  "finishes": [
-    { "finish_id": "fin-matte-pink", "zone": "body", "notes": null }
-  ]
-}
-```
-
-| Field | Required | Notes |
-|-------|----------|-------|
-| `title` | Yes | Trimmed non-empty |
-| `product_type` | No | |
-| `notes` | No | |
-| `deadline` | No | ISO date string |
-| `status` | No | Default `Draft` |
-| `finishes` | No | Array of `{ finish_id, zone, notes? }` |
-
-**Response:** `201` — `{ "id", "status" }`
-
-**Errors:** `400` missing title, `403` wrong team.
+| Route | What |
+|-------|------|
+| `GET` · `POST /api/folders` | List (with item count and cover) · create `{ name }` (up to 50 folders) |
+| `GET` · `PATCH` · `DELETE /api/folders/:id` | Folder with its looks · rename · delete |
+| `POST /api/folders/:id/items` | Save a look `{ material_slug, finish_id, logo_finish_id?, graphic_id?, notes? }`; saving the same look twice is a no-op |
+| `DELETE /api/folders/:id/items/:itemId` | |
 
 ---
 
-### `POST /api/renders/upload`
+### `POST /api/renders/upload` (retired)
 
-**Auth:** profile with `team` = `ID` or `Admin`.
-
-**Body:** `multipart/form-data`
-
-| Field | Required |
-|-------|----------|
-| `file` | Yes |
-| `request_id` | Yes |
-| `notes` | No |
-
-Stores file in R2 at `renders/{requestId}/{uuid}-{filename}`, inserts `renders` row with next `version`.
-
-**Response:** `201` — `{ "id", "file_url", "version" }`
+Answers **410**. It didn't check the request or the uploader's access. Delivered renders go through `POST /api/requests/:id/assets` with `kind=delivered_render`; renders uploaded the old way were copied into request files by migration `007_request_files.sql`.
 
 ---
 

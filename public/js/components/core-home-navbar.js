@@ -11,6 +11,7 @@ export const NAVBAR_HEIGHT_VAR = "--core-home-navbar-height";
 const NAV_ITEMS = [
   { id: "library", label: "Library", href: "/configurator/" },
   { id: "projects", label: "Projects", href: "/dashboard.html" },
+  { id: "inbox", label: "Inbox", href: "/inbox/" },
   { id: "standards", label: "Standards", href: "/library.html" },
 ];
 
@@ -76,6 +77,10 @@ export function renderCoreHomeNavbarHTML(options = {}) {
       </div>
       <a class="core-home-navbar__icon-btn" href="/configurator/" aria-label="Finish Library home" title="Finish Library">
         ${iconSvg("home")}
+      </a>
+      <a class="core-home-navbar__icon-btn core-home-navbar__inbox" href="/inbox/" aria-label="Inbox" title="Inbox" data-inbox-link>
+        ${iconSvg("inbox")}
+        <span class="core-home-navbar__count" data-inbox-count hidden></span>
       </a>
       <a class="core-home-navbar__icon-btn" href="/dashboard.html" aria-label="Projects" title="Projects">
         ${iconSvg("folder")}
@@ -205,6 +210,20 @@ function bindAccountMenu(header) {
     }
   });
 
+  // Unread notifications on the Inbox icon.
+  const showUnread = (n) => {
+    const badge = header.querySelector("[data-inbox-count]");
+    const link = header.querySelector("[data-inbox-link]");
+    if (!badge || !link) return;
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.hidden = !n;
+    link.setAttribute("aria-label", n ? `Inbox, ${n} unread` : "Inbox");
+  };
+  fetch("/api/notifications?count=1", { headers: { Accept: "application/json" } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => d && showUnread(d.unread ?? 0))
+    .catch(() => {});
+  document.addEventListener("core-home-notifications-read", () => showUnread(0));
   getMe()
     .then((me) => fillAccount(header, me))
     .catch(() => {});
@@ -214,6 +233,7 @@ function bindAccountMenu(header) {
 /** Auto-detect active route from pathname when data-active is omitted. */
 export function detectActiveNav() {
   const path = window.location.pathname;
+  if (path.includes("inbox")) return "inbox";
   if (path.includes("dashboard")) return "projects";
   if (path.includes("library")) return "standards";
   if (path.includes("request")) return "projects";
