@@ -60,6 +60,45 @@ async function loadAccess(db: D1Database, requestId: string): Promise<AccessMap>
   return accessMapFromRows(results ?? []);
 }
 
+/**
+ * Requests the person can see: ones they prepared, ones their department has access to, ones
+ * sent to them by name, or (Admin) everything; other people's drafts are left out. `access` is the
+ * higher of the department's level and their own; `mine` marks requests they prepared.
+ */
+async function listRequests(db: D1Database, profile: SessionProfile, status: string | null = null): Promise<Record<string, unknown>[]> {
+  const isAdmin = profile.team === "Admin" ? 1 : 0;
+  let query = `SELECT * FROM (
+      SELECT r.id, r.title, r.product_type, r.status, r.deadline, r.created_at, r.updated_at,
+             r.requested_by, r.account, r.meeting_date, r.round,
+             r.archived_at,
+             (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS item_count,
+             (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Approved') AS approved_count,
+             (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Ready for Review') AS ready_count,
+             (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Needs Info')
+               + (SELECT COUNT(*) FROM request_comments c
+                  WHERE c.request_id = r.id AND c.needs_info = 1 AND c.resolved_at IS NULL) AS needs_info_count,
+             CASE WHEN r.requested_by = ?1 OR ?2 = 1 THEN 'edit'
+                  ELSE (SELECT a.level FROM request_access a
+                        WHERE a.request_id = r.id AND a.department = ?3) END AS dept_access,
+             (SELECT pp.level FROM request_people pp WHERE pp.request_id = r.id AND pp.email = ?4) AS person_access
+      FROM render_requests r
+    ) WHERE (dept_access IS NOT NULL OR person_access IS NOT NULL)
+      AND (status <> 'Draft' OR requested_by = ?1 OR ?2 = 1)`;
+  const binds: (string | number | null)[] = [profile.id, isAdmin, profile.department ?? null, profile.email];
+  if (status) {
+    query += " AND status = ?5";
+    binds.push(status);
+  }
+  query += " ORDER BY updated_at DESC";
+  const { results } = await db.prepare(query).bind(...binds).all<Record<string, unknown>>();
+  const rank: Record<string, number> = { view: 1, comment: 2, edit: 3 };
+  return (results ?? []).map(({ dept_access, person_access, ...r }) => {
+    const a = dept_access as string | null;
+    const b = person_access as string | null;
+    return { ...r, access: !a ? b : !b ? a : rank[a] >= rank[b] ? a : b, sent_to_me: !!b, mine: r.requested_by === profile.id };
+  });
+}
+
 /** The level someone was given by name (by their email), if any. */
 async function loadPersonLevel(db: D1Database, requestId: string, email: string): Promise<AccessLevel | null> {
   const row = await db
@@ -171,6 +210,10 @@ export async function handleRequestsApi(
 
   // ---- The signed-in person's notifications ----
   if (path === "/api/notifications" && method === "GET") {
+    if (url.searchParams.get("count") === "1") {
+      const unread = await db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE email = ? AND read_at IS NULL").bind(profile.email).first<{ n: number }>();
+      return json({ unread: unread?.n ?? 0 });
+    }
     const { results } = await db
       .prepare(
         `SELECT n.id, n.kind, n.request_id, n.item_id, n.note, n.read_at, n.created_at,
@@ -244,41 +287,72 @@ export async function handleRequestsApi(
 
   // ---- Collection ----
   if (path === "/api/requests" && method === "GET") {
-    const status = url.searchParams.get("status");
-    const isAdmin = profile.team === "Admin" ? 1 : 0;
-    // Only requests the viewer prepared, that their department can see, or (Admin) everything.
-    let query = `SELECT * FROM (
-        SELECT r.id, r.title, r.product_type, r.status, r.deadline, r.created_at, r.updated_at,
-               r.requested_by, r.account, r.meeting_date, r.round,
-               r.archived_at,
-               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS item_count,
-               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Approved') AS approved_count,
-               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Ready for Review') AS ready_count,
-               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Needs Info')
-                 + (SELECT COUNT(*) FROM request_comments c
-                    WHERE c.request_id = r.id AND c.needs_info = 1 AND c.resolved_at IS NULL) AS needs_info_count,
-               CASE WHEN r.requested_by = ?1 OR ?2 = 1 THEN 'edit'
-                    ELSE (SELECT a.level FROM request_access a
-                          WHERE a.request_id = r.id AND a.department = ?3) END AS dept_access,
-               (SELECT pp.level FROM request_people pp WHERE pp.request_id = r.id AND pp.email = ?4) AS person_access
-        FROM render_requests r
-      ) WHERE (dept_access IS NOT NULL OR person_access IS NOT NULL)
-        AND (status <> 'Draft' OR requested_by = ?1 OR ?2 = 1)`;
-    const binds: (string | number | null)[] = [profile.id, isAdmin, profile.department ?? null, profile.email];
-    if (status) {
-      query += " AND status = ?5";
-      binds.push(status);
-    }
-    query += " ORDER BY updated_at DESC";
-    const { results } = await db.prepare(query).bind(...binds).all<Record<string, unknown>>();
-    const rank: Record<string, number> = { view: 1, comment: 2, edit: 3 };
-    // The higher of the department's level and the person's own.
-    const requests = (results ?? []).map(({ dept_access, person_access, ...r }) => {
-      const a = dept_access as string | null;
-      const b = person_access as string | null;
-      return { ...r, access: !a ? b : !b ? a : rank[a] >= rank[b] ? a : b, sent_to_me: !!b };
+    return json({ requests: await listRequests(db, profile, url.searchParams.get("status")) });
+  }
+
+  // ---- The signed-in person's inbox: what's theirs, what waits on them, and when ----
+  if (path === "/api/inbox" && method === "GET") {
+    const requests = (await listRequests(db, profile)).filter((r) => !r.archived_at);
+    const visible = new Set(requests.map((r) => r.id as string));
+    const [assigned, questions, waiting, notifications, unread] = await Promise.all([
+      db
+        .prepare(
+          `SELECT i.id, i.name, i.option_label, i.status, i.request_id, i.updated_at,
+                  r.title AS request_title, r.deadline
+           FROM request_items i JOIN render_requests r ON r.id = i.request_id
+           WHERE i.assignee_id = ? AND r.archived_at IS NULL AND i.status <> 'Approved'
+           ORDER BY r.deadline IS NULL, r.deadline, i.sort`,
+        )
+        .bind(profile.id)
+        .all<Record<string, unknown>>(),
+      // Open questions on requests this person prepared.
+      db
+        .prepare(
+          `SELECT c.id, c.body, c.item_id, c.request_id, c.created_at,
+                  r.title AS request_title, r.deadline, i.name AS item_name, p.full_name AS author_name
+           FROM request_comments c
+           JOIN render_requests r ON r.id = c.request_id
+           LEFT JOIN request_items i ON i.id = c.item_id
+           LEFT JOIN profiles p ON p.id = c.author_id
+           WHERE r.requested_by = ? AND r.archived_at IS NULL AND c.needs_info = 1 AND c.resolved_at IS NULL
+           ORDER BY c.created_at`,
+        )
+        .bind(profile.id)
+        .all<Record<string, unknown>>(),
+      // Items on this person's requests marked Needs Info, or ready for them to review.
+      db
+        .prepare(
+          `SELECT i.id, i.name, i.option_label, i.status, i.request_id, r.title AS request_title, r.deadline
+           FROM request_items i JOIN render_requests r ON r.id = i.request_id
+           WHERE r.requested_by = ? AND r.archived_at IS NULL AND i.status IN ('Needs Info', 'Ready for Review')
+           ORDER BY r.deadline IS NULL, r.deadline, i.sort`,
+        )
+        .bind(profile.id)
+        .all<Record<string, unknown>>(),
+      db
+        .prepare(
+          `SELECT n.id, n.kind, n.request_id, n.item_id, n.note, n.read_at, n.created_at,
+                  r.title AS request_title, i.name AS item_name, p.full_name AS actor_name
+           FROM notifications n
+           LEFT JOIN render_requests r ON r.id = n.request_id
+           LEFT JOIN request_items i ON i.id = n.item_id
+           LEFT JOIN profiles p ON p.id = n.actor_id
+           WHERE n.email = ? ORDER BY n.created_at DESC LIMIT 30`,
+        )
+        .bind(profile.email)
+        .all<Record<string, unknown>>(),
+      db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE email = ? AND read_at IS NULL").bind(profile.email).first<{ n: number }>(),
+    ]);
+    // Only what the person can open now (access can change after a notification was sent).
+    const mine = <T extends Record<string, unknown>>(rows: T[] | undefined) => (rows ?? []).filter((r) => visible.has(r.request_id as string));
+    return json({
+      requests,
+      assigned: mine(assigned.results),
+      questions: mine(questions.results),
+      waiting: mine(waiting.results),
+      notifications: (notifications.results ?? []).map((n) => ({ ...n, can_open: visible.has(n.request_id as string) })),
+      unread: unread?.n ?? 0,
     });
-    return json({ requests });
   }
 
   if (path === "/api/requests" && method === "POST") {

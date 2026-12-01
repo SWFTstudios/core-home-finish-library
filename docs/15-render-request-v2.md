@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phase 11 (sending to people, notifications and invites) is built too. Next: the inbox (Phase 12), 3D snapshots (Phase 13) and the PDF export (Phase 6).
+**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phases 11 (sending to people, notifications and invites) and 12 (the inbox, `/inbox/`) are built too. Next: 3D snapshots (Phase 13) and the PDF export (Phase 6).
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -236,6 +236,17 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Every notification is also a row in `notifications`** (`GET /api/notifications`, `POST /api/notifications/read`) for the inbox (Phase 12).
 - **From localhost nothing is emailed unless `NOTIFY_LOCAL=1`.** Even then, Wrangler only simulates the send and writes the email to a temp file.
 - **Demo people for local testing** are in `scripts/seed-demo-users.sql` (`npm run db:seed:demo-users:local`). They're made-up @corehome.com addresses, so don't run it on production.
+
+### Settled while building phase 12
+
+- **`/inbox/`** answers from one call (`GET /api/inbox`) and shows four things:
+  - **Needs you:** questions to answer and items to review on requests you prepared, plus items assigned to you, with changes asked of you first. Most urgent first.
+  - **Coming up:** due dates and meeting dates of your requests, grouped as Overdue, Today, This week and Later (up to 60 days). Delivered work has nothing due.
+  - **Notifications:** opening one marks it read; "Mark all read" clears them.
+  - **Your requests:** ones you prepared or that were sent to you first, then soonest due.
+- **Only what you can open:** the inbox reuses the request list's access rules. An item assigned to you on a request you can no longer open isn't listed, and an old notification about one stays but can't be opened. Archived requests drop out.
+- **The navbar** has an Inbox link and icon with the unread count (`GET /api/notifications?count=1`).
+- **Checked with 50 requests at 375px:** the API answered in about 30 ms, the page loaded in about 0.13 s locally, nothing scrolled sideways, and tap targets were 44px.
 
 ---
 

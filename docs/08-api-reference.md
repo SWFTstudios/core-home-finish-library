@@ -249,7 +249,8 @@ The browser side, [`public/js/request-files.js`](../public/js/request-files.js),
 | `GET /api/requests/:id/people` | `view` | Who the request was sent to by name: `[{ email, level, full_name, department, has_signed_in }]` (also in `GET /api/requests/:id` as `people`) |
 | `PUT /api/requests/:id/people` | Preparer or Admin | `{ people: [{ email, level? }] }` replaces the list (level defaults to `edit`; only company addresses). On a submitted request, newly added people are emailed |
 | `GET /api/people?q=` | Signed in | Find people by name or email (up to 20) for choosing who gets a request |
-| `GET /api/notifications` | Signed in | Your latest 50 notifications and how many are unread |
+| `GET /api/notifications` | Signed in | Your latest 50 notifications and how many are unread (`?count=1` for just the count) |
+| `GET /api/inbox` | Signed in | Your inbox in one call: `{ requests, assigned, questions, waiting, notifications, unread }`, limited to requests you can open (archived ones left out) |
 | `POST /api/notifications/read` | Signed in | `{ ids: [...] }` or `{ all: true }` |
 
 The request list adds `sent_to_me`, and its `access` is the higher of your department's and your own.

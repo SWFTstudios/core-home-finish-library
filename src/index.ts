@@ -72,7 +72,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (request.method === "GET" && (path === "/login" || path === "/welcome" || path === "/settings")) {
+    if (request.method === "GET" && (path === "/login" || path === "/welcome" || path === "/settings" || path === "/inbox")) {
       return redirect(url, `${path}/${url.search}`);
     }
 
