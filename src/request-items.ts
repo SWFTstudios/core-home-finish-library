@@ -104,7 +104,7 @@ export async function loadItems(db: D1Database, requestId: string, itemId?: stri
     db
       .prepare(
         `SELECT i.*, f.name AS finish_name, f.hex_color AS finish_hex, f.image_url AS finish_image_url,
-                lf.name AS logo_finish_name, lf.hex_color AS logo_finish_hex,
+                lf.name AS logo_finish_name, lf.hex_color AS logo_finish_hex, lf.image_url AS logo_finish_image_url,
                 g.ui_label AS graphic_label, m.label AS material_label, p.full_name AS assignee_name
          FROM request_items i
          LEFT JOIN finishes f ON f.id = i.finish_id

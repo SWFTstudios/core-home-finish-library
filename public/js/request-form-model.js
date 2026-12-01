@@ -183,6 +183,58 @@ export function problemTarget(problem) {
 }
 
 /**
+ * How far along each step is, from the submit check's problems: a count of what's left per step,
+ * and whether the step can show a tick. Palette and packaging have no required fields, so the
+ * palette is "done" once it has a color and the optional packaging brief never shows a tick.
+ * `problems` is null while the check hasn't run yet: then nothing is ticked or counted.
+ */
+export function stepProgress(problems, { paletteCount = 0, itemCount = 0 } = {}) {
+  const out = Object.fromEntries(STEPS.map((s) => [s.id, { count: 0, done: false }]));
+  if (!problems) return out;
+  for (const p of problems) out[problemTarget(p).step].count += 1;
+  out.program.done = out.program.count === 0;
+  out.palette.done = paletteCount > 0;
+  out.items.done = itemCount > 0 && out.items.count === 0;
+  out.review.count = problems.length;
+  out.review.done = problems.length === 0;
+  return out;
+}
+
+/** How many problems belong to one item; null while the check hasn't run. */
+export function itemProblems(problems, itemId) {
+  if (!problems) return null;
+  return problems.filter((p) => p.item_id === itemId).length;
+}
+
+/**
+ * The "What's left" list: problems grouped under a heading per place (Program, or an item's name),
+ * in the order the form asks for them. Each problem gets `text`: its message without the item name.
+ */
+export function whatsLeft(problems, items = []) {
+  if (!problems) return [];
+  const groups = new Map();
+  const add = (key, title, p) => {
+    if (!groups.has(key)) groups.set(key, { key, title, problems: [] });
+    groups.get(key).problems.push(p);
+  };
+  for (const p of problems) {
+    const t = problemTarget(p);
+    if (t.step === "program") add("program", "Program", { ...p, text: p.message });
+    else if (!t.itemId) add("items", "Items", { ...p, text: p.message });
+    else {
+      const item = items.find((i) => i.id === t.itemId);
+      // The check names the item in each message; under the item's heading that's said already.
+      const prefix = item?.name ? `${item.name}: ` : null;
+      const text = prefix && p.message?.startsWith(prefix) ? p.message.slice(prefix.length) : p.message;
+      add(`item:${t.itemId}`, item ? [item.name || "Untitled item", item.option_label].filter(Boolean).join(" · ") : "Item", { ...p, text: text ? text[0].toUpperCase() + text.slice(1) : text });
+      continue;
+    }
+  }
+  const order = (g) => (g.key === "program" ? -2 : g.key === "items" ? -1 : items.findIndex((i) => `item:${i.id}` === g.key));
+  return [...groups.values()].sort((a, b) => order(a) - order(b));
+}
+
+/**
  * Autosave: changes are queued per target ("request", "item:<id>", ...), merged, and sent after a
  * pause. One send per target at a time, in order; whatever changed meanwhile goes in the next send.
  * `send(key, payload)` returns a promise; `onStatus("saving" | "saved" | "error", detail)`.

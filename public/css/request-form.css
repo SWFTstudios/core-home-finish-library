@@ -91,6 +91,43 @@
   display: none;
 }
 
+.rf-step.is-done .rf-step__n {
+  color: var(--lumina-success);
+  font-weight: 600;
+}
+
+.rf-step.is-done[aria-current="step"] .rf-step__n {
+  color: inherit;
+}
+
+/* How many things are left on a step. */
+.rf-step__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--lumina-error-container);
+  color: var(--lumina-on-error-container);
+  font-family: var(--lumina-font-label);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.rf-steps__list .rf-step {
+  position: relative;
+}
+
+@media (max-width: 719px) {
+  /* Phones: the count sits on the step button's corner so five buttons still fit at 360px. */
+  .rf-step__badge {
+    position: absolute;
+    top: -0.4rem;
+    right: -0.4rem;
+  }
+}
+
 @media (min-width: 720px) {
   .rf-steps__count {
     display: none;
@@ -112,6 +149,197 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* ---- Body: the panel, and the "What's left" list beside it on wide screens ---- */
+
+.rf-body {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.rf-main {
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .rf {
+    max-width: 1260px;
+  }
+
+  .rf-body {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .rf-left {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--core-home-navbar-height, 4rem) + 1rem);
+    max-height: calc(100vh - var(--core-home-navbar-height, 4rem) - 2rem);
+    overflow: auto;
+  }
+}
+
+.rf-left__box {
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-lg);
+  background: var(--lumina-surface-container-lowest);
+}
+
+.rf-left__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rf-left__summary::-webkit-details-marker {
+  display: none;
+}
+
+.rf-left__summary::after {
+  content: "▾";
+  color: var(--lumina-on-surface-variant);
+}
+
+.rf-left__box[open] .rf-left__summary::after {
+  content: "▴";
+}
+
+@media (min-width: 1100px) {
+  .rf-left__summary {
+    cursor: default;
+  }
+
+  .rf-left__summary::after {
+    content: none;
+  }
+
+  .rf-left__box[open] .rf-left__summary::after {
+    content: none;
+  }
+}
+
+.rf-left__title {
+  margin-right: auto;
+  font-family: var(--lumina-font-label);
+  font-size: 0.8rem;
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+  color: var(--lumina-on-surface);
+}
+
+.rf-left__body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0 1rem 1rem;
+}
+
+.rf-left__body p {
+  margin: 0;
+}
+
+.rf-left__group h3 {
+  margin: 0 0 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--lumina-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.rf-left__group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rf-left__group a,
+.rf-left__go {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 0.9rem;
+  position: relative;
+  font-size: 0.9rem;
+  color: var(--lumina-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.rf-left__group a::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: 1.5px solid var(--lumina-outline);
+  border-radius: 50%;
+}
+
+.rf-left__group a:hover,
+.rf-left__go:hover {
+  color: var(--lumina-on-surface);
+}
+
+.rf-left__go {
+  padding-left: 0;
+  color: var(--lumina-on-surface);
+  text-decoration: underline;
+}
+
+/* Ready / "2 to fix" on item cards and in the list's header. */
+.rf-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--lumina-font-label);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.rf-badge[hidden] {
+  display: none;
+}
+
+.rf-badge--ok {
+  border: 1px solid color-mix(in srgb, var(--lumina-success) 45%, transparent);
+  color: var(--lumina-success);
+}
+
+.rf-badge--todo {
+  background: var(--lumina-error-container);
+  color: var(--lumina-on-error-container);
+}
+
+.rf-card__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.6rem;
+}
+
+/* Finish photos from the library, in the picker and on the chosen finish. */
+.rf-finish-photo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--lumina-radius-sm);
+  object-fit: cover;
+  background: var(--lumina-surface-container);
+}
+
+.rf-finish-photo--btn {
+  width: 32px;
+  height: 32px;
 }
 
 /* ---- Panel ---- */
@@ -408,6 +636,40 @@
 
 .rf-pager .btn {
   min-height: 44px;
+}
+
+/* Phones: Back / Next stay pinned to the bottom of the screen while the step scrolls. The bar is
+   sticky inside .rf-main, so at the end of the step it settles under the panel and never hides
+   the last field. */
+@media (max-width: 640px) {
+  .rf-pager {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    flex-wrap: nowrap;
+    margin-top: 1rem;
+    padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--lumina-outline-variant);
+    background: var(--lumina-background);
+  }
+
+  .rf-pager .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rf-pager > span:empty {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .rf-pager__where {
+    display: none;
+  }
 }
 
 /* ---- Swatches and color buttons ---- */
@@ -979,4 +1241,9 @@
   min-height: 44px;
   color: var(--lumina-on-surface);
   text-decoration: none;
+}
+
+/* Finish results: the photo (or swatch) spans the name and category lines. */
+.rf-pick--finish > :first-child {
+  grid-row: span 2;
 }
