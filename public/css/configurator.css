@@ -1165,18 +1165,45 @@
     --hud-inset: 12px;
     --hud-mobile-dock-h: 52px;
     --hud-mobile-shelf-max-h: min(28vh, 200px);
+    /* Search + filters strip above the dock while the Finish panel is open. */
+    --hud-mobile-filter-h: 112px;
     --hud-shelf-top: calc(100dvh - var(--hud-footer-h) - var(--hud-gap) - var(--hud-bottom-h));
     overflow: hidden;
     height: 100dvh;
   }
 
+  /*
+   * Search + filters: a full-width strip above the dock instead of a squeezed card in the wheel
+   * column, so nothing sits on top of the product. Inputs use 16px text so iOS does not zoom.
+   */
   .finish-dial-search {
-    position: static;
+    position: fixed;
     top: auto;
-    right: auto;
-    width: 100%;
-    margin-top: auto;
-    z-index: auto;
+    left: var(--hud-inset);
+    right: var(--hud-inset);
+    bottom: calc(var(--hud-footer-h) + var(--hud-mobile-dock-h) + 6px);
+    width: auto;
+    max-height: var(--hud-mobile-filter-h);
+    margin: 0;
+    z-index: 61;
+    gap: 6px;
+  }
+
+  .finish-browse-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .finish-search-input,
+  .finish-browse-select {
+    font-size: 16px;
+  }
+
+  .finish-search-input {
+    padding: 6px 12px;
+  }
+
+  .finish-browse-select {
+    padding: 4px 6px;
   }
 
   .finish-dial {
@@ -1253,7 +1280,10 @@
     width: var(--hud-left-w);
     height: auto;
     max-height: min(32vh, 220px);
-    bottom: calc(var(--hud-footer-h) + 52px);
+    /* Clear of the dock (it sits 6px up and is --hud-mobile-dock-h tall). */
+    bottom: calc(var(--hud-footer-h) + var(--hud-mobile-dock-h) + 12px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     opacity: 0;
     visibility: hidden;
     transform: translateY(12px);
@@ -1271,13 +1301,22 @@
     pointer-events: auto;
   }
 
+  /* The desktop card has a fixed height; here it takes its content height and the panel scrolls. */
+  .hud-panel--left .specs-card {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
   .hud-panel--right {
     top: calc(var(--core-home-navbar-height) + 56px);
     right: var(--hud-inset);
     width: var(--hud-right-w);
     height: auto;
-    max-height: calc(100dvh - var(--core-home-navbar-height) - var(--hud-footer-h) - 8rem);
-    bottom: calc(var(--hud-footer-h) + 52px);
+    max-height: none;
+    /* The wheel keeps the band between the zone toggle and the filter strip. */
+    bottom: calc(var(--hud-footer-h) + var(--hud-mobile-dock-h) + var(--hud-mobile-filter-h) + var(--hud-gap) + 6px);
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -1305,7 +1344,7 @@
     right: var(--hud-inset);
     height: auto;
     max-height: min(28vh, 200px);
-    bottom: calc(var(--hud-footer-h) + 52px);
+    bottom: calc(var(--hud-footer-h) + var(--hud-mobile-dock-h) + 12px);
     opacity: 0;
     visibility: hidden;
     transform: translateY(12px);
@@ -1388,6 +1427,11 @@
     right: var(--hud-inset);
     width: auto;
     max-width: none;
+  }
+
+  /* No room for the caption next to the wheel; the panel keeps its aria-label. */
+  .finish-dial-label {
+    display: none;
   }
 }
 
@@ -1608,6 +1652,78 @@
     left: var(--hud-inset);
     bottom: calc(
       var(--hud-footer-h) + var(--hud-mobile-dock-h) + var(--hud-mobile-shelf-max-h) + var(--hud-gap) + 140px
+    );
+  }
+}
+
+/*
+ * Phones: the view toggle and zoom controls share one row just above whichever panel is open,
+ * so the left of the screen stays free for the product (the finish wheel owns the right).
+ */
+@media (max-width: 767px) {
+  .configurator-body {
+    --hud-mobile-controls-bottom: calc(
+      var(--hud-footer-h) + var(--hud-mobile-dock-h) + 12px + min(32vh, 220px) + var(--hud-gap)
+    );
+  }
+
+  .configurator-body:has(.finish-panel.is-mobile-open) {
+    --hud-mobile-controls-bottom: calc(
+      var(--hud-footer-h) + var(--hud-mobile-dock-h) + 6px + var(--hud-mobile-filter-h) + var(--hud-gap)
+    );
+  }
+
+  .preview-view-toggle,
+  .preview-zoom {
+    bottom: var(--hud-mobile-controls-bottom);
+  }
+
+  .preview-view-toggle {
+    left: var(--hud-inset);
+  }
+
+  .preview-zoom {
+    left: auto;
+    right: var(--hud-inset);
+    flex-direction: row;
+  }
+
+  /* Left-aligned so it stays in the product's column, clear of the finish wheel. */
+  .preview-3d-hint {
+    left: var(--hud-inset);
+    transform: none;
+    bottom: calc(var(--hud-mobile-controls-bottom) + 52px);
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  /* Optional orientation gizmo: no room for it on a phone. */
+  .stage-gizmo {
+    display: none;
+  }
+}
+
+/*
+ * Phones / tablets: the 2D front / back pair sits in the area the open panel leaves free
+ * (configurator.js sets --preview-inset-* from the panel edges, as it does for the 3D camera).
+ */
+@media (max-width: 1023px) {
+  .preview-2d {
+    box-sizing: border-box;
+    padding: var(--preview-inset-top, 0px) var(--preview-inset-right, 0px) var(--preview-inset-bottom, 0px) 0;
+  }
+
+  .preview-2d-stage {
+    padding: 0 0.5rem;
+    gap: 0.75rem;
+  }
+
+  .mug-stack {
+    width: clamp(96px, calc(100vw - var(--preview-inset-right, 0px) - 2rem), 200px);
+    height: min(
+      28vh,
+      280px,
+      calc((100dvh - var(--preview-inset-top, 0px) - var(--preview-inset-bottom, 0px)) / 2 - 2.5rem)
     );
   }
 }

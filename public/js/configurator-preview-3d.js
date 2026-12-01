@@ -29,7 +29,10 @@ function addDragHint(container) {
   const hint = document.createElement("p");
   hint.className = "preview-3d-hint";
   hint.setAttribute("aria-hidden", "true");
-  hint.innerHTML = `${iconSvg("3d_rotation")}Drag to rotate · Scroll to zoom · Double-click to reset`;
+  // Touch screens: shorter wording that matches the gestures (and fits next to the finish wheel).
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  const text = touch ? "Drag to rotate · Pinch to zoom" : "Drag to rotate · Scroll to zoom · Double-click to reset";
+  hint.innerHTML = `${iconSvg("3d_rotation")}${text}`;
   container.appendChild(hint);
   const off = stage.onInteract(() => {
     hint.classList.add("is-hidden");
@@ -104,6 +107,11 @@ export function updatePreview3d({ materialSlug, finish, logoFinish = null, graph
 export function setPreviewAutoRotate(enabled) {
   autoRotate = Boolean(enabled) && !reducedMotion;
   stage?.setAutoRotate(autoRotate);
+}
+
+/** Edges of the 3D view covered by UI (CSS px); the product centres in the free area. */
+export function setPreviewInsets(insets) {
+  stage?.setInsets(insets);
 }
 
 export function zoomPreview(delta) {

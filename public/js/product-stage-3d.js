@@ -214,7 +214,7 @@ function createAxisGizmo(container) {
 
 /**
  * @param {HTMLElement} container
- * @param {{ interactive?: boolean, preserveDrawingBuffer?: boolean, fit?: number, lift?: number, alpha?: boolean, showEnvironment?: boolean, axisGizmo?: boolean }} [options]
+ * @param {{ interactive?: boolean, preserveDrawingBuffer?: boolean, fit?: number, lift?: number, alpha?: boolean, showEnvironment?: boolean, axisGizmo?: boolean, insetFit?: number }} [options]
  */
 export function createProductStage(
   container,
@@ -226,6 +226,7 @@ export function createProductStage(
     alpha = false,
     showEnvironment = true,
     axisGizmo = false,
+    insetFit = 1.35,
   } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha, preserveDrawingBuffer });
@@ -307,6 +308,9 @@ export function createProductStage(
     canvas.addEventListener("dblclick", () => resetView());
   }
 
+  /** Screen area (CSS px) covered by UI; the product is centred and fitted in what is left. */
+  let insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
   let product = null;
   let materialSlug = null;
   let finishToken = 0;
@@ -367,8 +371,16 @@ export function createProductStage(
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     center.y -= size.y * lift;
-    const fitHeight = size.y * fit;
-    const fitWidth = (Math.max(size.x, size.z) * fit) / Math.max(camera.aspect, 0.4);
+    // Fit into the area the insets leave free (the view offset centres the product in it).
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+    const freeW = Math.max(w - insets.left - insets.right, w * 0.35) / w;
+    const freeH = Math.max(h - insets.top - insets.bottom, h * 0.35) / h;
+    // `fit` pads for HUD panels drawn over the canvas; once insets describe them, fit snugly.
+    const hasInsets = insets.top || insets.right || insets.bottom || insets.left;
+    const pad = hasInsets ? Math.min(fit, insetFit) : fit;
+    const fitHeight = (size.y * pad) / freeH;
+    const fitWidth = (Math.max(size.x, size.z) * pad) / freeW / Math.max(camera.aspect, 0.4);
     const dist = Math.max(fitHeight, fitWidth) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     camera.position.copy(center).addScaledVector(VIEW_DIR, dist);
     camera.lookAt(center);
@@ -565,8 +577,33 @@ export function createProductStage(
     const h = container.clientHeight;
     if (w < 1 || h < 1) return;
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    applyViewOffset(w, h);
     renderer.setSize(w, h, false);
+    if (!userMoved) frame();
+  }
+
+  /** Shift the picture so the view centre sits in the middle of the free area. */
+  function applyViewOffset(w, h) {
+    const dx = Math.round((insets.right - insets.left) / 2);
+    const dy = Math.round((insets.bottom - insets.top) / 2);
+    if (dx || dy) camera.setViewOffset(w, h, dx, dy, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+
+  /**
+   * Tell the stage which edges are covered by UI (CSS px), e.g. the finish wheel on phones.
+   * The product re-centres and re-fits in the rest; the lighting does not change.
+   */
+  function setInsets(next = {}) {
+    const clean = (v) => Math.max(0, Math.round(Number(v) || 0));
+    const value = { top: clean(next.top), right: clean(next.right), bottom: clean(next.bottom), left: clean(next.left) };
+    if (Object.keys(value).every((k) => value[k] === insets[k])) return;
+    insets = value;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w < 1 || h < 1) return;
+    applyViewOffset(w, h);
     if (!userMoved) frame();
   }
 
@@ -640,6 +677,7 @@ export function createProductStage(
     setView,
     capturePasses,
     resize,
+    setInsets,
     render,
     zoom,
     resetView,

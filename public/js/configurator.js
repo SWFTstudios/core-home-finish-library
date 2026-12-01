@@ -4,6 +4,7 @@ import {
   updatePreview,
   zoomPreview,
   setPreviewAutoRotate,
+  setPreviewInsets,
   setPreviewView,
   getPreviewView,
 } from "./configurator-preview.js";
@@ -589,8 +590,78 @@ function bindHudMobileDock() {
   };
 
   const mq = window.matchMedia("(max-width: 1023px)");
+  const phone = window.matchMedia("(max-width: 767px)");
+
+  /**
+   * Phones / tablets: the open panel covers part of the 3D view (the finish wheel takes the right
+   * edge, the filter strip or shelf the bottom). Tell the stage, so the product sits in the rest.
+   */
+  const measureInsets = () => {
+    // The 3D canvas fills .viewport-stage; measure that so a hidden (2D) canvas still works.
+    const stageEl = document.querySelector(".viewport-stage");
+    if (!stageEl) return;
+    if (!mq.matches) {
+      for (const side of ["top", "right", "bottom"]) stageEl.style.removeProperty(`--preview-inset-${side}`);
+      return setPreviewInsets({});
+    }
+    const box = stageEl.getBoundingClientRect();
+    const open = Object.values(panels).find((el) => el?.classList.contains("is-mobile-open"));
+    const tops = [dock.getBoundingClientRect().top];
+    let right = 0;
+    if (open === panels.finish) {
+      const lefts = [".finish-wheel-disc", ".wheel-controls"]
+        .map((sel) => open.querySelector(sel)?.getBoundingClientRect())
+        .filter((r) => r && r.width > 0)
+        .map((r) => r.left);
+      if (lefts.length) right = box.right - Math.min(...lefts);
+      const filters = open.querySelector(".finish-dial-search")?.getBoundingClientRect();
+      if (filters?.height) tops.push(filters.top);
+    } else if (open) {
+      const card = open.firstElementChild?.getBoundingClientRect();
+      if (card?.height) tops.push(card.top);
+    }
+    // Phones: the view toggle and zoom row sit just above the open panel.
+    if (phone.matches) {
+      for (const sel of [".preview-view-toggle", ".preview-zoom"]) {
+        const r = document.querySelector(sel)?.getBoundingClientRect();
+        if (r?.height) tops.push(r.top);
+      }
+    }
+    // Top: below the material tabs and the Body / Logo toggle (hidden in 2D, so check both).
+    const bottoms = ["#material-row", ".preview-zone"]
+      .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
+      .filter((r) => r && r.height > 0)
+      .map((r) => r.bottom);
+    const insets = {
+      top: Math.max(0, bottoms.length ? Math.max(...bottoms) - box.top : 0),
+      right: Math.max(0, right),
+      bottom: Math.max(0, box.bottom - Math.min(...tops)),
+    };
+    // The 2D view lays itself out in the same free area (CSS reads these).
+    for (const [side, px] of Object.entries(insets)) {
+      stageEl.style.setProperty(`--preview-inset-${side}`, `${Math.round(px)}px`);
+    }
+    setPreviewInsets(insets);
+  };
+  let insetFrame = 0;
+  const syncInsets = () => {
+    cancelAnimationFrame(insetFrame);
+    // Wait a frame so panel layout (and the wheel's own measuring) has settled.
+    insetFrame = requestAnimationFrame(() => requestAnimationFrame(measureInsets));
+  };
+  window.addEventListener("resize", syncInsets);
+  // The wheel sizes itself once finishes load; re-measure when it does.
+  // Re-measure when the wheel sizes itself (finishes load) or the Body / Logo toggle shows or
+  // hides (3D / 2D switch).
+  if ("ResizeObserver" in window) {
+    const watch = new ResizeObserver(syncInsets);
+    for (const el of [panels.finish?.querySelector(".finish-dial"), document.querySelector(".preview-zone")]) {
+      if (el) watch.observe(el);
+    }
+  }
 
   const syncPanels = () => {
+    syncInsets();
     if (!mq.matches) {
       for (const el of Object.values(panels)) {
         el?.classList.remove("is-mobile-open");
@@ -614,6 +685,7 @@ function bindHudMobileDock() {
     for (const [pid, el] of Object.entries(panels)) {
       el?.classList.toggle("is-mobile-open", pid === id);
     }
+    syncInsets();
   });
 
   mq.addEventListener("change", syncPanels);
