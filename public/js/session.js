@@ -61,6 +61,11 @@ export async function updateMe(fields) {
   return profile;
 }
 
+/** Admins only: everyone's name, email and team (GET /api/admin/people). */
+export const listPeople = () => call("/api/admin/people").then((d) => d.people ?? []);
+/** Admins only: grant (true) or revoke (false) the Admin team (POST /api/admin/people/:id/admin). */
+export const setPersonAdmin = (id, admin) => call(`/api/admin/people/${encodeURIComponent(id)}/admin`, { method: "POST", body: { admin } });
+
 export function setOnboardingComplete(completed = true) {
   return call("/api/me/onboarding", { method: "POST", body: { completed } });
 }
