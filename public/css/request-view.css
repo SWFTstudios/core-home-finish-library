@@ -993,3 +993,13 @@
 .rv-snap-caption .rv-tag {
   justify-self: start;
 }
+
+.rv-export-item {
+  margin: 0;
+}
+
+.rv-export-item a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
