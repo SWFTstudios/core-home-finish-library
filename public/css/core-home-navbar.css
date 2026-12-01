@@ -406,3 +406,29 @@ a.core-home-navbar__icon-btn {
   border-top: 1px solid var(--lumina-outline-variant);
   margin: 6px 0;
 }
+
+/* Unread count on the Inbox icon. */
+.core-home-navbar__inbox {
+  position: relative;
+}
+
+.core-home-navbar__count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--lumina-primary);
+  color: var(--lumina-on-primary);
+  font-family: var(--lumina-font-label);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.core-home-navbar__count[hidden] {
+  display: none;
+}
