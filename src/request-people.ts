@@ -62,7 +62,7 @@ export function maxLevel(a: AccessLevel | null | undefined, b: AccessLevel | nul
   return RANK[a] >= RANK[b] ? a : b;
 }
 
-export const NOTIFICATION_KINDS = ["sent", "added", "assigned", "needs_info", "changes"] as const;
+export const NOTIFICATION_KINDS = ["sent", "added", "assigned", "needs_info", "changes", "updated"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /**
@@ -84,6 +84,8 @@ export interface EmailContext {
   /** The person has never signed in, so the email invites them. */
   invited: boolean;
   note?: string | null;
+  /** For "updated": what changed, a line each. */
+  changes?: string[];
 }
 
 function esc(value: string): string {
@@ -121,6 +123,18 @@ export function notificationCopy(ctx: EmailContext): { subject: string; lines: s
         subject: `Question about ${ctx.itemName ?? ctx.requestTitle}`,
         lines: [`${who} asked a question about ${item} in ${title}:`, ctx.note ? `"${ctx.note}"` : null].filter(Boolean) as string[],
         button: "Answer it",
+        url,
+      };
+    case "updated":
+      return {
+        subject: `${who} updated ${ctx.requestTitle}`,
+        lines: [
+          `${who} updated the render request ${title}${ctx.changes?.length ? ":" : "."}`,
+          ...(ctx.changes ?? []).map((c) => `• ${c}`),
+          ctx.note ? `${who.split(" ")[0]} added: "${ctx.note}"` : null,
+          signIn,
+        ].filter(Boolean) as string[],
+        button: ctx.invited ? "Sign in to see it" : "See what changed",
         url,
       };
     case "changes":

@@ -21,6 +21,8 @@ import { serveHeaders, typeForMime } from "./request-files.ts";
 import { displayStatus, roleFor } from "./request-status.ts";
 import { cleanPeople, diffPeople, type Person } from "./request-people.ts";
 import { createNotifier, type NotifyEnv } from "./notify.ts";
+import { isTrackedWrite, tracksChanges } from "./request-changes.ts";
+import { MAX_UPDATE_NOTE, describeNow, loadChanges, recordChanges, sendUpdate } from "./request-updates.ts";
 import { DEFAULT_ALLOWED_DOMAIN } from "./auth-policy.ts";
 import {
   handleRequestChildren,
@@ -464,6 +466,13 @@ export async function handleRequestsApi(
   const level = row ? resolveRequestAccess(profile, row.requested_by, row.status, access, personLevel) : null;
   if (!row || !level) return json({ error: "Request not found" }, 404);
 
+  // Once sent, edits are recorded (before and after) so an update can tell everyone what changed.
+  const tracked = tracksChanges(row.status) && atLeast(level, "edit") && isTrackedWrite(method, sub);
+  const record = async (before: Awaited<ReturnType<typeof describeNow>>) => {
+    const after = before ? await describeNow(db, requestId) : null;
+    if (before && after) await recordChanges(db, requestId, profile.id, before, after);
+  };
+
   if (!sub && method === "GET") {
     const [finishes, comments, tree] = await Promise.all([
       db
@@ -576,6 +585,7 @@ export async function handleRequestsApi(
       if (!row.submitted_at) sets.submitted_at = new Date().toISOString();
     }
 
+    const before = tracked ? await describeNow(db, requestId) : null;
     const cols = Object.keys(sets);
     const failed = await runBatch(db, [
       ...(cols.length
@@ -591,6 +601,7 @@ export async function handleRequestsApi(
       touchRequest(db, requestId),
     ]);
     if (failed) return failed;
+    await record(before);
     const status = nextStatus === "Submitted" ? await syncRequestStatus(db, requestId) : nextStatus;
     if (nextStatus === "Submitted" && row.status === "Draft") {
       const people = await loadPeople(db, requestId);
@@ -683,7 +694,25 @@ export async function handleRequestsApi(
     return json({ access: value });
   }
 
-  if (sub && sub !== "comments" && sub !== "access" && sub !== "check" && sub !== "people" && !commentMatch) {
+  // ---- What changed since sending, and the updates that told everyone ----
+  if (sub === "changes" && method === "GET") {
+    return json(await loadChanges(db, requestId, { pending: atLeast(level, "edit"), email: profile.email }));
+  }
+
+  if (sub === "updates" && method === "POST") {
+    if (!atLeast(level, "edit")) return json({ error: "You can view this request but not edit it" }, 403);
+    if (!tracksChanges(row.status)) return json({ error: "Submit the draft first; everyone hears about it then" }, 400);
+    const body = await readBody(request);
+    const note = typeof body?.note === "string" ? body.note.trim() : "";
+    if (note.length > MAX_UPDATE_NOTE) return json({ error: `Notes are limited to ${MAX_UPDATE_NOTE} characters` }, 400);
+    const result = await sendUpdate(db, requestId, profile, note || null, notify);
+    if ("error" in result) return json({ error: result.error }, result.status);
+    await touchRequest(db, requestId).run();
+    return json(result, 201);
+  }
+
+  if (sub && sub !== "comments" && sub !== "access" && sub !== "check" && sub !== "people" && sub !== "changes" && sub !== "updates" && !commentMatch) {
+    const before = tracked ? await describeNow(db, requestId) : null;
     const child = await handleRequestChildren(request, db, {
       requestId,
       sub,
@@ -696,6 +725,7 @@ export async function handleRequestsApi(
       access,
       notify,
     });
+    if (child?.ok) await record(before);
     if (child) return child;
     return json({ error: "Not found" }, 404);
   }

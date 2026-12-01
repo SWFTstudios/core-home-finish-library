@@ -111,6 +111,8 @@ export function notificationText(n) {
       return `${who} asked a question about ${item} in ${title}`;
     case "changes":
       return `${who} asked for changes to ${item} in ${title}`;
+    case "updated":
+      return `${who} sent an update to ${title}`;
     default:
       return `${who} updated ${title}`;
   }

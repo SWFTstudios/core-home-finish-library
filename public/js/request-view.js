@@ -4,6 +4,7 @@
  * side. Logic without the page lives in request-view-model.js.
  */
 import { ARRANGEMENTS, itemSummary } from "./request-form-model.js";
+import { createUpdateBar } from "./request-updates.js";
 import { mountFileDrop } from "./request-files.js";
 import { mountPeoplePicker } from "./people-picker.js";
 import { getMe } from "./session.js";
@@ -101,6 +102,28 @@ async function copyText(text, node, announce) {
 // ---------------------------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------------------------
+// Updates: what changed since the request was sent, and (for editors) telling everyone
+// ---------------------------------------------------------------------------------------------
+
+let updates = null;
+
+/** The update bar, kept across redraws; refreshed when the request's status or editability changes. */
+function updateBar() {
+  const r = state.data.request;
+  const canEdit = state.data.my_access === "edit";
+  if (!updates || updates.canEdit !== canEdit) {
+    updates = createUpdateBar({ requestId: state.id, canEdit, onSent: () => reload() });
+    updates.canEdit = canEdit;
+    updates.status = null;
+  }
+  if (updates.status !== r.status) {
+    updates.status = r.status;
+    updates.refresh(r.status);
+  }
+  return updates.el;
+}
 
 function renderSummary() {
   const r = state.data.request;
@@ -773,6 +796,7 @@ function render({ focusDetail = false } = {}) {
   root.replaceChildren(
     ...renderSummary(),
     flashEl ?? h("div", { id: "rv-flash", class: "status-banner", role: "status", hidden: true }),
+    updateBar(),
     h("div", { class: `rv-layout${item ? " is-item" : ""}` }, wide.matches || !item ? side : null, showDetail ? detail : null),
   );
   document.title = `${shown && item ? `${itemSummary(shown).title} — ` : ""}${state.data.request.title} — Core Home`;

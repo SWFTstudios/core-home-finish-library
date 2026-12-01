@@ -20,6 +20,8 @@ export interface NotifyEvent {
   requestId: string;
   itemId?: string | null;
   note?: string | null;
+  /** For "updated": what changed, a line each (already shortened). */
+  lines?: string[];
 }
 
 /** Bound to one request and the person acting; handed to the item routes. */
@@ -77,6 +79,7 @@ export function createNotifier(env: NotifyEnv, origin: string, actor: { id: stri
           dueDate: shortDate(ctx.deadline),
           invited: !ctx.signed_in,
           note: e.note ?? null,
+          changes: e.lines,
         });
 
         let status = "skipped";

@@ -8,6 +8,7 @@ import { loadAccessDefaults, readAccessEditor, renderAccessEditor } from "./requ
 import { mountFileDrop } from "./request-files.js";
 import { mountPeoplePicker } from "./people-picker.js";
 import { getMe } from "./session.js";
+import { createUpdateBar } from "./request-updates.js";
 import {
   ARRANGEMENTS,
   CATEGORIES,
@@ -89,7 +90,27 @@ async function api(path, { method = "GET", body, keepalive = false } = {}) {
     err.data = data;
     throw err;
   }
+  if (method !== "GET") refreshUpdatesSoon();
   return data;
+}
+
+// ---- Updates: once a request is sent, edits save for everyone and the bar tells them what changed ----
+let updates = null;
+let updatesTimer = 0;
+
+/** The update bar, made once the request exists (it hides itself while the request is a draft). */
+function ensureUpdates() {
+  if (updates || !state.id) return updates;
+  updates = createUpdateBar({ requestId: state.id, canEdit: true, history: false, beforeSend: () => saver.flush() });
+  $("#rf-updates").replaceChildren(updates.el);
+  return updates;
+}
+
+/** Recount the changes nobody has been told about, shortly after a save. */
+function refreshUpdatesSoon() {
+  if (!updates || (state.request?.status ?? "Draft") === "Draft") return;
+  clearTimeout(updatesTimer);
+  updatesTimer = setTimeout(() => updates.refresh(state.request?.status), 800);
 }
 
 function setBanner(message, type = "") {
@@ -262,6 +283,7 @@ const saver = createSaver({
     if (status === "saving") savedEl.textContent = "Saving…";
     else if (status === "error") savedEl.textContent = `Not saved: ${err?.message ?? "trying again"}`;
     else {
+      refreshUpdatesSoon();
       savedAt = new Date();
       savedEl.textContent = `Saved ${savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
       scheduleCheck();
@@ -330,6 +352,10 @@ function renderHeader() {
   const pill = $("#rf-status");
   pill.textContent = status;
   pill.className = `status-pill ${status.toLowerCase().replace(/\s+/g, "-")}`;
+  if (ensureUpdates() && updates.status !== status) {
+    updates.status = status;
+    updates.refresh(status);
+  }
 }
 
 function paletteCount() {
