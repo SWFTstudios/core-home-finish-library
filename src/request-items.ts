@@ -27,6 +27,7 @@ import {
   cleanItem,
   cleanList,
   cleanReorder,
+  cleanSnapshotMeta,
   cleanVariant,
   copyName,
   expandPaletteVariants,
@@ -93,7 +94,7 @@ function invalid(errors: string[]): Response {
 type AnyRow = Record<string, unknown> & { id: string };
 
 const ASSET_COLUMNS = `id, request_id, item_id, kind, sort, filename, mime, bytes, width, height, legacy_path,
-  uploaded_by, created_at, (r2_key IS NOT NULL) AS has_file, (thumb_key IS NOT NULL) AS has_thumb`;
+  uploaded_by, created_at, meta, (r2_key IS NOT NULL) AS has_file, (thumb_key IS NOT NULL) AS has_thumb`;
 
 /** Items (one, or all of a request) with their colorways, parts and images. */
 export async function loadItems(db: D1Database, requestId: string, itemId?: string): Promise<Record<string, unknown>[]> {
@@ -355,9 +356,9 @@ async function copyItemStatements(
     db
       .prepare(
         `INSERT INTO request_assets (id, request_id, item_id, kind, sort, r2_key, thumb_key, filename, mime, bytes,
-           width, height, legacy_path, uploaded_by, created_at)
+           width, height, legacy_path, uploaded_by, created_at, meta)
          SELECT lower(hex(randomblob(16))), request_id, ?, kind, sort, r2_key, thumb_key, filename, mime, bytes,
-           width, height, legacy_path, uploaded_by, created_at
+           width, height, legacy_path, uploaded_by, created_at, meta
          FROM request_assets WHERE item_id = ?`,
       )
       .bind(id, source.id as string),
@@ -742,6 +743,7 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
       const isForm = (request.headers.get("Content-Type") ?? "").includes("multipart/form-data");
       let fields: Record<string, unknown> | null;
       let upload: Upload | undefined;
+      let snapshotMeta: string | null = null;
       if (isForm) {
         if (!ctx.bucket) return json({ error: "File storage isn't set up on this copy of the app" }, 503);
         const form = await request.formData().catch(() => null);
@@ -749,6 +751,9 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
         const read = await readUpload(form);
         if (read.error) return json({ error: read.error }, read.status ?? 400);
         upload = read.upload;
+        const meta = cleanSnapshotMeta(form.get("meta"));
+        if (meta.error) return json({ error: meta.error }, 400);
+        snapshotMeta = meta.value;
         fields = { item_id: form.get("item_id") || null, kind: form.get("kind") || null };
       } else {
         fields = await readBody(request);
@@ -780,6 +785,7 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
         legacy_path: (r.value.legacy_path as string | null) ?? null,
         uploaded_by: ctx.profileId,
         sort,
+        meta: snapshotMeta,
       };
 
       let stored: StoredKeys = { r2_key: null, thumb_key: null };

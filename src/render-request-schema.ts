@@ -23,9 +23,45 @@ export const ASSET_KINDS = [
   "dieline",
   "translation",
   "delivered_render",
+  "snapshot",
 ] as const;
 /** Asset kinds that count as "an image of the item" when submitting. */
-export const ITEM_IMAGE_KINDS = ["item_image", "reference_render"] as const;
+export const ITEM_IMAGE_KINDS = ["item_image", "reference_render", "snapshot"] as const;
+
+const META_KEYS = ["view", "product", "material", "body", "logo", "graphic", "camera", "taken_at"];
+
+/**
+ * The details a snapshot was captured with (JSON from the browser): known keys only, short text,
+ * at most 2 KB. Returns the JSON to store, or an error.
+ */
+export function cleanSnapshotMeta(input: unknown): { value: string | null; error?: string } {
+  if (input === null || input === undefined || input === "") return { value: null };
+  let parsed: unknown = input;
+  if (typeof input === "string") {
+    if (input.length > 2000) return { value: null, error: "Snapshot details are limited to 2,000 characters" };
+    try {
+      parsed = JSON.parse(input);
+    } catch {
+      return { value: null, error: "Snapshot details must be JSON" };
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { value: null, error: "Snapshot details must be an object" };
+  const out: Record<string, unknown> = {};
+  const short = (v: unknown) => (typeof v === "string" ? v.slice(0, 120) : null);
+  const ref = (v: unknown) =>
+    v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k]) => ["id", "slug", "name", "label"].includes(k)).map(([k, x]) => [k, short(x)])) : null;
+  for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!META_KEYS.includes(k)) continue;
+    if (k === "camera") {
+      const c = v as Record<string, unknown> | null;
+      const num = (x: unknown, lo: number, hi: number) => (typeof x === "number" && Number.isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : null);
+      out.camera = c && typeof c === "object" ? { azimuth: num(c.azimuth, -180, 180), elevation: num(c.elevation, -90, 90), zoom: num(c.zoom, 0, 1000) } : null;
+    } else if (["material", "body", "logo", "graphic"].includes(k)) out[k] = ref(v);
+    else out[k] = short(v);
+  }
+  const json = JSON.stringify(out);
+  return json.length > 2000 ? { value: null, error: "Snapshot details are limited to 2,000 characters" } : { value: json };
+}
 
 export const LIMITS = {
   items: 100,

@@ -330,3 +330,11 @@
   outline: 2px solid var(--lumina-primary);
   outline-offset: 2px;
 }
+
+.file-row__caption {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  color: var(--lumina-on-surface-variant);
+}

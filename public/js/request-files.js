@@ -17,6 +17,7 @@ import {
   outputName,
   outputTypes,
 } from "./image-sizing.js";
+import { parseMeta, snapshotCaption } from "./snapshot-labels.js";
 
 export const ACCEPT = "image/*,.pdf,.ai,.eps,application/pdf,application/postscript,application/illustrator";
 
@@ -82,10 +83,11 @@ export async function prepareFile(file) {
 }
 
 /** POST a prepared file; resolves with the saved asset. XHR rather than fetch, for upload progress. */
-export function uploadFile(requestId, prepared, { kind, itemId = null, onProgress } = {}) {
+export function uploadFile(requestId, prepared, { kind, itemId = null, meta = null, onProgress } = {}) {
   const form = new FormData();
   form.append("kind", kind);
   if (itemId) form.append("item_id", itemId);
+  if (meta) form.append("meta", JSON.stringify(meta));
   form.append("file", prepared.file, prepared.file.name);
   if (prepared.thumb) form.append("thumb", prepared.thumb, prepared.thumb.name);
   if (prepared.width) form.append("width", String(prepared.width));
@@ -209,6 +211,9 @@ function fileRow(asset, { canEdit, onDelete, announce }) {
         text: [asset.width && asset.height ? `${asset.width} × ${asset.height}` : "", formatBytes(asset.bytes)].filter(Boolean).join(" · "),
       }),
     );
+    // A snapshot carries its angle and finishes.
+    const caption = snapshotCaption(parseMeta(asset.meta));
+    if (caption.length) li.append(el("ul", { class: "file-row__caption" }, caption.map((line) => el("li", { text: line }))));
   } else if (asset.legacy_path) {
     const code = el("code", { text: asset.legacy_path });
     const copy = el("button", {
@@ -244,7 +249,7 @@ function fileRow(asset, { canEdit, onDelete, announce }) {
  * `onChange(assets)` runs after every upload or removal.
  */
 export function mountFileDrop(container, options) {
-  const { requestId, itemId = null, kind = "item_image", label = "Images and files", canEdit = true, onChange } = options;
+  const { requestId, itemId = null, kind = "item_image", label = "Images and files", canEdit = true, allowUpload = true, onChange } = options;
   let assets = [...(options.assets ?? [])];
   const touch = window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -311,7 +316,7 @@ export function mountFileDrop(container, options) {
   container.replaceChildren();
   container.classList.add("request-files");
 
-  if (canEdit) {
+  if (canEdit && allowUpload) {
     const picker = el("input", { type: "file", accept: ACCEPT, multiple: true, hidden: true, tabindex: -1 });
     picker.addEventListener("change", () => {
       zone.add([...picker.files]);

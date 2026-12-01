@@ -122,7 +122,7 @@ export function colorRows(variant, palette = []) {
 /** Item images first (uploaded), then references; server paths separately. Delivered renders are separate. */
 export function galleryOf(item) {
   const assets = (item.assets ?? []).filter((a) => a.kind !== "delivered_render");
-  const order = { item_image: 0, reference_render: 1, reference_graphic: 2 };
+  const order = { item_image: 0, snapshot: 1, reference_render: 2, reference_graphic: 3 };
   const files = assets
     .filter((a) => a.has_file && a.mime?.startsWith("image/"))
     .sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || (a.sort ?? 0) - (b.sort ?? 0));

@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phases 11 (sending to people, notifications and invites) and 12 (the inbox, `/inbox/`) are built too. Next: 3D snapshots (Phase 13) and the PDF export (Phase 6).
+**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phases 11 (sending to people, notifications and invites), 12 (the inbox, `/inbox/`) and 13 (3D snapshots) are built too. Next: the PDF export (Phase 6).
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -247,6 +247,20 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Only what you can open:** the inbox reuses the request list's access rules. An item assigned to you on a request you can no longer open isn't listed, and an old notification about one stays but can't be opened. Archived requests drop out.
 - **The navbar** has an Inbox link and icon with the unread count (`GET /api/notifications?count=1`).
 - **Checked with 50 requests at 375px:** the API answered in about 30 ms, the page loaded in about 0.13 s locally, nothing scrolled sideways, and tap targets were 44px.
+
+### Settled while building phase 13
+
+- **A snapshot is a request file of kind `snapshot`**, with the details it was taken with in `request_assets.meta` (migration 010):
+  - the view (3D or 2D), product and material;
+  - the body finish, logo finish and graphic;
+  - the camera angle: degrees around from the product's front (the logo side), degrees up, and zoom.
+
+  The server keeps only known keys, up to 2 KB. Snapshots count as item images for submitting.
+- **Taking one:**
+  - From the request form's item editor, "Take a 3D snapshot" opens the configurator on that item's material, finishes and graphic. There, "Add snapshot to <item>" saves the view straight to that item and links back.
+  - From the configurator on its own, "Snapshot for a request" opens a dialog: choose a request you can edit, then one of its items or "A new item from this look".
+- **Labels everywhere:** each snapshot reads like "Front-right, slightly above (32° right, 18° up)", then "Body: … · Logo: … · Graphic: …", then the product, material and view (`public/js/snapshot-labels.js`, tested). They show in the form's file list, under the read view's gallery, in the zoom view, and in the screen-reader label.
+- **Capture:** `stage.snapshot()` renders a frame and reads it straight away, so it works without `preserveDrawingBuffer`. The image is resized like any other upload: 2400px, a 480px thumbnail, WebP or JPEG. 2D snapshots are always the front.
 
 ---
 
