@@ -2,7 +2,7 @@
 
 [← 03 — Design and Figma](03-design-and-figma.md) · [Project book](README.md) · **Next:** [05 — Data model →](05-data-model.md)
 
-**Plain language summary:** The website is mostly static files on Cloudflare Pages; a Cloudflare Worker adds the database and file storage when Phase 2 is turned on.
+**Plain language summary:** One Cloudflare Worker serves everything. It checks who you are, hands out the web pages from `public/`, and answers `/api/*` calls using a database (D1) and file storage (R2). There is no separate static site and no build step for the front end.
 
 ---
 
@@ -12,84 +12,52 @@
 
 | Layer | Technology | Location |
 |-------|------------|----------|
-| Frontend | HTML, CSS, vanilla JavaScript | `public/` |
-| 3D preview | Three.js (ESM via import map) | `public/js/configurator-preview-3d.js` |
-| Dashboard motion | GSAP 3.15 + SplitText, Lenis 1.3 smooth scroll (vendored in `public/vendor/`, classic scripts); off under `prefers-reduced-motion` | `public/js/dashboard-motion.js` |
-| API | Cloudflare Workers (TypeScript) | `src/index.ts` |
-| Database | Cloudflare D1 (SQLite) | `schema.sql`, binding `DB` |
+| Frontend | HTML, CSS, vanilla JavaScript (ES modules, no bundler) | `public/` |
+| 3D preview | Three.js (vendored, loaded through an import map) | `public/js/configurator-preview-3d.js`, `public/js/product-stage-3d.js` |
+| Dashboard motion | GSAP + SplitText, Lenis smooth scroll (vendored in `public/vendor/`); off under `prefers-reduced-motion` | `public/js/dashboard-motion.js` |
+| API and page gating | Cloudflare Worker (TypeScript) | `src/index.ts` and the modules it calls |
+| Database | Cloudflare D1 (SQLite) | `schema.sql`, `migrations/`, binding `DB` |
 | File storage | Cloudflare R2 | binding `RENDERS` |
-| Auth | Cloudflare Access (Zero Trust) | Edge + `profiles` table |
-| Static hosting | Cloudflare Pages | `public/` + GitHub Actions |
-| Static catalog (Phase 1) | JSON file | `public/api/catalog` |
-| Dev tooling | Cursor, Wrangler CLI | `package.json` |
+| Sign-in | Emailed one-time code, 30-day session cookie | `src/auth.ts`, `src/auth-policy.ts` |
+| Email | Cloudflare Email Service | binding `EMAIL` |
+| Offline catalog copy | JSON file used when D1 is unavailable | `public/api/catalog.json` |
+| Checks | ESLint, TypeScript, Node test runner | `npm run verify` ([code guide](code-guide/06-checks.md)) |
 | Design | Figma + optional MCP | [03 — Design and Figma](03-design-and-figma.md) |
 
 ---
 
-## Two deployment paths
-
-```mermaid
-flowchart TB
-  subgraph phase1 [Phase 1 Pages LIVE]
-    Browser1[Browser]
-    Pages[Cloudflare Pages]
-    StaticUI[public HTML CSS JS]
-    StaticCatalog[public/api/catalog JSON]
-    Browser1 --> Pages
-    Pages --> StaticUI
-    Pages --> StaticCatalog
-  end
-
-  subgraph phase2 [Phase 2 Worker planned]
-    Browser2[Browser]
-    Worker[src/index.ts]
-    D1[(D1)]
-    R2[(R2)]
-    Access[Access]
-    Browser2 --> Worker
-    Access --> Worker
-    Worker --> D1
-    Worker --> R2
-    Worker --> StaticUI2[public via STATIC_ASSETS]
-  end
-```
-
-| Path | When | `/api/catalog` source |
-|------|------|------------------------|
-| **Pages only** | Today (production) | Static file `public/api/catalog` + `_headers` for JSON content-type |
-| **Worker + D1** | Phase 2 | `GET /api/catalog` handler queries D1 |
-
-The configurator calls `/api/catalog?material=…` on the same origin. On Pages, that file is served as static JSON (108 finishes from seed data). After Worker deploy, the same URL can be served dynamically from D1.
-
----
-
-## Request path (local dev and Worker)
+## Request path
 
 ```mermaid
 flowchart LR
   subgraph client [Browser]
     UI[public HTML CSS JS]
   end
-  subgraph cloudflare [Cloudflare Worker dev or prod]
-    Worker[src/index.ts]
-    D1[(D1 SQLite)]
-    R2[(R2 files)]
+  subgraph worker [Cloudflare Worker]
+    Index[src/index.ts]
+    Auth[auth.ts sign-in and sessions]
+    Api[requests.ts, request-items.ts, folders.ts]
     Assets[STATIC_ASSETS binding]
-    Access[Access Zero Trust]
   end
-  UI -->|"/api/*"| Worker
-  Access -->|Cf-Access email header| Worker
-  Worker --> D1
-  Worker --> R2
-  UI -->|static pages| Assets
-  Worker --> Assets
+  D1[(D1 database)]
+  R2[(R2 files)]
+  Mail[EMAIL binding]
+  UI -->|every request| Index
+  Index --> Auth
+  Index -->|"/api/*"| Api
+  Index -->|pages and scripts| Assets
+  Auth --> D1
+  Auth --> Mail
+  Api --> D1
+  Api --> R2
+  Api --> Mail
 ```
 
-1. Browser loads pages from **`STATIC_ASSETS`** (or Pages CDN in Phase 1).
-2. Client calls **`/api/*`** on the same origin.
-3. **Cloudflare Access** adds `Cf-Access-Authenticated-User-Email` in production (Phase 2).
-4. Worker resolves **profile** from D1, enforces **role** on mutating routes.
-5. **Reads/writes** go to D1; render **uploads** go to R2.
+1. Every request reaches the Worker first (`run_worker_first: true`).
+2. The Worker reads the `ch_session` cookie and loads the profile from D1. Public paths (login, health, sign-in API, CSS, JS, vendor, brand images) skip this.
+3. Signed-out page requests redirect to `/login/?next=…`; signed-out API requests get **401**.
+4. `/api/*` goes to the route modules, which check the viewer's role and access level and read or write D1 and R2.
+5. Everything else is fetched from `STATIC_ASSETS` (the `public/` folder), with `Cache-Control: private, no-store`.
 
 ---
 
@@ -97,10 +65,12 @@ flowchart LR
 
 [`src/index.ts`](../src/index.ts):
 
-- Paths starting with `/api/` → `handleApi()` (when Worker handles the request)
-- All other paths → `env.STATIC_ASSETS.fetch(request)` (static files from `public/`)
-
-Before D1 queries, the Worker runs `PRAGMA foreign_keys = ON`.
+- Public paths are served without a session (`isPublicPath` in [`src/auth-policy.ts`](../src/auth-policy.ts)).
+- Page redirects: `/` to `/configurator/`, first sign-in to `/welcome/`, old `/request.html` to `/requests/new`.
+- Request pages are rewritten: `/requests/new` and `/requests/:id/edit` serve `public/requests/edit.html`; `/requests/:id` and `/requests/:id/items/:itemId` serve `view.html`; `/requests/:id/export` serves `export.html`.
+- `/api/*` goes to `handleApi`, which routes to the auth, requests, folders and catalog handlers.
+- Trailing-slash paths map to `index.html` (the Worker does this itself because `html_handling` is `none`).
+- Before D1 queries, the Worker runs `PRAGMA foreign_keys = ON`.
 
 ---
 
@@ -108,14 +78,21 @@ Before D1 queries, the Worker runs `PRAGMA foreign_keys = ON`.
 
 **For: WD, IT**
 
-In [`wrangler.jsonc`](../wrangler.jsonc), the assets binding is named **`STATIC_ASSETS`**.
+In [`wrangler.jsonc`](../wrangler.jsonc), the assets binding is named **`STATIC_ASSETS`**. Cloudflare reserves the name `ASSETS` in some contexts, and `wrangler dev` fails if it is used there, so the project avoids it.
 
-| Name | Why |
-|------|-----|
-| `STATIC_ASSETS` | Works for Wrangler dev and Pages projects |
-| ~~`ASSETS`~~ | **Reserved** in Cloudflare Pages — `wrangler dev` fails if used |
+---
 
-`pages_build_output_dir: "./public"` tells Pages which folder to publish. The same `public/` folder contains UI, `_redirects`, `_headers`, and `api/catalog`.
+## Authentication flow
+
+| Step | What happens |
+|------|--------------|
+| Ask for a code | `POST /api/auth/request-code` with an `@corehome.com` address; a 6-digit code is emailed |
+| Check the code | `POST /api/auth/verify`; a correct code starts a 30-day session and sets the `ch_session` cookie (HttpOnly) |
+| Each request | The Worker looks up the session, then the profile; no session means redirect (pages) or 401 (API) |
+| First sign-in | The profile has no name yet, so pages redirect to `/welcome/` |
+| Local development | With `DEV_SHOW_CODES=1` in `.dev.vars`, the code is returned in the response instead of emailed (localhost only) |
+
+Roles (PD, ID, GD, Admin) come from `profiles.team`. Admin is granted, not chosen: bootstrap admins (listed in `src/auth-policy.ts`) are always Admin, and other Admins are granted in Settings → Admins. Per-request access (view, comment, edit) is in [`src/request-access.ts`](../src/request-access.ts).
 
 ---
 
@@ -126,21 +103,10 @@ In [`wrangler.jsonc`](../wrangler.jsonc), the assets binding is named **`STATIC_
 | Page shell | `public/configurator/index.html` | HUD markup, import map for Three.js |
 | Layout / theme | `public/css/configurator.css` | Viewport HUD, wheel, shelf, search card |
 | App logic | `public/js/configurator.js` | Wheel, browse filters, theme, API fetch |
-| 3D scene | `public/js/configurator-preview-3d.js` | WebGL preview (code-built products + body/logo zones today → GLTF later); scene in `product-stage-3d.js` — [11](11-3d-materials-primer.md), [13](13-3d-preview-pipeline.md) |
+| 3D scene | `public/js/configurator-preview-3d.js` | WebGL preview (code-built products and body/logo zones); scene in `product-stage-3d.js`. See [11](11-3d-materials-primer.md), [13](13-3d-preview-pipeline.md) |
 | Filters | `public/js/finish-wheel-filters.js` | Sort, color group, style, process |
-| Grouping | `public/js/library-grouping.js` | Style families for filters and library |
-| Navbar | `public/js/components/core-home-navbar.js` | Nav, theme toggle, `lumina-theme-change` |
-
----
-
-## Authentication flow (Phase 2)
-
-| Environment | Identity source |
-|-------------|-----------------|
-| Production | `Cf-Access-Authenticated-User-Email` header |
-| Local dev | Same header if present, else `?dev_email=` or default `pd@corehome.internal` |
-
-If email is missing → `401`. If no matching `profiles` row → `403`.
+| Grouping | `public/js/library-grouping.js` | Style families for filters and the library |
+| Navbar | `public/js/components/core-home-navbar.js` | Navigation, theme toggle, `lumina-theme-change` |
 
 ---
 
@@ -152,36 +118,30 @@ If email is missing → `401`. If no matching `profiles` row → `403`.
 |---------|--------|
 | `name` | `core-home-finish-library` |
 | `main` | `src/index.ts` |
-| `pages_build_output_dir` | `./public` |
 | `assets.directory` | `./public` |
 | `assets.binding` | `STATIC_ASSETS` |
+| `assets.html_handling` / `run_worker_first` | `none` / `true` |
 | D1 | `DB` → `render-portal-db` |
-| R2 | `RENDERS` → `render-portal-files` (render uploads today; product GLB under `models/…` planned) |
-
-Replace `PASTE_YOUR_D1_ID_HERE` after `npm run db:create`.
-
-**3D asset path (planned):** browser loads GLB from R2 (or bundled `public/models/`) after `GET /api/models/:slug` returns zone map — see [13 — 3D preview pipeline](13-3d-preview-pipeline.md).
+| R2 | `RENDERS` → `render-portal-files` |
+| Email | `EMAIL`, with `AUTH_EMAIL_FROM` and `ALLOWED_EMAIL_DOMAIN` as variables |
 
 ---
 
 ## Repository layout
 
+The full tree and what each file does is in the [code guide](code-guide/README.md). In short:
+
 ```text
 core-home-finish-library/
-├── docs/                      # Project book
-├── inspiration/viewport-hud/  # Layout QA screenshots
-├── public/
-│   ├── configurator/index.html
-│   ├── api/catalog            # Static JSON (Phase 1)
-│   ├── css/configurator.css
-│   ├── js/configurator.js
-│   ├── _redirects
-│   └── _headers
-├── src/index.ts               # Worker API + asset router
-├── schema.sql
-├── seed.sql
-├── wrangler.jsonc
-└── INSTRUCTIONS.md
+├── src/             # Worker (TypeScript): routing, sign-in, request API, pure rule modules
+├── public/          # Pages, scripts, styles, vendored libraries, brand and finish images
+├── migrations/      # One-time upgrades for an existing database
+├── scripts/         # Catalog import and checks (verify, dead-code, docs)
+├── test/            # Node tests, with a SQLite stand-in for D1
+├── docs/            # This book; docs/portal describes each page, docs/code-guide the code
+├── schema.sql       # Full database for a new install
+├── seed.sql         # Generated finish catalog
+└── wrangler.jsonc   # Worker, bindings and variables
 ```
 
 ---

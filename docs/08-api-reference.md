@@ -60,6 +60,15 @@ No session required. Bodies: `{ "email" }`, `{ "email", "code" }`, none.
 
 `PATCH` accepts `full_name`, `department` (one of the listed teams) and `job_title`. Product Development, Industrial Design and Graphic Design also set `team` (PD / ID / GD), which controls who can create requests and upload renders.
 
+### `GET /api/admin/people` · `POST /api/admin/people/:id/admin`
+
+**Admins only** (other teams get **403**). Used by Settings → Admins.
+
+- `GET` returns `{ "people": [{ "id", "email", "full_name", "team", "department", "last_sign_in_at", "locked" }] }`. `locked` is `true` for bootstrap admins.
+- `POST` with `{ "admin": true }` grants the Admin team; `{ "admin": false }` revokes it and puts the person back on the team their department implies (or no team). Bootstrap admins cannot be revoked (**403**). Unknown ids get **404**.
+
+Admin is never set from a department; it comes only from a bootstrap admin (see [07 — Deployment](07-deployment.md#6-profiles)) or from another Admin here.
+
 ### `POST /api/me/onboarding`
 
 `{ "completed": true }` marks the Finish Library walkthrough as seen (`false` resets it).
