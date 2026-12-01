@@ -1,5 +1,5 @@
 import { initDashboardMotion, renderStats, revealRows } from "./dashboard-motion.js";
-import { greetingFor, summarizeRequests } from "./dashboard-stats.js";
+import { greetingFor, rowStatus, summarizeRequests } from "./dashboard-stats.js";
 import { firstName, getMe } from "./session.js";
 
 const API = "/api";
@@ -14,28 +14,37 @@ async function api(path, options = {}) {
   return data;
 }
 
+let showArchived = false;
+
 async function loadRequests(tableBody) {
-  const { requests } = await api("/requests");
+  const { requests: all } = await api("/requests");
+  const archived = all.filter((r) => r.archived_at);
+  const requests = showArchived ? all : all.filter((r) => !r.archived_at);
+  const toggle = document.getElementById("show-archived");
+  if (toggle) {
+    toggle.hidden = !archived.length;
+    toggle.textContent = showArchived ? "Hide archived" : `Show archived (${archived.length})`;
+    toggle.onclick = () => {
+      showArchived = !showArchived;
+      loadRequests(tableBody).catch(showError);
+    };
+  }
   tableBody.innerHTML = "";
 
   if (!requests.length) {
     tableBody.innerHTML =
       '<tr><td colspan="5" class="empty-state">No requests yet. Start one with “New render request”.</td></tr>';
-    return requests;
+    return all;
   }
 
   for (const req of requests) {
     const tr = document.createElement("tr");
     const title = document.createElement("td");
-    // Requests the viewer can edit open in the form; the read view for everyone else comes next.
-    if (req.access === "edit") {
-      const a = document.createElement("a");
-      a.href = `/requests/${encodeURIComponent(req.id)}/edit`;
-      a.textContent = req.title;
-      title.append(a);
-    } else {
-      title.textContent = req.title;
-    }
+    // Drafts open in the form; everything else opens the read view (which links to the form).
+    const a = document.createElement("a");
+    a.href = req.status === "Draft" ? `/requests/${encodeURIComponent(req.id)}/edit` : `/requests/${encodeURIComponent(req.id)}`;
+    a.textContent = req.title;
+    title.append(a);
     const cell = (text) => {
       const td = document.createElement("td");
       td.textContent = text;
@@ -43,9 +52,16 @@ async function loadRequests(tableBody) {
     };
     const status = document.createElement("td");
     const pill = document.createElement("span");
-    pill.className = `status-pill ${String(req.status).toLowerCase().replace(/\s+/g, "-")}`;
-    pill.textContent = req.status;
+    const shown = rowStatus(req);
+    pill.className = `status-pill ${String(shown).toLowerCase().replace(/\s+/g, "-")}`;
+    pill.textContent = shown;
     status.append(pill);
+    if (req.needs_info_count) {
+      const info = document.createElement("span");
+      info.className = "badge dash-needs-info";
+      info.textContent = `${req.needs_info_count} need${req.needs_info_count === 1 ? "s" : ""} info`;
+      status.append(" ", info);
+    }
     tr.append(
       title,
       cell(req.item_count ? `${req.item_count} item${req.item_count === 1 ? "" : "s"}` : req.product_type || "—"),
@@ -55,7 +71,7 @@ async function loadRequests(tableBody) {
     );
     tableBody.appendChild(tr);
   }
-  return requests;
+  return all;
 }
 
 function bindDashboardPage() {

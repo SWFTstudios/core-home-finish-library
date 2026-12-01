@@ -18,9 +18,11 @@ import {
   type Row,
 } from "./render-request-schema.ts";
 import { serveHeaders, typeForMime } from "./request-files.ts";
+import { displayStatus, roleFor } from "./request-status.ts";
 import {
   handleRequestChildren,
   loadRequestTree,
+  syncRequestStatus,
   loadSubmitInput,
   paletteStatements,
   touchRequest,
@@ -122,6 +124,7 @@ interface RequestRow {
   graphic_id: string | null;
   packaging_brief: string | null;
   submitted_at: string | null;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -174,7 +177,13 @@ export async function handleRequestsApi(
     let query = `SELECT * FROM (
         SELECT r.id, r.title, r.product_type, r.status, r.deadline, r.created_at, r.updated_at,
                r.requested_by, r.account, r.meeting_date, r.round,
+               r.archived_at,
                (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id) AS item_count,
+               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Approved') AS approved_count,
+               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Ready for Review') AS ready_count,
+               (SELECT COUNT(*) FROM request_items i WHERE i.request_id = r.id AND i.status = 'Needs Info')
+                 + (SELECT COUNT(*) FROM request_comments c
+                    WHERE c.request_id = r.id AND c.needs_info = 1 AND c.resolved_at IS NULL) AS needs_info_count,
                CASE WHEN r.requested_by = ?1 OR ?2 = 1 THEN 'edit'
                     ELSE (SELECT a.level FROM request_access a
                           WHERE a.request_id = r.id AND a.department = ?3) END AS access
@@ -312,7 +321,8 @@ export async function handleRequestsApi(
         .all(),
       db
         .prepare(
-          `SELECT c.id, c.body, c.created_at, p.full_name AS author_name, p.department AS author_department
+          `SELECT c.id, c.body, c.created_at, c.item_id, c.needs_info, c.resolved_at, c.author_id,
+                  p.full_name AS author_name, p.department AS author_department
            FROM request_comments c LEFT JOIN profiles p ON p.id = c.author_id
            WHERE c.request_id = ? ORDER BY c.created_at ASC`,
         )
@@ -321,8 +331,13 @@ export async function handleRequestsApi(
       loadRequestTree(db, requestId),
     ]);
     const manage = canManageAccess(profile, row.requested_by);
+    const itemStatuses = (tree.items as { status: string | null }[]).map((i) => i.status);
     return json({
-      request: { ...row, packaging_brief: parsePackagingBrief(row.packaging_brief) },
+      request: {
+        ...row,
+        packaging_brief: parsePackagingBrief(row.packaging_brief),
+        display_status: displayStatus(row.status, itemStatuses, row.archived_at),
+      },
       palette: tree.palette,
       items: tree.items,
       assets: tree.assets,
@@ -331,6 +346,7 @@ export async function handleRequestsApi(
       finishes: finishes.results ?? [],
       comments: comments.results ?? [],
       my_access: level,
+      my_role: roleFor(profile, row.requested_by, level),
       can_manage_access: manage,
       // Who else can see it is the preparer's business; collaborators only see their own level.
       access: manage ? access : undefined,
@@ -348,7 +364,7 @@ export async function handleRequestsApi(
     const body = await readBody(request);
     if (!body) return json({ error: "Send a JSON body" }, 400);
 
-    const header = cleanFields(body, HEADER_FIELDS, ["finishes", "packaging_brief", "palette"]);
+    const header = cleanFields(body, HEADER_FIELDS, ["finishes", "packaging_brief", "palette", "archived"]);
     if (header.errors.length) return json({ error: header.errors.join(". ") }, 400);
     const sets: Row = { ...header.value };
     if ("title" in sets && !sets.title) return json({ error: "title cannot be empty" }, 400);
@@ -369,8 +385,22 @@ export async function handleRequestsApi(
       if ("error" in result) return json({ error: result.error }, 400);
       palette = result;
     }
+    if ("archived" in body) {
+      if (typeof body.archived !== "boolean") return json({ error: "archived must be true or false" }, 400);
+      if (!canManageAccess(profile, row.requested_by)) {
+        return json({ error: "Only the person who prepared this request can archive it" }, 403);
+      }
+      sets.archived_at = body.archived ? row.archived_at ?? new Date().toISOString() : null;
+    }
     if (!Object.keys(sets).length && !selections && !palette) return json({ error: "Nothing to update" }, 400);
 
+    // Once submitted, the status follows the items; people only submit or take a request back.
+    if ("status" in sets && sets.status !== row.status && sets.status !== "Draft" && sets.status !== "Submitted") {
+      return json({ error: "The request's status follows its items; change the items instead" }, 400);
+    }
+    if (sets.status === "Submitted" && row.status !== "Draft" && row.status !== "Submitted") {
+      return json({ error: "This request is already with the render team" }, 400);
+    }
     const nextStatus = (sets.status as string | undefined) ?? row.status;
     if (nextStatus === "Draft" && row.status !== "Draft" && !canManageAccess(profile, row.requested_by)) {
       return json({ error: "Only the person who prepared this request can move it back to a draft" }, 403);
@@ -404,7 +434,8 @@ export async function handleRequestsApi(
       touchRequest(db, requestId),
     ]);
     if (failed) return failed;
-    return json({ ok: true, palette: palette ? (await loadRequestTree(db, requestId)).palette : undefined });
+    const status = nextStatus === "Submitted" ? await syncRequestStatus(db, requestId) : nextStatus;
+    return json({ ok: true, status, palette: palette ? (await loadRequestTree(db, requestId)).palette : undefined });
   }
 
   if (sub === "comments" && method === "POST") {
@@ -413,12 +444,37 @@ export async function handleRequestsApi(
     const text = typeof body?.body === "string" ? body.body.trim() : "";
     if (!text) return json({ error: "Write a comment first" }, 400);
     if (text.length > MAX_COMMENT) return json({ error: `Comments are limited to ${MAX_COMMENT} characters` }, 400);
+    const itemId = typeof body?.item_id === "string" && body.item_id ? body.item_id : null;
+    if (itemId) {
+      const owned = await db.prepare("SELECT id FROM request_items WHERE id = ? AND request_id = ?").bind(itemId, requestId).first();
+      if (!owned) return json({ error: "item_id must be an item in this request" }, 400);
+    }
+    if (body?.needs_info !== undefined && typeof body.needs_info !== "boolean") {
+      return json({ error: "needs_info must be true or false" }, 400);
+    }
     const id = crypto.randomUUID();
-    await db
-      .prepare("INSERT INTO request_comments (id, request_id, author_id, body) VALUES (?, ?, ?, ?)")
-      .bind(id, requestId, profile.id, text)
-      .run();
+    await db.batch([
+      db
+        .prepare("INSERT INTO request_comments (id, request_id, author_id, body, item_id, needs_info) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(id, requestId, profile.id, text, itemId, body?.needs_info ? 1 : 0),
+      touchRequest(db, requestId),
+    ]);
     return json({ id }, 201);
+  }
+
+  // Mark a question answered (or open it again).
+  const commentMatch = sub?.match(/^comments\/([A-Za-z0-9-]+)$/);
+  if (commentMatch && method === "PATCH") {
+    if (!atLeast(level, "comment")) return json({ error: "You can view this request but not comment on it" }, 403);
+    const body = await readBody(request);
+    if (typeof body?.resolved !== "boolean") return json({ error: "resolved must be true or false" }, 400);
+    const res = await db
+      .prepare("UPDATE request_comments SET resolved_at = ? WHERE id = ? AND request_id = ?")
+      .bind(body.resolved ? new Date().toISOString() : null, commentMatch[1], requestId)
+      .run();
+    if (!res.meta.changes) return json({ error: "Comment not found" }, 404);
+    await touchRequest(db, requestId).run();
+    return json({ ok: true });
   }
 
   if (sub === "access" && method === "PUT") {
@@ -435,13 +491,17 @@ export async function handleRequestsApi(
     return json({ access: value });
   }
 
-  if (sub && sub !== "comments" && sub !== "access" && sub !== "check") {
+  if (sub && sub !== "comments" && sub !== "access" && sub !== "check" && !commentMatch) {
     const child = await handleRequestChildren(request, db, {
       requestId,
       sub,
       level,
       profileId: profile.id,
       bucket: env.RENDERS,
+      role: roleFor(profile, row.requested_by, level),
+      isAdmin: profile.team === "Admin",
+      requestedBy: row.requested_by,
+      access,
     });
     if (child) return child;
     return json({ error: "Not found" }, 404);

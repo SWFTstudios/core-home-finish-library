@@ -238,11 +238,16 @@ The browser side, [`public/js/request-files.js`](../public/js/request-files.js),
 | `GET` · `POST /api/requests/:id/followups` | `{ what, item_id?, owner_id?, due_date? }`; `what` is required |
 | `PATCH` · `DELETE /api/requests/:id/followups/:followupId` | Any field, plus `done: true / false` (sets `done_at`) |
 
+#### Status and assignment (phase 5)
+
+`PATCH /api/requests/:id/items/:itemId` with `status` or `assignee_id` follows the rules in `src/request-status.ts`; a change the viewer may not make is a **403** with the reason. The response includes `request_status` when the request's status changed with it. `GET /api/requests/:id` adds `my_role` (`preparer`, `renderer`, `commenter` or `viewer`) and `request.display_status` (`In Review`, `Archived`, or the stored status). `PATCH /api/requests/:id` with `{ archived: true | false }` (preparer only) archives a request. The list adds `archived_at`, `approved_count`, `ready_count` and `needs_info_count`.
+
 #### Comments and access
 
 | Route | Who | What |
 |-------|-----|------|
-| `POST /api/requests/:id/comments` | `comment` | `{ body }`, up to 2,000 characters |
+| `POST /api/requests/:id/comments` | `comment` | `{ body, item_id?, needs_info? }`, up to 2,000 characters; `needs_info` asks PD for an answer |
+| `PATCH /api/requests/:id/comments/:commentId` | `comment` | `{ resolved: true \| false }` marks a question answered |
 | `PUT /api/requests/:id/access` | Preparer or Admin | `{ access: { department: level } }` replaces it |
 | `GET` · `PUT /api/me/request-access` | Signed in | The preparer's saved defaults for new requests |
 
