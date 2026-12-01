@@ -556,6 +556,34 @@
   color: var(--lumina-on-surface-variant);
 }
 
+/* What the finish wheel is doing while the Logo zone is on. */
+.preview-zone-hint {
+  position: fixed;
+  top: calc(var(--hud-top) + 124px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 69;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--lumina-radius-lg);
+  background: var(--hud-card-bg);
+  border: 1px solid var(--hud-card-border);
+  backdrop-filter: blur(var(--hud-card-blur));
+  -webkit-backdrop-filter: blur(var(--hud-card-blur));
+  box-shadow: var(--lumina-shadow-card);
+  color: var(--lumina-on-surface);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.preview-zone-hint[hidden] {
+  display: none;
+}
+
 /* —— Graphic shelf (fixed bottom, Porsche-style shelf) —— */
 .graphic-shelf {
   border-radius: var(--lumina-radius-xl);
@@ -1223,6 +1251,10 @@
 
   .preview-zone {
     top: calc(var(--core-home-navbar-height) + 60px);
+  }
+
+  .preview-zone-hint {
+    top: calc(var(--core-home-navbar-height) + 108px);
   }
 
   .material-tab {

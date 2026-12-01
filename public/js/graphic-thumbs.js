@@ -93,14 +93,17 @@ let runToken = 0;
 
 /**
  * Paint every shelf thumbnail. Later calls cancel earlier ones (finish wheel scrolling).
- * @param {{ materialSlug: string, finish: object|null, items: { graphic: object, canvas: HTMLCanvasElement }[] }} opts
+ * @param {{ materialSlug: string, finish: object|null, logoFinish?: object|null, items: { graphic: object, canvas: HTMLCanvasElement }[] }} opts
+ *   logoFinish: the finish picked for the logo, so the shelf shows it on the applications that take one
  */
-export async function renderGraphicThumbs({ materialSlug, finish, items }) {
+export async function renderGraphicThumbs({ materialSlug, finish, logoFinish = null, items }) {
   const token = ++runToken;
   const data = await loadRenderData();
   if (token !== runToken) return;
   const { sampled, override } = renderDataFor(data.renderData, data.overrides, materialSlug, finish?.slug);
   const spec = finish ? finishRenderSpec(finish, materialSlug, sampled, override) : null;
+  const logoData = logoFinish ? renderDataFor(data.renderData, data.overrides, materialSlug, logoFinish.slug) : null;
+  const logoSpec = logoFinish ? finishRenderSpec(logoFinish, materialSlug, logoData.sampled, logoData.override) : null;
 
   let passes = null;
   try {
@@ -110,7 +113,7 @@ export async function renderGraphicThumbs({ materialSlug, finish, items }) {
   }
   for (const { graphic, canvas } of items) {
     if (token !== runToken) return;
-    const gspec = graphicRenderSpec(graphic, spec);
+    const gspec = graphicRenderSpec(graphic, spec, logoSpec);
     try {
       if (!passes) throw new Error("no passes");
       const render = document.createElement("canvas");

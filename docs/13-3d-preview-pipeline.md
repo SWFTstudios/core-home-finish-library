@@ -93,7 +93,7 @@ Ink colour is automatic: light ink on dark finishes, charcoal on light ones.
 
 ### Zones
 
-The **Body / Logo** toggle above the viewport chooses which part the finish wheel paints. The logo patch follows the body until a different finish is picked for it; **Match body** resets it. Zone choices are preview-only for now; persisting them to `request_finishes.zone` is part of Stage 3.
+The **Body / Logo** toggle chooses what the finish wheel paints. **Logo** colours the logo itself, in 2D, in 3D and on the shelf thumbnails: printed and foil applications take the logo finish's colour and sheen and keep their own relief and edge. Etching, frosting, embossing, wax resist and laser engraving show the material itself, so they ignore it, and a hint under the toggle says so. **Reset logo** goes back to the application's own ink. Zone choices are preview-only for now.
 
 ### Limits
 

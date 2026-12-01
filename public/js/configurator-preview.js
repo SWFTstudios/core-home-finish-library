@@ -54,7 +54,6 @@ function showOnly(view) {
   document.querySelectorAll(".preview-view-btn").forEach((btn) => {
     btn.setAttribute("aria-checked", String(btn.dataset.view === view));
   });
-  document.querySelector(".preview-zone")?.classList.toggle("is-hidden", view === "2d");
 }
 
 async function loadModule(view) {

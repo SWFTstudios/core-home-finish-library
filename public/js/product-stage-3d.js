@@ -427,38 +427,36 @@ export function createProductStage(
     previous.forEach((m) => m !== material && disposeFinishMaterial(m));
   }
 
-  /**
-   * Apply finishes; logo === null hides the logo patch (it follows the body).
-   * Resolves once textures are loaded, so callers can capture a finished frame.
-   */
-  async function graphicMaterialFor(graphic, body, data) {
-    const { sampled, override } = renderDataFor(data.renderData, data.overrides, materialSlug, body?.slug);
-    const finishSpec = body ? finishRenderSpec(body, materialSlug, sampled, override) : null;
-    return createGraphicMaterial(graphicRenderSpec(graphic, finishSpec));
+  const specFor = (finish, data) => {
+    if (!finish) return null;
+    const { sampled, override } = renderDataFor(data.renderData, data.overrides, materialSlug, finish.slug);
+    return finishRenderSpec(finish, materialSlug, sampled, override);
+  };
+
+  /** The logo badge: its application's look, in the logo finish's colour when one is picked. */
+  async function graphicMaterialFor(graphic, body, logo, data) {
+    return createGraphicMaterial(graphicRenderSpec(graphic, specFor(body, data), specFor(logo, data)));
   }
 
   /**
-   * Apply finishes; logo === null hides the logo patch (it follows the body); graphic === null
-   * hides the graphic application badge.
+   * Apply finishes. `logo` is the finish picked for the logo itself (null: the application's own
+   * ink); graphic === null hides the logo badge. Resolves once textures are loaded, so callers can
+   * capture a finished frame.
    */
   async function setFinishes({ body, logo = null, graphic = null }) {
     if (!product) return;
     const token = ++finishToken;
     const data = await loadRenderData();
-    const [bodyMat, logoMat, graphicMat] = await Promise.all([
+    const [bodyMat, graphicMat] = await Promise.all([
       body ? materialFor(body, data) : null,
-      logo ? materialFor(logo, data) : null,
-      graphic ? graphicMaterialFor(graphic, body, data).catch((err) => (console.warn(err.message), null)) : null,
+      graphic ? graphicMaterialFor(graphic, body, logo, data).catch((err) => (console.warn(err.message), null)) : null,
     ]);
     if (token !== finishToken || !product) {
       disposeFinishMaterial(bodyMat);
-      disposeFinishMaterial(logoMat);
       disposeFinishMaterial(graphicMat);
       return;
     }
     if (bodyMat) assign("body", bodyMat);
-    product.zones.logo[0].visible = Boolean(logoMat);
-    if (logoMat) assign("logo", logoMat);
     product.zones.graphic[0].visible = Boolean(graphicMat);
     if (graphicMat) assign("graphic", graphicMat);
   }

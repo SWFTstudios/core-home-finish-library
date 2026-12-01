@@ -7,7 +7,6 @@
  *
  * Mesh names double as zones (see docs/13-3d-preview-pipeline.md, Stage 3):
  *   body   — takes the selected finish (mug handle included)
- *   logo   — front patch on the body; takes the logo finish when one is chosen
  *   graphic — badge patch for the graphic application (logo decal), see graphic-application-spec.js
  *   lid, straw, liner — fixed parts, not finishable
  */
@@ -18,9 +17,8 @@ const MM = 0.01;
 const SEGMENTS = 128;
 /** Body seam faces away from the default camera. */
 const SEAM_PHI = Math.PI;
-/** Logo patch centre, roughly toward the default camera position. */
+/** Logo badge centre, roughly toward the default camera position. */
 const LOGO_PHI = 0.6;
-const LOGO_SPAN = 1.2;
 
 const v2 = ([r, y]) => new THREE.Vector2(r * MM, y * MM);
 
@@ -97,26 +95,6 @@ function lidGeometry({ radius, height, top }) {
   return lathe(section, { segments: 96 });
 }
 
-function logoGeometry(profile) {
-  const height = profile.outer[profile.outer.length - 1][1];
-  const [a, b] = profile.logoBand;
-  const steps = 16;
-  const section = [];
-  for (let i = 0; i <= steps; i++) {
-    const y = height * (a + ((b - a) * i) / steps);
-    section.push([radiusAt(profile.outer, y) + 0.35, y]);
-  }
-  const geometry = lathe(section, { phiStart: LOGO_PHI - LOGO_SPAN / 2, phiLength: LOGO_SPAN, segments: 48 });
-  // Patch-local UVs (0–1 both ways) so a future decal maps straight on.
-  const pos = geometry.attributes.position;
-  const uv = geometry.attributes.uv;
-  const y0 = height * a * MM;
-  const y1 = height * b * MM;
-  for (let i = 0; i < pos.count; i++) uv.setY(i, (pos.getY(i) - y0) / (y1 - y0));
-  uv.needsUpdate = true;
-  return geometry;
-}
-
 /** Margin around the badge inside its patch (share of the badge diameter on each side). */
 export const BADGE_MARGIN = 0.08;
 
@@ -163,7 +141,7 @@ function mesh(geometry, material, name) {
 
 /**
  * @param {string} materialSlug
- * @returns {{ group: THREE.Group, zones: { body: THREE.Mesh[], logo: THREE.Mesh[] }, height: number, label: string }}
+ * @returns {{ group: THREE.Group, zones: { body: THREE.Mesh[], graphic: THREE.Mesh[] }, height: number, label: string }}
  */
 export function buildProduct(materialSlug) {
   const profile = PROFILES[materialSlug] ?? PROFILES.stainless_steel;
@@ -222,10 +200,6 @@ export function buildProduct(materialSlug) {
     group.add(straw);
   }
 
-  const logo = mesh(logoGeometry(profile), placeholder(), "logo");
-  logo.visible = false;
-  group.add(logo);
-
   const badge = mesh(badgeGeometry(profile), placeholder(), "graphic");
   badge.visible = false;
   badge.castShadow = false;
@@ -235,7 +209,7 @@ export function buildProduct(materialSlug) {
   const circumference = 2 * Math.PI * Math.max(...profile.outer.map(([r]) => r)) * MM;
   return {
     group,
-    zones: { body: bodyZone, logo: [logo], graphic: [badge] },
+    zones: { body: bodyZone, graphic: [badge] },
     height: height * MM,
     circumference,
     label: profile.label,
