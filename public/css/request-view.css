@@ -847,3 +847,134 @@
     grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
   }
 }
+
+/* ---- Working on an item (phase 5) ---- */
+
+.rv-work {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: var(--lumina-radius-lg);
+  background: var(--lumina-surface-container-low);
+}
+
+.rv-work__actions,
+.rv-ask__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rv-work .btn,
+.rv-ask .btn,
+.rv-comment-form .btn {
+  min-height: 44px;
+}
+
+.rv-ask,
+.rv-comment-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rv-ask[hidden] {
+  display: none;
+}
+
+.rv-ask label {
+  font-weight: 500;
+  color: var(--lumina-on-surface);
+}
+
+.rv-ask textarea,
+.rv-comment-form textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-md);
+  background: var(--lumina-surface-container-lowest);
+  color: var(--lumina-on-surface);
+  font: inherit;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.rv-needs {
+  border-color: var(--lumina-primary);
+}
+
+.rv-needs ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.rv-needs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.rv-thread {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rv-comment {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.6rem 0.75rem;
+  border-left: 3px solid var(--lumina-outline-variant);
+  background: var(--lumina-surface-container-lowest);
+}
+
+.rv-comment.is-open {
+  border-left-color: var(--lumina-primary);
+}
+
+.rv-comment__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--lumina-on-surface-variant);
+}
+
+.rv-comment__meta strong {
+  color: var(--lumina-on-surface);
+}
+
+.rv-text-btn {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--lumina-outline-variant);
+  border-radius: var(--lumina-radius-md);
+  background: transparent;
+  color: var(--lumina-on-surface);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.rv-thread-wrap {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media print {
+  .rv-work__actions,
+  .rv-comment-form,
+  .rv-text-btn,
+  .rv-ask {
+    display: none !important;
+  }
+}

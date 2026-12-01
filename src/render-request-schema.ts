@@ -8,7 +8,7 @@
  */
 
 export const REQUEST_STATUSES = ["Draft", "Submitted", "In Progress", "Delivered", "Revision Requested"] as const;
-export const ITEM_STATUSES = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Approved"] as const;
+export const ITEM_STATUSES = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Changes Requested", "Approved"] as const;
 export const ARRANGEMENTS = ["single", "lineup", "nested", "group"] as const;
 export const PACKAGING_STATES = ["out", "in", "in_and_out"] as const;
 export const PACKAGING_NEEDED = ["yes", "no", "na"] as const;

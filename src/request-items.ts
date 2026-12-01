@@ -4,7 +4,8 @@
  * and the viewer's access first, so every route here only checks the level it needs.
  * Spec: docs/15-render-request-v2.md.
  */
-import { atLeast, type AccessLevel } from "./request-access.ts";
+import { atLeast, resolveAccess, type AccessLevel, type AccessMap } from "./request-access.ts";
+import { assigneeChange, itemStatusChange, rollUpStatus, type Role } from "./request-status.ts";
 import {
   MAX_FILE_BYTES,
   MAX_THUMB_BYTES,
@@ -383,6 +384,62 @@ export interface ChildContext {
   profileId: string;
   /** R2 bucket for request files; absent where storage isn't set up. */
   bucket?: R2Bucket;
+  /** Who the viewer is to this request, for status and assignment rules. */
+  role?: Role;
+  isAdmin?: boolean;
+  requestedBy?: string | null;
+  access?: AccessMap;
+}
+
+/** Keep the request's stored status in step with its items (once submitted). */
+export async function syncRequestStatus(db: D1Database, requestId: string): Promise<string | null> {
+  const row = await db.prepare("SELECT status FROM render_requests WHERE id = ?").bind(requestId).first<{ status: string }>();
+  if (!row) return null;
+  const { results } = await db.prepare("SELECT status FROM request_items WHERE request_id = ?").bind(requestId).all<{ status: string | null }>();
+  const next = rollUpStatus(row.status, (results ?? []).map((r) => r.status));
+  if (next !== row.status) {
+    await db.prepare("UPDATE render_requests SET status = ?, updated_at = datetime('now') WHERE id = ?").bind(next, requestId).run();
+  }
+  return next;
+}
+
+/**
+ * Check a change to an item's status or assignee against the request's rules. Returns an error
+ * message, or extra columns to save with the change (who changed the status and when).
+ */
+async function checkItemChanges(
+  db: D1Database,
+  ctx: ChildContext,
+  current: { status?: unknown; assignee_id?: unknown },
+  fields: Row,
+): Promise<{ error?: string; extra: Row }> {
+  const role = ctx.role ?? "renderer";
+  const isAdmin = !!ctx.isAdmin;
+  const extra: Row = {};
+  if ("status" in fields && fields.status !== null) {
+    const from = (current.status as string | null) ?? "Not Started";
+    const error = itemStatusChange(role, isAdmin, from, String(fields.status));
+    if (error) return { error, extra };
+    if (from !== fields.status) {
+      extra.status_changed_at = new Date().toISOString();
+      extra.status_changed_by = ctx.profileId;
+    }
+  } else if ("status" in fields) {
+    fields.status = "Not Started";
+  }
+  if ("assignee_id" in fields) {
+    const to = (fields.assignee_id as string | null) ?? null;
+    const error = assigneeChange(role, isAdmin, ctx.profileId, (current.assignee_id as string | null) ?? null, to);
+    if (error) return { error, extra };
+    if (to && to !== ctx.profileId) {
+      // Items go to people who can work on them: the preparer, or a department with edit access.
+      const person = await db.prepare("SELECT id, team, department FROM profiles WHERE id = ?").bind(to).first<{ id: string; team: string | null; department: string | null }>();
+      if (!person || resolveAccess(person, ctx.requestedBy ?? null, ctx.access ?? {}) !== "edit") {
+        return { error: "Assign items to someone who can edit this request", extra };
+      }
+    }
+  }
+  return { extra };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -467,6 +524,9 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
     if ((await itemCount(db, requestId)) >= LIMITS.items) {
       return json({ error: `A request holds up to ${LIMITS.items} items` }, 400);
     }
+    const rules = await checkItemChanges(db, ctx, {}, value.fields);
+    if (rules.error) return json({ error: rules.error }, 403);
+    Object.assign(value.fields, rules.extra);
     const problem =
       (await checkDielineItem(db, requestId, null, value.fields.dieline_item_id)) ??
       (await checkPaletteIds(db, requestId, value.variants.flatMap((v) => v.parts ?? [])));
@@ -479,6 +539,7 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
       touch,
     ]);
     if (failed) return failed;
+    await syncRequestStatus(db, requestId);
     return json({ item: await loadItem(db, requestId, id) }, 201);
   }
 
@@ -510,6 +571,7 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
           touch,
         ]);
         await releaseObjects(db, ctx.bucket, keys ?? []);
+        await syncRequestStatus(db, requestId);
         return json({ ok: true });
       }
       if (method !== "PATCH") return json({ error: "Method not allowed" }, 405);
@@ -518,13 +580,16 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
       if (!Object.keys(value.fields).length) return json({ error: "Nothing to update" }, 400);
       const problem = await checkDielineItem(db, requestId, childId, value.fields.dieline_item_id);
       if (problem) return json({ error: problem }, 400);
+      const rules = await checkItemChanges(db, ctx, source, value.fields);
+      if (rules.error) return json({ error: rules.error }, 403);
       const failed = await runBatch(db, [
-        update(db, "request_items", { ...value.fields }, "id = ?", [childId]),
+        update(db, "request_items", { ...value.fields, ...rules.extra }, "id = ?", [childId]),
         db.prepare("UPDATE request_items SET updated_at = datetime('now') WHERE id = ?").bind(childId),
         touch,
       ]);
       if (failed) return failed;
-      return json({ item: await loadItem(db, requestId, childId) });
+      const requestStatus = "status" in value.fields ? await syncRequestStatus(db, requestId) : undefined;
+      return json({ item: await loadItem(db, requestId, childId), request_status: requestStatus });
     }
 
     if (method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -553,6 +618,7 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
       }
       const copy = await copyItemStatements(db, requestId, source, overrides);
       await db.batch([...statements, ...copy.statements, touch]);
+      await syncRequestStatus(db, requestId);
       return json(
         { item: await loadItem(db, requestId, copy.id), source: await loadItem(db, requestId, childId) },
         201,

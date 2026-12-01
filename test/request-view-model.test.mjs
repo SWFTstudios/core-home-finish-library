@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   colorRows,
+  deliveredOf,
+  itemActions,
+  needsInfoList,
   dueLabel,
   filterItems,
   galleryOf,
@@ -112,4 +115,54 @@ test("the gallery puts item images first and keeps server paths apart", () => {
   assert.deepEqual(g.images.map((a) => a.id), ["i", "r"]);
   assert.deepEqual(g.documents.map((a) => a.id), ["d"]);
   assert.deepEqual(g.paths.map((a) => a.id), ["p"]);
+});
+
+const labels = (role, item, me = "me") => itemActions(role, item, me).map((a) => a.label);
+
+test("the render team's buttons follow the item's status", () => {
+  assert.deepEqual(labels("renderer", { status: "Not Started" }), ["Assign to me", "Start", "Ask PD a question"]);
+  assert.deepEqual(labels("renderer", { status: "In Progress", assignee_id: "me" }), ["Unassign me", "Ask PD a question", "Ready for review"]);
+  assert.deepEqual(labels("renderer", { status: "Needs Info", assignee_id: "other" }), ["Back to work"]);
+  assert.deepEqual(labels("renderer", { status: "Changes Requested", assignee_id: "me" }), ["Unassign me", "Back to work", "Ask PD a question", "Ready for review"]);
+  assert.deepEqual(labels("renderer", { status: "Approved", assignee_id: "me" }), ["Unassign me"]);
+  assert.equal(itemActions("renderer", { status: "In Progress" }, "me").find((a) => a.status === "Needs Info").ask, "question");
+});
+
+test("PD approves or asks for changes; commenters and viewers get no buttons", () => {
+  assert.deepEqual(labels("preparer", { status: "Ready for Review", assignee_id: "x" }), ["Approve", "Ask for changes"]);
+  assert.deepEqual(labels("preparer", { status: "Approved", assignee_id: "x" }), ["Reopen: ask for changes"]);
+  assert.deepEqual(labels("preparer", { status: "In Progress", assignee_id: "x" }), []);
+  assert.deepEqual(labels("commenter", { status: "Ready for Review" }), []);
+  assert.deepEqual(labels("viewer", { status: "Ready for Review" }), []);
+});
+
+test("needs info lists items waiting on PD and open questions", () => {
+  const items = [
+    { id: "a", name: "Mug", status: "Needs Info" },
+    { id: "b", name: "Bowl", option_label: "Option 2", status: "In Progress" },
+  ];
+  const rows = needsInfoList(items, [
+    { item_id: "a", needs_info: 1, resolved_at: null },
+    { item_id: "b", needs_info: 1, resolved_at: null },
+    { item_id: "b", needs_info: 1, resolved_at: "2027-03-01" },
+    { item_id: null, needs_info: 1, resolved_at: null },
+    { item_id: "b", needs_info: 0 },
+  ]);
+  assert.deepEqual(rows, [
+    { itemId: "a", questions: 1, name: "Mug" },
+    { itemId: "b", questions: 1, name: "Bowl · Option 2" },
+    { itemId: null, questions: 1, name: "The request" },
+  ]);
+});
+
+test("delivered renders are kept out of the gallery, newest first", () => {
+  const item = {
+    assets: [
+      { id: "i", kind: "item_image", has_file: 1, mime: "image/png" },
+      { id: "d1", kind: "delivered_render", has_file: 1, mime: "image/png", created_at: "2027-03-01 10:00:00" },
+      { id: "d2", kind: "delivered_render", has_file: 1, mime: "image/png", created_at: "2027-03-02 10:00:00" },
+    ],
+  };
+  assert.deepEqual(galleryOf(item).images.map((a) => a.id), ["i"]);
+  assert.deepEqual(deliveredOf(item).map((a) => a.id), ["d2", "d1"]);
 });

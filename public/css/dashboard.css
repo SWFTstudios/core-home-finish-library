@@ -155,3 +155,16 @@
 .portal-body main a.btn.btn-secondary {
   color: var(--lumina-on-surface);
 }
+
+.dash-needs-info {
+  border-color: var(--lumina-primary);
+  color: var(--lumina-primary);
+}
+
+.dash-archived {
+  margin: 0.75rem 0 0;
+}
+
+.dash-archived .btn {
+  min-height: 44px;
+}

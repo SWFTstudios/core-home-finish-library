@@ -119,9 +119,9 @@ export function colorRows(variant, palette = []) {
   });
 }
 
-/** Item images first (uploaded), then references; server paths separately. */
+/** Item images first (uploaded), then references; server paths separately. Delivered renders are separate. */
 export function galleryOf(item) {
-  const assets = item.assets ?? [];
+  const assets = (item.assets ?? []).filter((a) => a.kind !== "delivered_render");
   const order = { item_image: 0, reference_render: 1, reference_graphic: 2 };
   const files = assets
     .filter((a) => a.has_file && a.mime?.startsWith("image/"))
@@ -129,4 +129,60 @@ export function galleryOf(item) {
   const documents = assets.filter((a) => a.has_file && !a.mime?.startsWith("image/"));
   const paths = assets.filter((a) => !a.has_file && a.legacy_path);
   return { images: files, documents, paths };
+}
+
+/** Renders ID has delivered for an item, newest first. */
+export function deliveredOf(item) {
+  return (item.assets ?? [])
+    .filter((a) => a.kind === "delivered_render")
+    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
+}
+
+/**
+ * The buttons a person gets on an item, by role (my_role from the API) and the item's status.
+ * `ask` means the button needs a comment first (a question for PD, or the changes wanted).
+ */
+export function itemActions(role, item, viewerId) {
+  const status = item.status ?? "Not Started";
+  const actions = [];
+  if (role === "renderer" || role === "preparer") {
+    if (!item.assignee_id) actions.push({ kind: "assign", label: "Assign to me", assignee: viewerId });
+    else if (item.assignee_id === viewerId) actions.push({ kind: "assign", label: "Unassign me", assignee: null });
+  }
+  if (role === "renderer") {
+    if (status === "Approved") return actions;
+    if (["Not Started", "Needs Info", "Changes Requested"].includes(status)) actions.push({ kind: "status", label: status === "Not Started" ? "Start" : "Back to work", status: "In Progress" });
+    if (status !== "Needs Info") actions.push({ kind: "status", label: "Ask PD a question", status: "Needs Info", ask: "question" });
+    if (["In Progress", "Changes Requested"].includes(status)) actions.push({ kind: "status", label: "Ready for review", status: "Ready for Review", primary: true });
+  }
+  if (role === "preparer") {
+    if (status === "Ready for Review") {
+      actions.push({ kind: "status", label: "Approve", status: "Approved", primary: true });
+      actions.push({ kind: "status", label: "Ask for changes", status: "Changes Requested", ask: "changes" });
+    }
+    if (status === "Approved") actions.push({ kind: "status", label: "Reopen: ask for changes", status: "Changes Requested", ask: "changes" });
+  }
+  return actions;
+}
+
+/**
+ * What needs PD's answer: items marked Needs Info, and open questions (comments asking for info),
+ * one row per item (or the request itself).
+ */
+export function needsInfoList(items, comments) {
+  const rows = new Map();
+  for (const item of items) {
+    if (item.status === "Needs Info") rows.set(item.id, { itemId: item.id, questions: 0 });
+  }
+  for (const c of comments ?? []) {
+    if (!c.needs_info || c.resolved_at) continue;
+    const key = c.item_id ?? "request";
+    const row = rows.get(key) ?? { itemId: c.item_id ?? null, questions: 0 };
+    row.questions += 1;
+    rows.set(key, row);
+  }
+  return [...rows.values()].map((r) => {
+    const item = items.find((i) => i.id === r.itemId);
+    return { ...r, name: item ? [item.name, item.option_label].filter(Boolean).join(" · ") || "Untitled item" : "The request" };
+  });
 }

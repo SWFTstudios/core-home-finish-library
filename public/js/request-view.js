@@ -4,8 +4,13 @@
  * side. Logic without the page lives in request-view-model.js.
  */
 import { ARRANGEMENTS, itemSummary } from "./request-form-model.js";
+import { mountFileDrop } from "./request-files.js";
+import { getMe } from "./session.js";
 import {
   colorRows,
+  deliveredOf,
+  itemActions,
+  needsInfoList,
   dueLabel,
   filterItems,
   galleryOf,
@@ -17,10 +22,36 @@ import {
 
 const root = document.getElementById("rv");
 const zoom = document.getElementById("rv-zoom");
-const ITEM_STATUSES = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Approved"];
+const ITEM_STATUSES = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Changes Requested", "Approved"];
 const wide = matchMedia("(min-width: 960px)");
 
-const state = { id: null, data: null, filters: { q: "", status: "", packaging: "", arrangement: "", help: false } };
+const state = { id: null, me: null, data: null, filters: { q: "", status: "", packaging: "", arrangement: "", help: false } };
+
+async function api(path, { method = "GET", body } = {}) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { Accept: "application/json", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
+  return data;
+}
+
+/** Fetch the request again and redraw in place (after an action). */
+async function reload() {
+  state.data = await api(`/requests/${encodeURIComponent(state.id)}`);
+  render();
+}
+
+/** A short-lived message near the top of the page, read out to screen readers. */
+function flash(message, type = "success") {
+  const el = document.getElementById("rv-flash");
+  if (!el) return;
+  el.textContent = message;
+  el.className = `status-banner ${type}`;
+  el.hidden = !message;
+}
 
 function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -84,13 +115,25 @@ function renderSummary() {
       h(
         "p",
         { class: "rv-head__meta" },
-        statusPill(r.status),
+        statusPill(r.display_status ?? r.status),
         [r.account, r.round ? `Round ${r.round}` : null].filter(Boolean).join(" · ") || null,
       ),
       h(
         "div",
         { class: "rv-head__actions" },
         canEdit ? h("a", { class: "btn btn-secondary", href: `/requests/${encodeURIComponent(state.id)}/edit` , text: "Edit request" }) : null,
+        state.data.my_role === "preparer" && r.status !== "Draft"
+          ? h("button", {
+              type: "button",
+              class: "btn btn-secondary",
+              text: r.archived_at ? "Unarchive" : "Archive",
+              onclick: () =>
+                api(`/requests/${encodeURIComponent(state.id)}`, { method: "PATCH", body: { archived: !r.archived_at } })
+                  .then(() => reload())
+                  .then(() => flash(r.archived_at ? "Moved back to your active requests." : "Archived. It no longer counts on the dashboard."))
+                  .catch((err) => flash(err.message, "error")),
+            })
+          : null,
         h("button", { type: "button", class: "btn btn-secondary", text: "Print", onclick: () => print() }),
       ),
     ),
@@ -119,6 +162,30 @@ function renderProgram() {
   const brief = r.packaging_brief;
   const open = followups.filter((f) => !f.done_at);
   const blocks = [];
+  const waiting = needsInfoList(state.data.items, state.data.comments);
+  if (waiting.length) {
+    blocks.push(
+      h(
+        "section",
+        { class: "rv-block rv-needs", "aria-labelledby": "rv-needs-h" },
+        h("h2", { id: "rv-needs-h", text: state.data.my_role === "preparer" ? `ID needs your answer (${waiting.length})` : `Waiting on PD (${waiting.length})` }),
+        h(
+          "ul",
+          {},
+          waiting.map((w) =>
+            h(
+              "li",
+              {},
+              w.itemId
+                ? h("a", { href: itemUrl(w.itemId), onclick: (e) => (e.preventDefault(), navigate(itemUrl(w.itemId), "rv-thread-h")), text: w.name })
+                : h("a", { href: "#rv-request-thread", text: w.name }),
+              w.questions ? h("small", { text: ` · ${w.questions} open question${w.questions === 1 ? "" : "s"}` }) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   if (palette.length) {
     blocks.push(
       h(
@@ -151,6 +218,14 @@ function renderProgram() {
       ),
     );
   }
+  blocks.push(
+    h(
+      "section",
+      { class: "rv-block", id: "rv-request-thread", "aria-labelledby": "rv-rthread-h" },
+      h("h2", { id: "rv-rthread-h", text: "Comments on the request" }),
+      renderThread(null),
+    ),
+  );
   if (open.length) {
     blocks.push(
       h(
@@ -439,6 +514,156 @@ function factList(rows) {
   return h("dl", { class: "rv-facts" }, rows.map((r) => [h("dt", { text: r.label }), h("dd", { text: r.value })]));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Working on an item: assignment, status, questions, delivered renders, comments
+// ---------------------------------------------------------------------------------------------
+
+function renderWork(item) {
+  const role = state.data.my_role;
+  const actions = itemActions(role, item, state.me?.id);
+  const who = item.assignee_name ? `With ${item.assignee_name}` : "Not assigned yet";
+  const when = item.status_changed_at ? ` · status changed ${new Date(item.status_changed_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "";
+  const box = h("div", { class: "rv-work" }, h("p", { class: "rv-muted", text: `${who}${when}` }));
+  if (!actions.length) return box;
+
+  const form = h("form", { class: "rv-ask", hidden: true });
+  const run = async (action, note) => {
+    try {
+      const base = `/requests/${encodeURIComponent(state.id)}`;
+      if (note) {
+        await api(`${base}/comments`, { method: "POST", body: { body: note, item_id: item.id, needs_info: action.ask === "question" } });
+      }
+      if (action.kind === "assign") {
+        await api(`${base}/items/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { assignee_id: action.assignee } });
+      } else {
+        await api(`${base}/items/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { status: action.status } });
+      }
+      await reload();
+      flash(action.kind === "assign" ? (action.assignee ? "Assigned to you." : "Unassigned.") : `Marked ${action.status.toLowerCase()}.`);
+    } catch (err) {
+      flash(err.message, "error");
+    }
+  };
+  const buttons = actions.map((a) =>
+    h("button", {
+      type: "button",
+      class: `btn${a.primary ? "" : " btn-secondary"}`,
+      text: a.label,
+      onclick: () => {
+        if (!a.ask) return run(a);
+        // Questions and change requests need a sentence first.
+        const area = h("textarea", { rows: 3, required: true, "aria-label": a.ask === "question" ? "Your question for PD" : "What should change" });
+        form.replaceChildren(
+          h("label", { text: a.ask === "question" ? "What do you need to know?" : "What should change?" }),
+          area,
+          h("div", { class: "rv-ask__row" }, h("button", { type: "submit", class: "btn", text: a.ask === "question" ? "Ask PD" : "Send to the render team" }), h("button", { type: "button", class: "btn btn-secondary", text: "Cancel", onclick: () => (form.hidden = true) })),
+        );
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          if (area.value.trim()) run(a, area.value.trim());
+        };
+        form.hidden = false;
+        area.focus();
+      },
+    }),
+  );
+  box.append(h("div", { class: "rv-work__actions" }, buttons), form);
+  return box;
+}
+
+function renderDelivered(item, section) {
+  const delivered = deliveredOf(item);
+  const canAdd = ["renderer", "preparer"].includes(state.data.my_role);
+  if (!delivered.length && !canAdd) return null;
+  const box = h("div");
+  if (canAdd) {
+    queueMicrotask(() =>
+      mountFileDrop(box, {
+        requestId: state.id,
+        itemId: item.id,
+        kind: "delivered_render",
+        label: "Delivered renders",
+        assets: delivered,
+        canEdit: true,
+        onChange: (list) => (item.assets = [...(item.assets ?? []).filter((a) => a.kind !== "delivered_render"), ...list]),
+      }),
+    );
+  } else {
+    const images = delivered.filter((a) => a.has_file && a.mime?.startsWith("image/"));
+    box.append(
+      h(
+        "ul",
+        { class: "rv-gallery", "aria-label": "Delivered renders" },
+        images.map((a, i) =>
+          h("li", {}, h("button", { type: "button", class: "rv-gallery__btn", "aria-label": `Open delivered render ${i + 1}`, onclick: () => openZoom(images, i) }, h("img", { src: `/api/assets/${encodeURIComponent(a.id)}${a.has_thumb ? "?size=thumb" : ""}`, alt: "", loading: "lazy", width: 480, height: 360 }))),
+        ),
+      ),
+    );
+  }
+  return section("delivered", `Delivered renders${delivered.length ? ` (${delivered.length})` : ""}`, box);
+}
+
+function renderThread(itemId) {
+  const comments = (state.data.comments ?? []).filter((c) => (c.item_id ?? null) === itemId);
+  const canComment = ["commenter", "renderer", "preparer"].includes(state.data.my_role);
+  const list = h(
+    "ol",
+    { class: "rv-thread" },
+    comments.map((c) =>
+      h(
+        "li",
+        { class: `rv-comment${c.needs_info && !c.resolved_at ? " is-open" : ""}` },
+        h(
+          "p",
+          { class: "rv-comment__meta" },
+          h("strong", { text: c.author_name || "Someone" }),
+          c.author_department ? ` · ${c.author_department}` : "",
+          ` · ${new Date(`${String(c.created_at).replace(" ", "T")}Z`).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`,
+          c.needs_info ? h("span", { class: `rv-tag${c.resolved_at ? "" : " rv-tag--help"}`, text: c.resolved_at ? "Answered" : "Needs info" }) : null,
+        ),
+        h("p", { class: "rv-pre", text: c.body }),
+        c.needs_info && canComment
+          ? h("button", {
+              type: "button",
+              class: "rv-text-btn",
+              text: c.resolved_at ? "Reopen question" : "Mark answered",
+              onclick: () =>
+                api(`/requests/${encodeURIComponent(state.id)}/comments/${encodeURIComponent(c.id)}`, { method: "PATCH", body: { resolved: !c.resolved_at } })
+                  .then(reload)
+                  .catch((err) => flash(err.message, "error")),
+            })
+          : null,
+      ),
+    ),
+  );
+  if (!comments.length) list.append(h("li", { class: "rv-muted", text: "No comments yet." }));
+  if (!canComment) return list;
+  const area = h("textarea", { rows: 2, "aria-label": itemId ? "Comment on this item" : "Comment on the request", placeholder: "Write a comment" });
+  const ask = h("input", { type: "checkbox" });
+  const form = h(
+    "form",
+    { class: "rv-comment-form" },
+    area,
+    h(
+      "div",
+      { class: "rv-ask__row" },
+      state.data.my_role !== "preparer" ? h("label", { class: "rv-check" }, ask, h("span", { text: "This is a question for PD" })) : null,
+      h("button", { type: "submit", class: "btn", text: "Post" }),
+    ),
+  );
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!area.value.trim()) return area.focus();
+    try {
+      await api(`/requests/${encodeURIComponent(state.id)}/comments`, { method: "POST", body: { body: area.value.trim(), item_id: itemId, needs_info: ask.checked } });
+      await reload();
+    } catch (err) {
+      flash(err.message, "error");
+    }
+  });
+  return h("div", { class: "rv-thread-wrap" }, list, form);
+}
+
 function renderDetail(item) {
   const items = state.data.items;
   const index = items.indexOf(item);
@@ -457,7 +682,7 @@ function renderDetail(item) {
     h("p", { class: "rv-back" }, h("a", { href: requestUrl(), onclick: (e) => (e.preventDefault(), navigate(requestUrl())), text: "← All items" })),
     h("p", { class: "rv-kicker" }, `Item ${index + 1} of ${items.length}`, statusPill(item.status)),
     h("h2", { id: "rv-item-title", class: "rv-item__title", tabindex: "-1", text: s.title }),
-    item.assignee_name ? h("p", { class: "rv-muted", text: `With ${item.assignee_name}` }) : null,
+    renderWork(item),
     section("images", "Images", ...renderGallery(item)),
     facts.length ? section("facts", "Details", factList(facts)) : null,
     section("colorways", `Colorways${item.variants?.length ? ` (${item.variants.length})` : ""}`, ...renderColorways(item)),
@@ -470,6 +695,8 @@ function renderDetail(item) {
         )
       : null,
     section("packaging", "Packaging", h("p", { class: "rv-muted", text: pack.needed }), pack.rows.length ? factList(pack.rows) : null),
+    renderDelivered(item, section),
+    section("thread", "Comments", renderThread(item.id)),
     h("nav", { class: "rv-pager", "aria-label": "Other items" }, navLink(prev, prev ? `← ${itemSummary(prev).title}` : ""), navLink(next, next ? `${itemSummary(next).title} →` : "")),
   );
 }
@@ -482,9 +709,10 @@ function routeItemId() {
   return location.pathname.match(/^\/requests\/[A-Za-z0-9-]+\/items\/([A-Za-z0-9-]+)\/?$/)?.[1] ?? null;
 }
 
-function navigate(url) {
+function navigate(url, focusId = null) {
   history.pushState(null, "", url);
   render({ focusDetail: true });
+  if (focusId) document.getElementById(focusId)?.scrollIntoView({ block: "start" });
 }
 
 addEventListener("popstate", () => render({ focusDetail: true }));
@@ -505,8 +733,10 @@ function render({ focusDetail = false } = {}) {
     { class: "rv-detail" },
     shown ? renderDetail(shown) : h("p", { class: "empty-state", text: routed ? "That item isn't in this request." : "This request has no items yet." }),
   );
+  const flashEl = document.getElementById("rv-flash");
   root.replaceChildren(
     ...renderSummary(),
+    flashEl ?? h("div", { id: "rv-flash", class: "status-banner", role: "status", hidden: true }),
     h("div", { class: `rv-layout${item ? " is-item" : ""}` }, wide.matches || !item ? side : null, showDetail ? detail : null),
   );
   document.title = `${shown && item ? `${itemSummary(shown).title} — ` : ""}${state.data.request.title} — Core Home`;
@@ -535,6 +765,7 @@ async function start() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
     state.data = data;
+    state.me = await getMe().catch(() => null);
     render({ focusDetail: !!routeItemId() });
   } catch (err) {
     root.replaceChildren(
