@@ -353,7 +353,7 @@ function applyFinishBrowse({ keepSelection = false } = {}) {
   if (!state.filteredFinishes.length) {
     state.finishIndex = 0;
     state.finishId = null;
-    state.graphicId = null;
+    if (state.activeZone === "body") state.graphicId = null;
     renderWheel();
     updateSpecs();
     syncPreview();
@@ -370,8 +370,8 @@ function applyFinishBrowse({ keepSelection = false } = {}) {
   const finish = state.filteredFinishes[index];
   state.finishIndex = index;
   state.finishId = finish?.id ?? null;
-  const graphics = compatibleGraphics(finish);
-  state.graphicId = graphics[0]?.id ?? null;
+  // A new body finish starts on its first application; picking the logo's finish leaves it alone.
+  if (state.activeZone === "body") state.graphicId = compatibleGraphics(finish)[0]?.id ?? null;
   renderWheel();
   updateSpecs();
   syncPreview();
@@ -472,8 +472,7 @@ function selectFinishIndex(index, { fromWheel = false } = {}) {
   state.finishIndex = index;
   const finish = state.filteredFinishes[index];
   state.finishId = finish?.id ?? null;
-  const graphics = compatibleGraphics(finish);
-  state.graphicId = graphics[0]?.id ?? null;
+  if (state.activeZone === "body") state.graphicId = compatibleGraphics(finish)[0]?.id ?? null;
   if (!fromWheel) updateWheelLayout();
   updateSpecs();
   syncPreview();
