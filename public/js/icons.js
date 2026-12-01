@@ -16,6 +16,7 @@ export const ICONS = {
   // Navigation / app chrome
   home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
   folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  inbox: '<path d="M4 13.5 6.4 5.5h11.2l2.4 8V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><path d="M4 13.5h4.6l1.2 2h4.4l1.2-2H20"/>',
   account_circle:
     '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="3"/><path d="M6.4 17.6a7 7 0 0 1 11.2 0"/>',
   light_mode:
