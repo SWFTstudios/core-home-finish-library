@@ -85,9 +85,14 @@ export function resolveRequestAccess(
   requestedBy: string | null,
   status: string | null,
   access: AccessMap,
+  personLevel: AccessLevel | null = null,
 ): AccessLevel | null {
   if (status === "Draft" && !canManageAccess(viewer, requestedBy)) return null;
-  return resolveAccess(viewer, requestedBy, access);
+  // Someone the request was sent to by name gets their own level, or their department's if higher.
+  const dept = resolveAccess(viewer, requestedBy, access);
+  if (!dept) return personLevel;
+  if (!personLevel) return dept;
+  return RANK[dept] >= RANK[personLevel] ? dept : personLevel;
 }
 
 /** Only the preparer and Admins may change who has access. */

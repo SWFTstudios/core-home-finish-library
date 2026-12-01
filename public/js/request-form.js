@@ -6,6 +6,8 @@
  */
 import { loadAccessDefaults, readAccessEditor, renderAccessEditor } from "./request-access-ui.js";
 import { mountFileDrop } from "./request-files.js";
+import { mountPeoplePicker } from "./people-picker.js";
+import { getMe } from "./session.js";
 import {
   ARRANGEMENTS,
   CATEGORIES,
@@ -210,6 +212,8 @@ function requestFor(key, payload) {
       return { path: base, method: "PATCH", body: { palette: paletteRowPayload(payload) }, rows: payload };
     case "access":
       return { path: `${base}/access`, method: "PUT", body: { access: payload } };
+    case "people":
+      return { path: `${base}/people`, method: "PUT", body: { people: payload } };
     case "item":
       return { path: `${base}/items/${encodeURIComponent(id)}`, method: "PATCH", body: payload };
     case "variant": {
@@ -405,14 +409,17 @@ async function createDraft(form) {
       const body = Object.fromEntries(Object.entries(header).filter(([, v]) => v !== null));
       const access = $("#rf-access") ? readAccessEditor($("#rf-access")) : undefined;
       const { id } = await api("/requests", { method: "POST", body: { ...body, ...(access ? { access } : {}) } });
+      const pendingPeople = state.people ?? [];
       state.id = id;
       const prefill = new URLSearchParams(location.search);
       history.replaceState(null, "", `/requests/${encodeURIComponent(id)}/edit${location.hash || "#step=program"}`);
       await load(id);
+      if (pendingPeople.length) state.people = pendingPeople;
       // Anything typed while the draft was being created.
       const now = readHeader(form);
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== (state.request[k] ?? null)));
       if (Object.keys(changed).length) saver.queue("request", changed);
+      if (pendingPeople.length) saver.queue("people", pendingPeople.map(({ email, level }) => ({ email, level })), "replace");
       await applyPrefill(prefill);
       savedEl.textContent = "Saved";
       renderStepper("program");
@@ -459,11 +466,41 @@ function renderProgram() {
   const nodes = [...stepHeading("Program", "Who it's for and when it's due."), form];
 
   if (!state.id || state.canManage) {
+    // Named people: they can open it at their level and are emailed when it's submitted.
+    const peopleBox = h("div");
+    nodes.push(
+      h(
+        "section",
+        { class: "rf-subsection", "aria-labelledby": "rf-people-title" },
+        h("h3", { id: "rf-people-title", text: "Send to" }),
+        h("p", {
+          class: "rf-hint",
+          text:
+            state.request?.status && state.request.status !== "Draft"
+              ? "People you add now are emailed straight away."
+              : "Everyone here is emailed when you submit. Anyone who hasn't used the Finish Library yet gets an invite to sign in.",
+        }),
+        peopleBox,
+      ),
+    );
+    getMe()
+      .catch(() => null)
+      .then((me) => {
+        mountPeoplePicker(peopleBox, {
+          people: state.people ?? [],
+          domain: me?.email?.split("@")[1] ?? "corehome.com",
+          onChange: (list) => {
+            state.people = list;
+            if (state.id) saver.queue("people", list, "replace");
+          },
+        });
+      });
+
     const accessBox = h("div", { id: "rf-access" });
     const section = h(
       "section",
       { class: "rf-subsection", "aria-labelledby": "rf-access-title" },
-      h("h3", { id: "rf-access-title", text: "Who can see it once submitted" }),
+      h("h3", { id: "rf-access-title", text: "Which departments can see it" }),
       h("p", { class: "rf-hint", text: "Starts from your saved defaults in Settings." }),
       accessBox,
     );
@@ -1484,7 +1521,13 @@ function openPicker({ title, tabs, material, current = {}, onPick }) {
 
 function renderReview() {
   const problemsBox = h("div", { class: "rf-problems", "aria-live": "polite" }, h("p", { class: "rf-hint", text: "Checking…" }));
-  const submit = h("button", { type: "button", class: "btn", text: "Submit to ID", disabled: true });
+  const named = (state.people ?? []).length;
+  const submit = h("button", {
+    type: "button",
+    class: "btn",
+    text: named ? `Submit and notify ${named} ${named === 1 ? "person" : "people"}` : "Submit to ID",
+    disabled: true,
+  });
   const r = state.request;
   const submitted = r.status !== "Draft";
 
@@ -1519,7 +1562,13 @@ function renderReview() {
       state.request.status = "Submitted";
       state.request.submitted_at = new Date().toISOString();
       renderHeader();
-      setBanner("Submitted. ID can see it now, and you can keep editing.", "success");
+      const told = (state.people ?? []).length;
+      setBanner(
+        told
+          ? `Submitted. ${told} ${told === 1 ? "person has" : "people have"} been emailed, and you can keep editing.`
+          : "Submitted. The render team can see it now, and you can keep editing.",
+        "success",
+      );
       render();
     } catch (err) {
       if (err.status === 422) drawProblems(err.data.problems ?? []);
@@ -1619,6 +1668,7 @@ async function load(id) {
   state.followups = data.followups;
   state.canManage = data.can_manage_access;
   state.access = data.access ?? null;
+  state.people = data.people ?? [];
   if (state.canManage) state.departments = (await loadAccessDefaults().catch(() => ({ departments: [] }))).departments;
 }
 

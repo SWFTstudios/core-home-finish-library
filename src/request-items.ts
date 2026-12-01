@@ -6,6 +6,7 @@
  */
 import { atLeast, resolveAccess, type AccessLevel, type AccessMap } from "./request-access.ts";
 import { assigneeChange, itemStatusChange, rollUpStatus, type Role } from "./request-status.ts";
+import type { Notifier } from "./notify.ts";
 import {
   MAX_FILE_BYTES,
   MAX_THUMB_BYTES,
@@ -389,6 +390,8 @@ export interface ChildContext {
   isAdmin?: boolean;
   requestedBy?: string | null;
   access?: AccessMap;
+  /** Tells people about assignments and change requests. */
+  notify?: Notifier;
 }
 
 /** Keep the request's stored status in step with its items (once submitted). */
@@ -433,10 +436,16 @@ async function checkItemChanges(
     if (error) return { error, extra };
     if (to && to !== ctx.profileId) {
       // Items go to people who can work on them: the preparer, or a department with edit access.
-      const person = await db.prepare("SELECT id, team, department FROM profiles WHERE id = ?").bind(to).first<{ id: string; team: string | null; department: string | null }>();
-      if (!person || resolveAccess(person, ctx.requestedBy ?? null, ctx.access ?? {}) !== "edit") {
-        return { error: "Assign items to someone who can edit this request", extra };
-      }
+      const person = await db
+        .prepare(
+          `SELECT p.id, p.team, p.department, pp.level AS person_level
+           FROM profiles p LEFT JOIN request_people pp ON pp.email = p.email AND pp.request_id = ?
+           WHERE p.id = ?`,
+        )
+        .bind(ctx.requestId, to)
+        .first<{ id: string; team: string | null; department: string | null; person_level: string | null }>();
+      const canEdit = person && (resolveAccess(person, ctx.requestedBy ?? null, ctx.access ?? {}) === "edit" || person.person_level === "edit");
+      if (!canEdit) return { error: "Assign items to someone who can edit this request", extra };
     }
   }
   return { extra };
@@ -589,7 +598,23 @@ export async function handleRequestChildren(request: Request, db: D1Database, ct
       ]);
       if (failed) return failed;
       const requestStatus = "status" in value.fields ? await syncRequestStatus(db, requestId) : undefined;
-      return json({ item: await loadItem(db, requestId, childId), request_status: requestStatus });
+      const item = await loadItem(db, requestId, childId);
+      if (ctx.notify && item) {
+        const events = [];
+        const assignee = item.assignee_id as string | null;
+        const assigneeEmail = assignee
+          ? (await db.prepare("SELECT email FROM profiles WHERE id = ?").bind(assignee).first<{ email: string }>())?.email
+          : null;
+        // Someone else handed this item to a person: tell them.
+        if ("assignee_id" in value.fields && assignee && assignee !== source.assignee_id && assigneeEmail) {
+          events.push({ kind: "assigned" as const, email: assigneeEmail, requestId, itemId: childId });
+        }
+        if (value.fields.status === "Changes Requested" && source.status !== "Changes Requested" && assigneeEmail) {
+          events.push({ kind: "changes" as const, email: assigneeEmail, requestId, itemId: childId });
+        }
+        await ctx.notify(events);
+      }
+      return json({ item, request_status: requestStatus });
     }
 
     if (method !== "POST") return json({ error: "Method not allowed" }, 405);

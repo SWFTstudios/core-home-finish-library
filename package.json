@@ -35,6 +35,9 @@
     "db:migrate:files:local": "wrangler d1 execute render-portal-db --local --file=./migrations/007_request_files.sql",
     "db:migrate:status": "wrangler d1 execute render-portal-db --remote --file=./migrations/008_request_status.sql",
     "db:migrate:status:local": "wrangler d1 execute render-portal-db --local --file=./migrations/008_request_status.sql",
+    "db:migrate:people": "wrangler d1 execute render-portal-db --remote --file=./migrations/009_request_people.sql",
+    "db:migrate:people:local": "wrangler d1 execute render-portal-db --local --file=./migrations/009_request_people.sql",
+    "db:seed:demo-users:local": "wrangler d1 execute render-portal-db --local --file=./scripts/seed-demo-users.sql",
     "fetch:stitch-specs": "node scripts/fetch-stitch-specs.mjs"
   },
   "devDependencies": {

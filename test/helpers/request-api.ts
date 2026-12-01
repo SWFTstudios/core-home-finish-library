@@ -29,12 +29,14 @@ const TEAMS: Record<Who, [string | null, string | null]> = {
   admin: ["Admin", null],
 };
 
+const NAMES: Record<Who, string> = { pd: "Pat Preparer", id: "Indy Designer", gd: "Gale Graphics", sales: "Sam Sales", admin: "Ada Admin" };
+
 export function profileFor(who: Who) {
   const [team, department] = TEAMS[who];
   return {
     id: who,
     email: `${who}@example.test`,
-    full_name: who,
+    full_name: NAMES[who],
     team,
     department,
     job_title: null,
@@ -43,14 +45,23 @@ export function profileFor(who: Who) {
   };
 }
 
-export function setup(beforeV2 = "") {
+export function setup(beforeV2 = "", { origin = "https://example.test" } = {}) {
   const { db, raw } = createTestDb({ beforeV2: SEED + beforeV2 });
+  // Everyone in the seed has signed in before; addresses not in it are invitees.
+  raw.exec("UPDATE profiles SET last_sign_in_at = '2027-01-01T00:00:00Z'");
   const r2 = createFakeR2();
-  const env = { DB: db, RENDERS: r2.bucket };
+  const emails: { from: string; to: string; subject: string; text: string; html: string }[] = [];
+  const env = {
+    DB: db,
+    RENDERS: r2.bucket,
+    ALLOWED_EMAIL_DOMAIN: "example.test",
+    AUTH_EMAIL_FROM: "Core Home <no-reply@example.test>",
+    EMAIL: { send: async (m: any) => void emails.push(m) } as unknown as SendEmail,
+  };
 
   /** The raw Response (for files), with JSON bodies or FormData sent as they are. */
   async function fetchAs(who: Who, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-    const url = new URL(`https://example.test${path}`);
+    const url = new URL(`${origin}${path}`);
     const isForm = body instanceof FormData;
     const request = new Request(url, {
       method,
@@ -66,7 +77,7 @@ export function setup(beforeV2 = "") {
     const res = await fetchAs(who, method, path, body);
     return { status: res.status, body: (await res.json()) as any };
   }
-  return { call, fetchAs, raw, r2 };
+  return { call, fetchAs, raw, r2, emails };
 }
 
 export type Call = ReturnType<typeof setup>["call"];

@@ -4,7 +4,7 @@
 
 **Plain language summary:** Today PD asks ID for renders with a PowerPoint deck: a cover slide, an optional packaging brief, then one slide per item with the same 13 labels. This chapter maps every field in that deck into a structured model, records what the app already has, and sets the data model and build phases for replacing the deck with a request inside the Finish Library: a PD request form, a mobile-first read view for ID, status tracking per item and a PDF export.
 
-**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Next: sending a request to people with notifications and invites (Phase 11), the inbox (Phase 12), 3D snapshots (Phase 13) and the PDF export (Phase 6).
+**Status:** Phases 0 to 5 are built: the spec, the data model and API, images and files, the PD request form (`/requests/new`), the read view (`/requests/:id`) and item statuses, assignment and comments. Phase 11 (sending to people, notifications and invites) is built too. Next: the inbox (Phase 12), 3D snapshots (Phase 13) and the PDF export (Phase 6).
 
 **Source:** two real render-request decks that use the identical slide template (a 56-slide cleaning and organization program and a 43-slide gadgets line review template). Because both use the same template, these fields are the standard, not one person's habit. No customer names, real decks or server paths are stored in this repository; fixtures use made-up programs.
 
@@ -221,6 +221,21 @@ These adjust the build plan where the code says something different. Phase 1 fol
 - **Questions for PD:** comments can belong to an item (`request_comments.item_id`) and can ask for information (`needs_info`) until marked answered (`resolved_at`). The read view lists everything waiting on PD; the dashboard row shows "N need info".
 - **Delivered renders** are request files of kind `delivered_render` on the item; the render team and the preparer add them in the read view.
 - **Dashboard:** archived requests are left out of the tiles and hidden behind "Show archived"; "Due soon" means overdue or due within 3 business days.
+
+### Settled while building phase 11
+
+- **People are kept by email** in `request_people` (with a level: view, comment or edit), so someone who has never signed in can be added. When they first sign in with that address, the request is in their list. A person's own level and their department's combine, and the higher one wins.
+- **Only the preparer chooses people.** Anyone who can see the request sees who it went to. Only @corehome.com addresses (`ALLOWED_EMAIL_DOMAIN`) can be added.
+- **Emails** go through the same Cloudflare `EMAIL` binding and sender as the sign-in codes (`src/notify.ts`):
+  - On submit, everyone named gets one email; people who haven't signed in get an invite that links to sign-in and then to the request.
+  - People added after submitting get one email.
+  - Someone given an item by someone else gets "assigned".
+  - The preparer gets an email for each question ID asks.
+  - Whoever has an item gets "changes requested".
+- **Nobody is emailed about their own action. "Sent" and "added" go once per person per request** (a unique key); a failed email frees its key so the next save tries again.
+- **Every notification is also a row in `notifications`** (`GET /api/notifications`, `POST /api/notifications/read`) for the inbox (Phase 12).
+- **From localhost nothing is emailed unless `NOTIFY_LOCAL=1`.** Even then, Wrangler only simulates the send and writes the email to a temp file.
+- **Demo people for local testing** are in `scripts/seed-demo-users.sql` (`npm run db:seed:demo-users:local`). They're made-up @corehome.com addresses, so don't run it on production.
 
 ---
 
