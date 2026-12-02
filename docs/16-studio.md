@@ -20,7 +20,7 @@
 | Area | What it does |
 |------|--------------|
 | **Header** | File (Open, Open from library, Save to library, Export GLB, Render image, Save viewport as PNG, New scene), Add (Core Home hero products, model file), View (frame, front / back / side / top views, overlays). Tools: Select, Move, Rotate, Scale. Viewport shading: **Solid**, **Material**, **Rendered**. |
-| **Viewport** | Grey gradient backdrop, floor grid with red X / green Y axes, axis gizmo (click an axis to look down it), orange selection outline. Drag to orbit, right-drag to pan, scroll to zoom, click to select, double-click to frame. Drop model files (or a whole glTF folder) or an `.hdr` / `.exr` anywhere on it. |
+| **Viewport** | Blurred studio backdrop (grey gradient in Solid mode), floor grid with red X / green Y axes, axis gizmo (click an axis to look down it), orange selection outline. Drag to orbit, right-drag to pan, scroll to zoom, click to select, double-click to frame. Drop model files (or a whole glTF folder) or an `.hdr` / `.exr` anywhere on it. |
 | **Outliner** | Scene Collection → models → their parts, with show / hide and the finish each part wears. Filter box. |
 | **Properties** | **Render** (samples, light bounces, view transform, exposure), **Camera** (focal length in mm, depth of field), **World** (HDRI, strength, rotation, background, floor), **Object** (name, transform, size in mm, file units and up axis), **Material** (Core Home finish browser, mapping, surface values). |
 | **Status bar** | Mouse hints, messages, scene statistics (objects, vertices, triangles). |
@@ -74,11 +74,19 @@ Code: [`public/js/studio/studio-finishes.js`](../public/js/studio/studio-finishe
 
 ---
 
+## Glass
+
+The glass catalog lists decorations and tints (frosted, bubble, ribbed, tinted…) but no plain clear glass, so the Studio has physically based glass of its own (**Material › Glass**): clear (soda-lime, IOR 1.52, a faint green through thick edges and the base, like a real tumbler), crystal (low-iron, IOR 1.54), frosted, smoke, amber and cobalt. Tints come from absorption through the glass, so thick parts look darker than thin walls, as in real glass. The Glass hero cold cup opens in clear glass.
+
+**Rendered** mode traces real refraction through the 3 mm walls and the solid base, reflections, and absorption, so the straw bends where it enters the glass. Material Preview approximates it (screen-space refraction plus dispersion on edges). Glass on imported models works the same, provided the glass part is a closed solid with real wall thickness (a single-sided surface renders as a thin film).
+
+Surface fields for glass: IOR, roughness (frost), thickness (Material Preview only), absorption distance, glass tint and dispersion.
+
 ## Lighting (World)
 
-Six CC0 studio HDRIs from Poly Haven ship with the app ([`public/assets/hdri/README.md`](../public/assets/hdri/README.md)): softbox studio (default), photo studio, small studio, warm studio, warehouse, overcast, plus the configurator's built-in neutral room. **Upload .hdr / .exr** uses any other one, such as the Visualize project's own HDRI, which is the quickest way to match a Visualize render. Strength and rotation apply to lighting and background together.
+Six CC0 studio HDRIs from Poly Haven ship with the app ([`public/assets/hdri/README.md`](../public/assets/hdri/README.md)): photo studio (default: a neutral grey room with strip lights, so glass and metal read clearly), softbox studio, small studio, warm studio, warehouse, overcast, plus the configurator's built-in neutral room. **Upload .hdr / .exr** uses any other one, such as the Visualize project's own HDRI, which is the quickest way to match a Visualize render. Strength and rotation apply to lighting and background together.
 
-Background: studio gradient (default), the HDRI itself (with blur), a plain colour, or transparent. In **Rendered** mode the floor is a matte surface that fades into the backdrop, so the product sits in a pool of light with a real contact shadow; its colour is in the World tab.
+Background: the HDRI itself, blurred (default, as in Blender's Material Preview; glass needs something to refract), a grey gradient, a plain colour, or transparent. In **Rendered** mode the floor is a matte surface that fades into the backdrop, so the product sits in a pool of light with a real contact shadow; its colour is in the World tab.
 
 ---
 
@@ -88,7 +96,7 @@ Background: studio gradient (default), the HDRI itself (with blur), a plain colo
 
 Storage and routes: [Studio models](08-api-reference.md#studio-models) in the API reference. Table `studio_models` ([`migrations/012_studio_models.sql`](../migrations/012_studio_models.sql)); files in R2 under `studio-models/<id>/`. Every file's type is checked by its bytes, paths inside a model cannot leave it, and files are served sandboxed and only to signed-in people.
 
-The Core Home hero products are built into the app, so they are not saved to the library; use **Export GLB** to share one (with its finish baked in as textures) as a file, e.g. for ID to open in Blender or Visualize.
+A new Studio opens with the four Core Home hero products side by side (S. Steel tumbler, ceramic mug, glass cold cup in clear glass, plastic tumbler) in plain finishes; **File › New scene** clears it. The hero products are built into the app, so they are not saved to the library; use **Export GLB** to share one (with its finish baked in as textures) as a file, e.g. for ID to open in Blender or Visualize.
 
 ---
 
