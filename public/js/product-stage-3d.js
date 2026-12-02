@@ -1,6 +1,12 @@
 /**
  * Studio stage for the 3D product preview: renderer, image-based lighting, floor, camera,
- * product model and per-zone finishes. Shared by the configurator and the render QA page.
+ * product model and per-zone finishes. Used by the render QA page and the 2D shell export
+ * (npm run shells:export); the Studio has its own engine (studio/studio-engine.js).
+ *
+ * It uses the Studio's realistic look (realistic-look-3d.js): the photo-studio HDRI lights the
+ * product and, blurred, is the backdrop; a soft contact shadow grounds it; Khronos PBR Neutral
+ * tone mapping keeps finish colours true (the Studio uses the same look), so the 2D shells exported
+ * from here match the Studio's 3D view.
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -11,6 +17,7 @@ import { createFinishMaterial, createGraphicMaterial, disposeFinishMaterial } fr
 import { graphicRenderSpec } from "./graphic-application-spec.js";
 import { azimuthFrom, elevationFrom } from "./snapshot-labels.js";
 import { loadRenderData } from "./finish-render-data.js";
+import { createContactShadow, loadStudioHdri } from "./realistic-look-3d.js";
 
 export { loadRenderData };
 
@@ -42,6 +49,9 @@ const VIEWPORT = {
     shadow: 0.22,
   },
 };
+
+/** How bright the blurred studio backdrop is per theme (lighting is the same in both). */
+const BACKDROP = { light: { intensity: 1, blur: 0.55 }, dark: { intensity: 0.32, blur: 0.55 } };
 
 /** Blender's axis colours (X red, Y green, Z blue). */
 const AXIS_COLORS = { x: "#ff3352", y: "#8bdc00", z: "#2890ff" };
@@ -233,42 +243,42 @@ export function createProductStage(
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha, preserveDrawingBuffer });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // Khronos PBR Neutral: base colours come out as specified (made for product images).
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = showEnvironment;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (alpha) renderer.setClearColor(0x000000, 0);
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+  // The neutral room lights the first frames; the studio HDRI takes over once it has loaded.
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTexture;
   scene.environmentIntensity = 0.85;
+  let hdri = null;
+  const ready = loadStudioHdri()
+    .then((texture) => {
+      if (disposed) return;
+      hdri = texture;
+      scene.environment = texture;
+      scene.environmentIntensity = 1;
+      applyBackdrop();
+    })
+    .catch((err) => console.warn("Studio HDRI unavailable, using the neutral room", err));
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
-  keyLight.position.set(2.5, 6, 3.5);
-  keyLight.castShadow = showEnvironment;
-  keyLight.shadow.mapSize.set(2048, 2048);
-  keyLight.shadow.bias = -0.0002;
-  keyLight.shadow.normalBias = 0.01;
-  keyLight.shadow.radius = 6;
-  Object.assign(keyLight.shadow.camera, { near: 1, far: 14, left: -2, right: 2, top: 2, bottom: -2 });
-  scene.add(keyLight);
-
-  // Shadow catcher: only the product's contact shadow shows on the floor; the backdrop stays grey.
-  const floorMat = new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.3, depthWrite: false });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), floorMat);
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  floor.renderOrder = 1;
-  floor.visible = showEnvironment;
-  scene.add(floor);
+  // No lamps: the HDRI is the light, as in a photo studio. A soft contact shadow grounds the
+  // product; when path tracing, a real floor that fades into the backdrop takes its place.
+  const shadow = createContactShadow(renderer);
+  shadow.plane.userData.studioHelper = true;
+  shadow.plane.visible = showEnvironment;
+  scene.add(shadow.plane);
+  let shadowDirty = true;
 
   const grid = createFloorGrid();
   grid.visible = showEnvironment;
+  grid.userData.studioHelper = true;
   scene.add(grid);
 
   const gizmo = axisGizmo && showEnvironment ? createAxisGizmo(container) : null;
@@ -316,22 +326,36 @@ export function createProductStage(
   let materialSlug = null;
   let finishToken = 0;
   let theme = "light";
+  let disposed = false;
 
-  function setTheme(next) {
-    const changed = (next === "dark" ? "dark" : "light") !== theme || !backgroundTexture;
-    theme = next === "dark" ? "dark" : "light";
-    const isDark = theme === "dark";
-    keyLight.intensity = isDark ? 1.2 : 1.4;
+  /** Backdrop: the studio HDRI, blurred (dimmer in dark theme); a grey gradient until it loads. */
+  function applyBackdrop() {
     if (alpha || !showEnvironment) {
       scene.background = null;
       return;
     }
+    if (hdri) {
+      const look = BACKDROP[theme];
+      scene.background = hdri;
+      scene.backgroundBlurriness = look.blur;
+      scene.backgroundIntensity = look.intensity;
+    } else {
+      const look = VIEWPORT[theme];
+      backgroundTexture?.dispose();
+      backgroundTexture = gradientTexture(look.top, look.bottom);
+      scene.background = backgroundTexture;
+      scene.backgroundBlurriness = 0;
+      scene.backgroundIntensity = 1;
+    }
+  }
+
+  function setTheme(next) {
+    const changed = (next === "dark" ? "dark" : "light") !== theme || !scene.background;
+    theme = next === "dark" ? "dark" : "light";
     if (!changed) return;
+    applyBackdrop();
+    if (alpha || !showEnvironment) return;
     const look = VIEWPORT[theme];
-    backgroundTexture?.dispose();
-    backgroundTexture = gradientTexture(look.top, look.bottom);
-    scene.background = backgroundTexture;
-    floorMat.opacity = look.shadow;
     const u = grid.material.uniforms;
     u.uLine.value.setHex(look.line);
     u.uMinorAlpha.value = look.minor;
@@ -348,6 +372,7 @@ export function createProductStage(
     if (!product) return;
     product.group.rotation.y = side === "back" ? Math.PI : 0;
     product.group.updateMatrixWorld(true);
+    shadowDirty = true;
     const box = new THREE.Box3().setFromObject(product.group);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -411,6 +436,7 @@ export function createProductStage(
     product = buildProduct(slug);
     scene.add(product.group);
     userMoved = false;
+    shadowDirty = true;
     frame();
   }
 
@@ -478,8 +504,8 @@ export function createProductStage(
     const meshes = [];
     product.group.traverse((o) => o.isMesh && o.visible && meshes.push(o));
     const original = new Map(meshes.map((m) => [m, m.material]));
-    const shadows = keyLight.castShadow;
-    keyLight.castShadow = false;
+    const helpers = [shadow.plane, grid].map((o) => [o, o.visible]);
+    helpers.forEach(([o]) => (o.visible = false));
 
     const uvMaterial = (handle, mask) =>
       new THREE.ShaderMaterial({
@@ -550,7 +576,7 @@ export function createProductStage(
 
     renderer.setRenderTarget(null);
     renderer.setClearColor(prevClear, prevAlpha);
-    keyLight.castShadow = shadows;
+    helpers.forEach(([o, v]) => (o.visible = v));
     for (const [m, mat] of original) m.material = mat;
     for (const mat of [...Object.values(lit), uvBody, uvHandle, uvFixed, facingMaterial]) mat.dispose();
     target.dispose();
@@ -620,6 +646,10 @@ export function createProductStage(
 
   function render() {
     controls?.update();
+    if (shadowDirty && showEnvironment && product) {
+      shadow.update(scene, new THREE.Box3().setFromObject(product.group));
+      shadowDirty = false;
+    }
     if (grid.visible) {
       // Fade the grid relative to how far the camera sits from the product, so it reads the
       // same for a mug and a tall tumbler and dissolves before the far plane.
@@ -675,14 +705,14 @@ export function createProductStage(
   }
 
   function dispose() {
+    disposed = true;
     clearTimeout(resumeTimer);
     listeners.interact.clear();
     disposeProduct();
     controls?.dispose();
     envTexture.dispose();
     pmrem.dispose();
-    floor.geometry.dispose();
-    floorMat.dispose();
+    shadow.dispose();
     grid.geometry.dispose();
     grid.material.dispose();
     backgroundTexture?.dispose();
@@ -696,6 +726,8 @@ export function createProductStage(
 
   return {
     renderer,
+    /** Resolves once the studio HDRI lights the scene (or failed and the room stays). */
+    ready,
     setProduct,
     setFinishes,
     setTheme,

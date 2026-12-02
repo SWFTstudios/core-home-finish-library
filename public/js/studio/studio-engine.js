@@ -21,6 +21,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutlinePass } from "three/addons/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture } from "three-gpu-pathtracer";
+import { createContactShadow, createStudioFloor } from "../realistic-look-3d.js";
 
 /** Studio HDRIs shipped with the app (CC0, Poly Haven; see public/assets/hdri/README.md). */
 export const HDRIS = [
@@ -203,125 +204,6 @@ function createGizmo(container, onPick) {
   };
 }
 
-/**
- * Soft contact shadow for Material Preview (no light is added, so finishes are lit by the HDRI
- * alone): the scene seen from below as a silhouette, blurred, laid on the floor.
- */
-function createContactShadow(renderer) {
-  const size = 512;
-  const target = new THREE.WebGLRenderTarget(size, size);
-  const blurTarget = new THREE.WebGLRenderTarget(size, size);
-  const plane = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ map: target.texture, transparent: true, depthWrite: false, opacity: 0.7 }),
-  );
-  plane.rotation.x = -Math.PI / 2;
-  plane.position.y = 0.001;
-  plane.renderOrder = 1;
-  plane.name = "contact-shadow";
-  // Flip so the texture (seen from below) lines up with the floor (seen from above).
-  plane.scale.y = -1;
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  camera.rotation.x = Math.PI / 2;
-  const depthMaterial = new THREE.MeshDepthMaterial({ depthTest: false, depthWrite: false });
-  depthMaterial.onBeforeCompile = (shader) => {
-    shader.uniforms.uDarkness = { value: 1.6 };
-    shader.fragmentShader = `uniform float uDarkness;\n${shader.fragmentShader.replace(
-      "gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );",
-      "gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * uDarkness );",
-    )}`;
-  };
-  const blur = (horizontal) =>
-    new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, uDelta: { value: horizontal ? new THREE.Vector2(1 / size, 0) : new THREE.Vector2(0, 1 / size) }, uAmount: { value: 2 } },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uDelta; uniform float uAmount; varying vec2 vUv;
-        void main(){ vec4 s = vec4(0.0); float t = 0.0;
-          for (int i = -6; i <= 6; i++) { float w = exp(-float(i*i) / 18.0); s += texture2D(tDiffuse, vUv + uDelta * uAmount * float(i)) * w; t += w; }
-          gl_FragColor = s / t; }`,
-      depthTest: false,
-      depthWrite: false,
-    });
-  const blurH = blur(true);
-  const blurV = blur(false);
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blurH);
-  const quadScene = new THREE.Scene();
-  quadScene.add(quad);
-  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-  function update(scene, box) {
-    if (box.isEmpty()) {
-      plane.visible = false;
-      return;
-    }
-    const size3 = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const extent = Math.max(size3.x, size3.z) * 1.9 + 0.4;
-    plane.position.x = center.x;
-    plane.position.z = center.z;
-    plane.scale.set(extent, -extent, 1);
-    camera.left = -extent / 2;
-    camera.right = extent / 2;
-    camera.top = extent / 2;
-    camera.bottom = -extent / 2;
-    camera.near = 0;
-    camera.far = Math.max(size3.y * 0.5, 0.2);
-    camera.position.set(center.x, 0, center.z);
-    camera.updateProjectionMatrix();
-    plane.visible = false;
-    const prev = {
-      bg: scene.background,
-      override: scene.overrideMaterial,
-      target: renderer.getRenderTarget(),
-      clearAlpha: renderer.getClearAlpha(),
-      clear: renderer.getClearColor(new THREE.Color()),
-    };
-    const hidden = [];
-    scene.traverse((o) => {
-      if (o.userData.studioHelper && o.visible) {
-        hidden.push(o);
-        o.visible = false;
-      }
-    });
-    scene.background = null;
-    scene.overrideMaterial = depthMaterial;
-    renderer.setClearColor(0x000000, 0);
-    renderer.setRenderTarget(target);
-    renderer.clear();
-    renderer.render(scene, camera);
-    scene.overrideMaterial = prev.override;
-    scene.background = prev.bg;
-    hidden.forEach((o) => (o.visible = true));
-    for (let i = 0; i < 2; i++) {
-      quad.material = blurH;
-      blurH.uniforms.tDiffuse.value = target.texture;
-      renderer.setRenderTarget(blurTarget);
-      renderer.render(quadScene, quadCam);
-      quad.material = blurV;
-      blurV.uniforms.tDiffuse.value = blurTarget.texture;
-      renderer.setRenderTarget(target);
-      renderer.render(quadScene, quadCam);
-    }
-    renderer.setRenderTarget(prev.target);
-    renderer.setClearColor(prev.clear, prev.clearAlpha);
-    plane.visible = true;
-  }
-  return {
-    plane,
-    update,
-    dispose() {
-      target.dispose();
-      blurTarget.dispose();
-      plane.geometry.dispose();
-      plane.material.dispose();
-      depthMaterial.dispose();
-      blurH.dispose();
-      blurV.dispose();
-      quad.geometry.dispose();
-    },
-  };
-}
-
 const VIEW_DIRS = {
   front: [0, 0, 1],
   back: [0, 0, -1],
@@ -374,33 +256,10 @@ export function createStudio(container, hooks = {}) {
   const shadow = createContactShadow(renderer);
   shadow.plane.userData.studioHelper = true;
   scene.add(shadow.plane);
-  // The floor fades out towards its edge (alpha map), so renders show a pool of floor under
-  // the product blending into the backdrop, like a photo-studio sweep, with no hard horizon.
-  const floorFade = (() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 256;
-    const ctx = c.getContext("2d");
-    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, "#fff");
-    g.addColorStop(0.45, "#fff");
-    g.addColorStop(1, "#000");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(c);
-  })();
-  const floorMaterial = new THREE.MeshStandardMaterial({
-    color: 0xd8d8d8,
-    roughness: 0.92,
-    metalness: 0,
-    alphaMap: floorFade,
-    transparent: true,
-    depthWrite: false,
-  });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96), floorMaterial);
-  floor.rotation.x = -Math.PI / 2;
-  floor.name = "Studio floor";
+  const studioFloor = createStudioFloor();
+  const floor = studioFloor.mesh;
+  const floorMaterial = studioFloor.material;
   floor.userData.studioHelper = true;
-  floor.visible = false;
   scene.add(floor);
 
   const solidMaterial = new THREE.MeshMatcapMaterial({ matcap: clayMatcap() });
@@ -805,16 +664,8 @@ export function createStudio(container, hooks = {}) {
   }
 
   // ---------------------------------------------------------------- render loop
-  /** Size the render floor to the products: about six times their footprint. */
-  function fitFloor() {
-    const box = contentBox();
-    if (box.isEmpty()) return;
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    floor.position.set(center.x, 0, center.z);
-    floor.scale.setScalar(Math.max(size.x, size.z, size.y * 0.6) * 3 + 0.5);
-    floor.updateMatrixWorld(true);
-  }
+  /** Size the render floor to the products. */
+  const fitFloor = () => studioFloor.fit(contentBox());
 
   function syncPathTracer() {
     if (ptDirty.scene) {
@@ -981,6 +832,30 @@ export function createStudio(container, hooks = {}) {
     }
   }
 
+  /**
+   * The viewport exactly as framed (any shading mode, grid included, no selection outline) as a
+   * PNG, with the camera angle around `front` (an object whose +Z faces the viewer at 0°, e.g. a
+   * product, turned by `frontRad`). Rendered and read in one go, so it works without
+   * preserveDrawingBuffer.
+   */
+  async function snapshot({ front = null, frontRad = 0 } = {}) {
+    const outlineWas = outline.enabled;
+    outline.enabled = false;
+    if (shading === "rendered") {
+      syncPathTracer();
+      pathTracer.renderSample();
+    } else {
+      composer.render();
+    }
+    const canvas = renderer.domElement;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    outline.enabled = outlineWas;
+    const center = front ? new THREE.Box3().setFromObject(front).getCenter(new THREE.Vector3()) : controls.target.clone();
+    const offset = new THREE.Vector3().subVectors(camera.position, center);
+    const frontDeg = ((frontRad + (front?.rotation.y ?? 0)) * 180) / Math.PI;
+    return { blob, width: canvas.width, height: canvas.height, offset: offset.toArray(), frontDeg, view: "3d" };
+  }
+
   /** Scene statistics for the status bar (Blender's "Scene Statistics"). */
   function stats() {
     let objects = 0;
@@ -1016,9 +891,7 @@ export function createStudio(container, hooks = {}) {
     transform.dispose();
     gizmo?.dispose();
     shadow.dispose();
-    floor.geometry.dispose();
-    floorMaterial.dispose();
-    floorFade.dispose();
+    studioFloor.dispose();
     screenBg?.dispose();
     composer.dispose();
     pathTracer.dispose();
@@ -1072,6 +945,7 @@ export function createStudio(container, hooks = {}) {
     materialsChanged,
     renderImage,
     thumbnail,
+    snapshot,
     stats,
     viewState,
     dispose,

@@ -1,7 +1,7 @@
 /**
  * Labels for 3D snapshots: the camera angle in words and the finishes, graphic and material in the
  * picture, so a snapshot attached to a render request can't be misread. Pure, so it is unit tested in
- * Node (test/snapshot-labels.test.mjs). Used by the configurator, the request form and the read view.
+ * Node (test/snapshot-labels.test.mjs). Used by the Studio, the request form and the read view.
  *
  * Angles: azimuth is degrees around the product from its front (the logo side), positive when the
  * camera has moved to the right of someone facing the front; elevation is degrees above level.

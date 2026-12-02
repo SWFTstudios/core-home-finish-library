@@ -78,7 +78,7 @@ This repository unifies two efforts:
 | Area | Location | Purpose |
 |------|----------|---------|
 | Documentation | `docs/` | This project book |
-| Configurator UI | `public/configurator/`, `public/css/configurator.css`, `public/js/` | Finish Library experience |
+| Configurator UI | `public/studio/`, `public/css/studio.css`, `public/js/` | Finish Library experience |
 | API | `src/index.ts` | Cloudflare Worker |
 | Data | `schema.sql`, `seed.sql`, `public/api/catalog` | D1 schema + static catalog for Pages |
 | Config | `wrangler.jsonc`, `.env.example` | Deploy and bindings |

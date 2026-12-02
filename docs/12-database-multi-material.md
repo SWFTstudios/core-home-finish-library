@@ -14,7 +14,7 @@
 |-------|---------------|-----|
 | **D1 schema** | [`schema.sql`](../schema.sql) — `material_types`, `finishes`, `finish_graphic_compat`, `request_finishes.zone` | `finishes` has **no `material_slug`**; ~109 rows are SS factory data |
 | **API** | [`src/index.ts`](../src/index.ts) `GET /api/catalog?material=` | Returns **all** finishes; `material` is echoed but **not used to filter** |
-| **UI** | [`public/js/configurator.js`](../public/js/configurator.js) | Only `stainless_steel` is `enabled=1` in seed; other tabs visible but share SS data |
+| **UI** | [`public/js/studio/studio-look.js`](../public/js/studio/studio-look.js) | Only `stainless_steel` is `enabled=1` in seed; other tabs visible but share SS data |
 | **Import** | [`scripts/import-finish-library.mjs`](../scripts/import-finish-library.mjs) | Single sheet (`Library`) from one xlsx |
 | **Pages fallback** | [`public/api/catalog`](../public/api/catalog) | Static JSON until Worker + remote D1 are live |
 

@@ -149,9 +149,9 @@ export function isPublicPath(pathname: string): boolean {
 
 /** Only same-site relative paths are followed after sign-in (no open redirects). */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next || typeof next !== "string") return "/configurator/";
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/configurator/";
-  if (next.startsWith("/login") || next.startsWith("/api/")) return "/configurator/";
+  if (!next || typeof next !== "string") return "/studio/";
+  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/studio/";
+  if (next.startsWith("/login") || next.startsWith("/api/")) return "/studio/";
   return next;
 }
 

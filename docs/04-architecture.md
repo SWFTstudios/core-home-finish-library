@@ -13,7 +13,7 @@
 | Layer | Technology | Location |
 |-------|------------|----------|
 | Frontend | HTML, CSS, vanilla JavaScript (ES modules, no bundler) | `public/` |
-| 3D preview | Three.js (vendored, loaded through an import map) | `public/js/configurator-preview-3d.js`, `public/js/product-stage-3d.js` |
+| 3D preview | Three.js (vendored, loaded through an import map) | `public/js/studio/studio-engine.js`, `public/js/product-stage-3d.js` |
 | Dashboard motion | GSAP + SplitText, Lenis smooth scroll (vendored in `public/vendor/`); off under `prefers-reduced-motion` | `public/js/dashboard-motion.js` |
 | API and page gating | Cloudflare Worker (TypeScript) | `src/index.ts` and the modules it calls |
 | Database | Cloudflare D1 (SQLite) | `schema.sql`, `migrations/`, binding `DB` |
@@ -100,10 +100,10 @@ Roles (PD, ID, GD, Admin) come from `profiles.team`. Admin is granted, not chose
 
 | Piece | File | Role |
 |-------|------|------|
-| Page shell | `public/configurator/index.html` | HUD markup, import map for Three.js |
-| Layout / theme | `public/css/configurator.css` | Viewport HUD, wheel, shelf, search card |
-| App logic | `public/js/configurator.js` | Wheel, browse filters, theme, API fetch |
-| 3D scene | `public/js/configurator-preview-3d.js` | WebGL preview (code-built products and body/logo zones); scene in `product-stage-3d.js`. See [11](11-3d-materials-primer.md), [13](13-3d-preview-pipeline.md) |
+| Page shell | `public/studio/index.html` | HUD markup, import map for Three.js |
+| Layout / theme | `public/css/studio.css` | Viewport HUD, wheel, shelf, search card |
+| App logic | `public/js/studio/studio-look.js` | Wheel, browse filters, theme, API fetch |
+| 3D scene | `public/js/studio/studio-engine.js` | WebGL preview (code-built products and body/logo zones); scene in `product-stage-3d.js`. See [11](11-3d-materials-primer.md), [13](13-3d-preview-pipeline.md) |
 | Filters | `public/js/finish-wheel-filters.js` | Sort, color group, style, process |
 | Grouping | `public/js/library-grouping.js` | Style families for filters and the library |
 | Navbar | `public/js/components/core-home-navbar.js` | Navigation, theme toggle, `lumina-theme-change` |

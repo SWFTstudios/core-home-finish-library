@@ -8,7 +8,7 @@
  *   <side>-metal.png  mirror-metal and brushed-metal reflections, and how directly it faces us
  * Compositing looks up the finish colour map (finish-albedo.js) at u/v and lights it with those
  * passes, using the same roughness / metalness / clearcoat / transmission numbers as the 3D
- * material and the same ACES tone curve. Lid, straw and liner keep their neutral shell pixels.
+ * material and the same tone curve (Khronos PBR Neutral). Lid, straw and liner keep their neutral shell pixels.
  */
 import { buildAlbedo } from "./finish-albedo.js";
 import { badgeMask, sampleMask } from "./logo-art.js";
@@ -29,21 +29,31 @@ function linToSrgb8(x) {
   return Math.max(0, Math.min(255, Math.round(v * 255)));
 }
 
-/** Three.js ACESFilmicToneMapping (exposure 1), so 2D matches the 3D view. */
-function aces(r, g, b, out) {
-  r /= 0.6;
-  g /= 0.6;
-  b /= 0.6;
-  const ir = 0.59719 * r + 0.35458 * g + 0.04823 * b;
-  const ig = 0.076 * r + 0.90834 * g + 0.01566 * b;
-  const ib = 0.0284 * r + 0.13383 * g + 0.83777 * b;
-  const fit = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
-  const fr = fit(ir);
-  const fg = fit(ig);
-  const fb = fit(ib);
-  out[0] = Math.min(1, Math.max(0, 1.60475 * fr - 0.53108 * fg - 0.07367 * fb));
-  out[1] = Math.min(1, Math.max(0, -0.10208 * fr + 1.10813 * fg - 0.00605 * fb));
-  out[2] = Math.min(1, Math.max(0, -0.00327 * fr - 0.07276 * fg + 1.07602 * fb));
+/** Three.js NeutralToneMapping (Khronos PBR Neutral, exposure 1), so 2D matches the 3D view. */
+function neutral(r, g, b, out) {
+  const start = 0.8 - 0.04;
+  const desaturation = 0.15;
+  const x = Math.min(r, g, b);
+  const offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  r -= offset;
+  g -= offset;
+  b -= offset;
+  const peak = Math.max(r, g, b);
+  if (peak >= start) {
+    const d = 1 - start;
+    const newPeak = 1 - (d * d) / (peak + d - start);
+    const scale = newPeak / peak;
+    r *= scale;
+    g *= scale;
+    b *= scale;
+    const t = 1 - 1 / (desaturation * (peak - newPeak) + 1);
+    r += (newPeak - r) * t;
+    g += (newPeak - g) * t;
+    b += (newPeak - b) * t;
+  }
+  out[0] = Math.min(1, Math.max(0, r));
+  out[1] = Math.min(1, Math.max(0, g));
+  out[2] = Math.min(1, Math.max(0, b));
 }
 
 function imageData(img) {
@@ -276,7 +286,7 @@ export function compositeFinish(
       }
     }
 
-    aces(r, g, b, tone);
+    neutral(r, g, b, tone);
     if (transmission <= 0) {
       o[p] = linToSrgb8(tone[0]);
       o[p + 1] = linToSrgb8(tone[1]);
@@ -378,7 +388,7 @@ function applyLogo(o, passes, spec, { mask, gspec, placement }) {
       const coat = gspec.clearcoat * reflection(gloss, satin, 0.05);
       for (let c = 0; c < 3; c++) lit[c] = ink[c] * diffuse * shadeK + refl + coat + glint;
     }
-    aces(lit[0], lit[1], lit[2], tone);
+    neutral(lit[0], lit[1], lit[2], tone);
     const a = Math.min(1, m * gspec.opacity);
     const baseA = o[p + 3] / S[p + 3];
     const outA = baseA + a * (1 - baseA);

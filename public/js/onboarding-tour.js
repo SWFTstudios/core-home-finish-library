@@ -205,18 +205,18 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
   return { close: () => close(false) };
 }
 
-/** The Finish Library (configurator) walkthrough. */
+/** The Finish Library walkthrough (the Studio). */
 export function finishLibrarySteps(name = "") {
   return [
     {
       title: name ? `Welcome to the Finish Library, ${name}` : "Welcome to the Finish Library",
-      body: "Here’s a one-minute tour: how to find a finish, see it on the product, and choose how the logo is applied.",
+      body: "Here’s a one-minute tour of the Studio: find a finish, see it on the product, choose how the logo is applied, and snap a view for a render request.",
       cta: "Start the tour",
     },
     {
       target: "#material-row",
       title: "Start with a material",
-      body: "Ceramic, glass, stainless steel or plastic. Each tab loads that product and its finishes.",
+      body: "Ceramic, glass, stainless steel or plastic. Each tab brings that product forward and loads its finishes; clicking a product does the same.",
     },
     {
       target: ".finish-dial",
@@ -240,7 +240,7 @@ export function finishLibrarySteps(name = "") {
         return { left: innerWidth / 2 - w / 2, top: innerHeight * 0.44 - hgt / 2, right: innerWidth / 2 + w / 2, bottom: innerHeight * 0.44 + hgt / 2 };
       },
       title: "Turn the product",
-      body: "In 3D, click and drag to orbit the product. Use the zoom buttons on the left, or reset the view.",
+      body: "Drag to orbit, right-drag to pan, scroll to zoom. Double-click a product to frame it. Rendered (top right) shows finishes, glass and shadows as they really look.",
     },
     {
       target: ".preview-view-toggle",
@@ -251,7 +251,7 @@ export function finishLibrarySteps(name = "") {
     {
       target: ".preview-zone",
       title: "Finish the body or the logo",
-      body: "Pick Body or Logo to finish each part separately, or use Match body to keep them the same.",
+      body: "Pick Body or Logo to finish each part separately; Reset logo puts the application's own ink back.",
       round: true,
     },
     {
@@ -259,6 +259,12 @@ export function finishLibrarySteps(name = "") {
       title: "Choose a logo application",
       body: "See the logo laser etched, printed, embossed and more, rendered on the product in the current finish.",
       side: "top",
+    },
+    {
+      target: "#snapshot-to-request",
+      title: "Snap a view for a render request",
+      body: "Frame the product with the camera, then Snapshot adds that exact view, labelled with its angle and finishes, to a request.",
+      round: true,
     },
     {
       target: ".core-home-account__trigger",

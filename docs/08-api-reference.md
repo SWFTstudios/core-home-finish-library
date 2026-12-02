@@ -81,7 +81,7 @@ Signs the person out on every device.
 
 ### `GET /api/catalog`
 
-Boot payload for [`/configurator/`](../public/configurator/index.html). All UI options (materials, finishes, graphic types) come from this response.
+Boot payload for [`/configurator/`](../public/studio/index.html). All UI options (materials, finishes, graphic types) come from this response.
 
 #### Phase 1 (Pages — live today)
 

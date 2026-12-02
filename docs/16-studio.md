@@ -8,12 +8,29 @@
 
 ## Where it fits
 
+The Studio is the Finish Library's **main interface** (home page, and where you land after signing in). The old configurator was folded into it in December 2026; `/configurator/…` links redirect here with their parameters.
+
 | Page | For |
 |------|-----|
-| Configurator (`/configurator/`) | Browsing the catalog: one hero product per material, finish wheel, specs, render requests. Unchanged. |
-| **Studio** (`/studio/`) | Working on a model: your own models, a finish per part, render-quality images. Reached from the navbar (**Studio**) or the configurator's **Open in Studio** button, which brings the product and finish across. |
+| **Studio** (`/studio/`) | Working with products: the four hero products in their looks, the finish wheel, Body / Logo, graphic applications, finish details, 3D / 2D, snapshots for render requests, Add to Folder, Create render request, plus model import, real glass, path-traced renders and the model library. |
+| Library (`/library.html`) | The finish catalog, set up like the old Standards page: material → type → finish, every detail. **View in the Studio** opens a finish on its product. |
 
----
+## Looks: the configurator's controls, in the Studio
+
+[`public/js/studio/studio-look.js`](../public/js/studio/studio-look.js). A *look* is a hero product's material, body finish, logo finish and graphic application. Each of the four products in the scene keeps its own look, so switching away and back finds it as it was.
+
+| Control | Where | What it does |
+|---------|-------|--------------|
+| Material tabs | Top of the viewport | Ceramic, Glass, S. Steel, Plastic: brings that product forward (selects and frames it) and loads its finishes. Clicking a product in the viewport or outliner does the same. |
+| Body / Logo | Under the tabs | Which part the wheel finishes. Logo is available once a graphic application is picked; **Reset logo** puts the application's own ink back. |
+| Finish wheel | Right edge of the viewport | Scroll, drag or click a swatch; ↑ / ↓ buttons or arrow keys. The tab on its edge slides it off screen and back (tap it, or swipe it right / left); the choice is remembered, and phones start with it tucked away. |
+| Graphic application shelf | Bottom of the viewport | The product in the current finish wearing each application (or **No logo**). |
+| 3D / 2D | Bottom left | 2D shows the front / back shells (the same 2D pipeline as before, [13](13-3d-preview-pipeline.md)). |
+| Finish tab | Properties, first tab | Finish details (durability, cost, process, price band, steps, matte / glossy, printing limits, microwave / dishwasher, adhesion, notes), **Find a finish** (search, sort, colour, style, process: these narrow the wheel), **Create render request**, **Add to folder**. |
+| Snapshot | Header (or `P`) | Takes the view exactly as you framed it with the camera, in any shading mode, labelled with its angle around the product's front and its finishes, and adds it to an item of a render request you can edit (or a new item from the look), or downloads it. Opened from the request form (`?request=&item=`), it goes straight to that item. |
+| Finish wheel and shelf | View menu | Hide the whole look HUD for a clean Blender-style viewport. |
+
+URL parameters: `?material=&finish=` (slug or id) opens a product in a finish; `?body=&logo=&graphic=` (ids) opens a full look, as the request form does; `?view=2d`; `?request=&item=&item_name=` targets snapshots; `?model=<id>` opens a library model instead.
 
 ## Layout (Blender's, in the app's colours)
 
@@ -39,7 +56,7 @@ Keyboard: `Home` frame all · `F` frame selected · `1` / `3` / `7` front / righ
 
 **Render image** (`F12`) path-traces a still at 2048², 3000² (Amazon), 1920 × 1080, 2400 × 3000 or the viewport size, at 128 / 384 / 1024 samples, and offers it as a PNG. With **Background › Transparent** the PNG is a cut-out.
 
-**Colour.** The default view transform is **Khronos PBR Neutral**, built for e-commerce product images: base colours come out as they were specified, not shifted by a filmic curve. AgX (Blender's default) and ACES (the configurator's) are in the Render tab.
+**Colour.** The default view transform is **Khronos PBR Neutral**, built for e-commerce product images: base colours come out as they were specified, not shifted by a filmic curve. AgX (Blender's default) and ACES (the old configurator look) are in the Render tab.
 
 ---
 
@@ -55,13 +72,13 @@ Keyboard: `Home` frame all · `F` frame selected · `1` / `3` / `7` front / righ
 
 Limit: 95 MB in all (the Worker's request limit), so a model that opens can also be saved. SOLIDWORKS parts and STEP files are not opened in the browser: export GLB (Visualize: File › Export) or STL / OBJ from SOLIDWORKS; see [14 — Visualize parity](14-solidworks-visualize-parity.md).
 
-**Size and orientation.** 1 scene unit = 100 mm, the same as the configurator. The file's units are guessed from its size (housewares are 5–60 cm) and can be changed in **Object › Import › File units**, as can **Up axis**. The model is stood on the floor, centred; a second model is placed beside the first.
+**Size and orientation.** 1 scene unit = 100 mm, the same as the hero products. The file's units are guessed from its size (housewares are 5–60 cm) and can be changed in **Object › Import › File units**, as can **Up axis**. The model is stood on the floor, centred; a second model is placed beside the first.
 
 ---
 
 ## Finishes on any part
 
-Select a part (or a whole model to finish every part), open **Material**, pick a catalog material (S. Steel, Ceramic, Glass, Plastic) and click a finish. It becomes exactly the material the configurator builds ([`public/js/finish-render-spec.js`](../public/js/finish-render-spec.js) → [`public/js/finish-material-3d.js`](../public/js/finish-material-3d.js)): de-lit factory-photo colour maps, ombré gradients, glitter flakes, coats, glass tint and the hand corrections in [`public/data/finish-render-overrides.json`](../public/data/finish-render-overrides.json).
+Select a part (or a whole model to finish every part), open **Material**, pick a catalog material (S. Steel, Ceramic, Glass, Plastic) and click a finish. It becomes exactly the material the finish wheel puts on the hero products ([`public/js/finish-render-spec.js`](../public/js/finish-render-spec.js) → [`public/js/finish-material-3d.js`](../public/js/finish-material-3d.js)): de-lit factory-photo colour maps, ombré gradients, glitter flakes, coats, glass tint and the hand corrections in [`public/data/finish-render-overrides.json`](../public/data/finish-render-overrides.json).
 
 | Setting | Meaning |
 |---------|---------|
@@ -84,7 +101,7 @@ Surface fields for glass: IOR, roughness (frost), thickness (Material Preview on
 
 ## Lighting (World)
 
-Six CC0 studio HDRIs from Poly Haven ship with the app ([`public/assets/hdri/README.md`](../public/assets/hdri/README.md)): photo studio (default: a neutral grey room with strip lights, so glass and metal read clearly), softbox studio, small studio, warm studio, warehouse, overcast, plus the configurator's built-in neutral room. **Upload .hdr / .exr** uses any other one, such as the Visualize project's own HDRI, which is the quickest way to match a Visualize render. Strength and rotation apply to lighting and background together.
+Six CC0 studio HDRIs from Poly Haven ship with the app ([`public/assets/hdri/README.md`](../public/assets/hdri/README.md)): photo studio (default: a neutral grey room with strip lights, so glass and metal read clearly), softbox studio, small studio, warm studio, warehouse, overcast, plus a built-in neutral room. **Upload .hdr / .exr** uses any other one, such as the Visualize project's own HDRI, which is the quickest way to match a Visualize render. Strength and rotation apply to lighting and background together.
 
 Background: the HDRI itself, blurred (default, as in Blender's Material Preview; glass needs something to refract), a grey gradient, a plain colour, or transparent. In **Rendered** mode the floor is a matte surface that fades into the backdrop, so the product sits in a pool of light with a real contact shadow; its colour is in the World tab.
 
@@ -120,4 +137,4 @@ Vendored libraries (no build step, loaded through the page's import map): Three.
 - **Path tracing needs a real GPU.** On a laptop's integrated graphics, Rendered mode is usable but slow; a final 3000² image at 1024 samples can take minutes. There is no denoiser yet, so low sample counts look grainy.
 - **Imported meshes keep their own normal / AO maps only with Model material**: a catalog finish replaces the whole material.
 - **Wrap around** suits round drinkware. Boxes and odd shapes may want Model UVs.
-- **Next:** a mesh → zone map per saved model (`body`, `logo`, …) so a Studio model can replace a material's code-built hero product in the configurator ([13](13-3d-preview-pipeline.md) Stage 3); graphic applications (logo badge) in the Studio; a denoiser for Rendered mode; STEP import (OpenCascade in WebAssembly) if ID needs it.
+- **Next:** a mesh → zone map per saved model (`body`, `logo`, …) so an uploaded model can take a material's place in the look (finish wheel, logo badge) instead of the code-built hero product ([13](13-3d-preview-pipeline.md) Stage 3); a denoiser for Rendered mode; STEP import (OpenCascade in WebAssembly) if ID needs it.

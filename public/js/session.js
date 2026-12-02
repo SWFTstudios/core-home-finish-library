@@ -111,7 +111,7 @@ export function applyStoredTheme() {
 }
 
 /** Same-site path to continue to after sign-in (mirrors the Worker's rule). */
-export function nextPath(defaultPath = "/configurator/") {
+export function nextPath(defaultPath = "/studio/") {
   const next = new URLSearchParams(window.location.search).get("next");
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return defaultPath;
   if (next.startsWith("/login") || next.startsWith("/api/")) return defaultPath;

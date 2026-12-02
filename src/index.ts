@@ -113,8 +113,20 @@ export default {
       return redirect(url, `/welcome/?next=${encodeURIComponent(path + url.search)}`);
     }
 
-    if (request.method === "GET" && (path === "/" || path === "" || path === "/configurator")) {
-      return redirect(url, "/configurator/");
+    // The Studio is home (3D / 2D, finish wheel, snapshots, requests); the Library is the catalog.
+    if (request.method === "GET" && (path === "/" || path === "")) {
+      return redirect(url, "/studio/");
+    }
+    // The configurator was folded into the Studio (Dec 2026); old links and bookmarks keep working,
+    // with their ?material=&finish=&body=&logo=&graphic=&request=&item=&view= intact.
+    if (request.method === "GET" && (path === "/configurator" || path.startsWith("/configurator/"))) {
+      return redirect(url, `/studio/${url.search}`);
+    }
+    if (request.method === "GET" && (path === "/studio" || path === "/studio/index.html")) {
+      return redirect(url, `/studio/${url.search}`);
+    }
+    if (request.method === "GET" && (path === "/library" || path === "/library/")) {
+      return redirect(url, `/library.html${url.search}`);
     }
 
     // The one-product request form was replaced by the render request form.

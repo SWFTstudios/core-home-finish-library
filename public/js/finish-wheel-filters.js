@@ -1,5 +1,5 @@
 /**
- * Finish wheel browse helpers — search, filter, and sort for the configurator dial.
+ * Finish wheel browse helpers — search, filter, and sort for the Studio's finish wheel.
  */
 import { inferStyleFamily, processMeta, processSlug, STYLE_FAMILIES } from "./library-grouping.js";
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-lumina-theme="dark">
+<html lang="en" data-lumina-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,6 +9,7 @@
     <link rel="apple-touch-icon" href="/assets/brand/webflow/apple-touch-icon.png" />
     <link rel="stylesheet" href="/css/lumina-finish.css" />
     <link rel="stylesheet" href="/css/core-home-navbar.css" />
+    <link rel="stylesheet" href="/css/finish-tools.css" />
     <link rel="stylesheet" href="/css/studio.css" />
     <script type="importmap">
       {
@@ -50,7 +51,7 @@
               <button type="button" role="menuitem" data-add-product="stainless_steel">Tumbler (S. Steel)</button>
               <button type="button" role="menuitem" data-add-product="ceramic">Mug (Ceramic)</button>
               <button type="button" role="menuitem" data-add-product="glass">Cold cup (Glass)</button>
-              <button type="button" role="menuitem" data-add-product="plastic">Cold cup (Plastic)</button>
+              <button type="button" role="menuitem" data-add-product="plastic">Tumbler (Plastic)</button>
               <hr />
               <button type="button" role="menuitem" data-action="open">Model file…</button>
             </div>
@@ -71,6 +72,7 @@
               <label class="studio-menu-check"><input type="checkbox" data-overlay="grid" checked /> Floor grid</label>
               <label class="studio-menu-check"><input type="checkbox" data-overlay="gizmo" checked /> Axis gizmo</label>
               <label class="studio-menu-check"><input type="checkbox" data-overlay="outline" checked /> Selection outline</label>
+              <label class="studio-menu-check"><input type="checkbox" id="toggle-hud" checked /> Finish wheel and shelf</label>
             </div>
           </div>
         </div>
@@ -107,6 +109,10 @@
           </button>
         </div>
 
+        <button type="button" class="studio-render-btn" id="snapshot-to-request" title="Snapshot this view for a render request (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /><circle cx="12" cy="12" r="3.2" /></svg>
+          Snapshot
+        </button>
         <button type="button" class="studio-render-btn" data-action="render" title="Render image (F12)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="12" rx="2" /><circle cx="12" cy="12.5" r="3.5" /><path d="M8.5 6.5l1.5-2h4l1.5 2" /></svg>
           Render
@@ -119,6 +125,50 @@
             <p class="studio-chip" id="studio-samples" hidden></p>
             <p class="studio-chip studio-chip--busy" id="studio-busy" hidden></p>
           </div>
+          <div class="studio-hud" id="studio-hud">
+            <div class="studio-hud-top">
+              <div id="material-row" class="studio-material-tabs" role="tablist" aria-label="Material"></div>
+              <div class="preview-zone studio-zone" role="radiogroup" aria-label="Part to finish">
+                <button type="button" class="preview-zone-btn" data-zone="body" role="radio" aria-checked="true">Body</button>
+                <button type="button" class="preview-zone-btn" data-zone="logo" role="radio" aria-checked="false">Logo</button>
+                <button type="button" id="preview-zone-reset" class="studio-zone-reset" hidden title="Back to the application's own ink">Reset logo</button>
+              </div>
+              <p id="preview-zone-hint" class="studio-zone-hint" role="status" aria-live="polite" hidden></p>
+            </div>
+            <div class="finish-dial studio-dial">
+              <div class="wheel-controls">
+                <button type="button" id="wheel-up" class="wheel-nav-btn" aria-label="Previous finish">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 14.5 5.5-5.5 5.5 5.5" /></svg>
+                </button>
+                <button type="button" id="wheel-down" class="wheel-nav-btn" aria-label="Next finish">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></svg>
+                </button>
+              </div>
+              <div id="wheel-viewport" class="finish-wheel-viewport" tabindex="0" aria-label="Finish wheel: scroll, drag or click a swatch to choose a finish">
+                <ul id="wheel-list" class="finish-wheel-list" role="listbox" aria-label="Finishes"></ul>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="wheel-toggle"
+              class="studio-wheel-toggle"
+              aria-controls="wheel-viewport"
+              aria-expanded="true"
+              title="Hide the finish wheel (tap, or swipe right)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6.5 5.5 5.5-5.5 5.5" /></svg>
+              <span class="visually-hidden">Finish wheel</span>
+            </button>
+            <section class="graphic-shelf studio-shelf" aria-label="Graphic application">
+              <p class="graphic-shelf-title">Graphic application</p>
+              <div id="carousel-track" class="graphic-track" role="listbox" aria-label="Graphic applications"></div>
+            </section>
+            <div class="preview-view-toggle studio-view-toggle" role="radiogroup" aria-label="3D or 2D">
+              <button type="button" class="preview-view-btn" data-view="3d" role="radio" aria-checked="true">3D</button>
+              <button type="button" class="preview-view-btn" data-view="2d" role="radio" aria-checked="false">2D</button>
+            </div>
+          </div>
+          <div id="studio-2d" class="preview-2d studio-2d" role="img" aria-label="2D product preview: front and back" hidden></div>
           <div class="studio-empty" id="studio-empty" hidden>
             <p class="studio-empty-title">Drop a model here</p>
             <p>GLB, glTF (with its .bin and textures), USDZ, FBX, OBJ + MTL, STL or PLY, up to 95 MB.</p>
@@ -142,6 +192,9 @@
           </section>
           <section class="studio-props" aria-label="Properties">
             <nav class="studio-tabs" role="tablist" aria-label="Properties" aria-orientation="vertical">
+              <button type="button" class="studio-tab" role="tab" data-tab="product" title="Finish (look)" aria-selected="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l-1 16H9z" /><path d="M7.5 4h9" /><circle cx="12" cy="11" r="2.2" /></svg>
+              </button>
               <button type="button" class="studio-tab" role="tab" data-tab="render" title="Render" aria-selected="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="12" rx="2" /><circle cx="12" cy="12.5" r="3.5" /></svg>
               </button>
@@ -154,11 +207,31 @@
               <button type="button" class="studio-tab" role="tab" data-tab="object" title="Object" aria-selected="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8z" /><path d="M4 8l8 4.5L20 8M12 12.5v8" /></svg>
               </button>
-              <button type="button" class="studio-tab" role="tab" data-tab="material" title="Material" aria-selected="true">
+              <button type="button" class="studio-tab" role="tab" data-tab="material" title="Material" aria-selected="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M5 9.5c2-1 4.5-1 7 .5s5 1.5 7 .5" /><circle cx="9" cy="14.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="14.5" cy="15" r="1.2" fill="currentColor" stroke="none" /></svg>
               </button>
             </nav>
-            <div class="studio-panel" id="studio-panel" role="tabpanel"></div>
+            <div class="studio-panel" id="studio-panel" role="tabpanel" hidden></div>
+            <div class="studio-panel studio-product-panel" id="product-panel" role="tabpanel" aria-label="Finish">
+              <h3 class="studio-panel-title">Finish</h3>
+              <div class="specs-card studio-specs" id="look-specs" aria-live="polite"></div>
+              <details class="studio-section finish-dial-search" open>
+                <summary>Find a finish</summary>
+                <div class="studio-section-body">
+                  <input type="search" id="finish-search" class="studio-input" placeholder="Search finishes" autocomplete="off" spellcheck="false" aria-label="Search finishes" aria-controls="wheel-list" />
+                  <label class="studio-field"><span>Sort</span><select id="finish-sort" class="studio-input"></select></label>
+                  <label class="studio-field"><span>Colour</span><select id="finish-filter-color" class="studio-input"></select></label>
+                  <label class="studio-field"><span>Style</span><select id="finish-filter-style" class="studio-input"></select></label>
+                  <label class="studio-field"><span>Process</span><select id="finish-filter-process" class="studio-input"></select></label>
+                  <p id="finish-search-status" class="studio-note" role="status" hidden></p>
+                </div>
+              </details>
+              <div class="studio-look-actions">
+                <button type="button" id="create-render-request" class="btn-add-folder">Create render request</button>
+                <button type="button" id="add-to-folder" class="btn-add-folder btn-add-folder--secondary" aria-haspopup="dialog">Add to folder</button>
+                <a id="snapshot-back" class="btn-add-folder btn-add-folder--secondary" hidden>Back to the request</a>
+              </div>
+            </div>
           </section>
         </aside>
       </main>

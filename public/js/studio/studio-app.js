@@ -26,6 +26,7 @@ import {
   setSurface,
 } from "./studio-finishes.js";
 import { buildProduct } from "../product-models-3d.js";
+import { createLookController } from "./studio-look.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -37,7 +38,7 @@ const GLASS_ONLY = new Set(["thickness", "attenuationDistance", "dispersion"]);
 const mb = (bytes) => `${(bytes / 1048576).toFixed(bytes > 10 * 1048576 ? 0 : 1)} MB`;
 
 const state = {
-  tab: "material",
+  tab: "product",
   render: { toneMapping: "neutral", exposure: 0, samples: 512, bounces: 8, transmissiveBounces: 10 },
   finishMaterial: "stainless_steel",
   finishQuery: "",
@@ -80,8 +81,11 @@ function updateStats() {
 }
 
 // ------------------------------------------------------------------ viewport
+/** The look controller (studio-look.js), made once the viewport exists. */
+let look = null;
 const studio = createStudio(viewportEl, {
-  onSelect: () => {
+  onSelect: (obj) => {
+    look?.onSelect(obj);
     renderTree();
     renderPanel();
   },
@@ -228,6 +232,11 @@ function bindRange(id, fn) {
 // ------------------------------------------------------------------ properties: tabs
 function renderPanel() {
   $$(".studio-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
+  // The Finish (look) tab is a fixed panel; the others are drawn fresh each time.
+  const product = state.tab === "product";
+  $("#product-panel").hidden = !product;
+  panel.hidden = product;
+  if (product) return;
   const fn = { render: renderRenderTab, camera: renderCameraTab, world: renderWorldTab, object: renderObjectTab, material: renderMaterialTab }[state.tab];
   fn();
 }
@@ -255,7 +264,7 @@ function renderRenderTab() {
       "Color management",
       `${select("r-tone", "View transform", Object.entries(TONE_MAPPINGS).map(([k, v]) => [k, v.label]), r.toneMapping)}
       ${slider({ id: "r-exposure", label: "Exposure", value: r.exposure, min: -3, max: 3, step: 0.05, unit: " EV" })}
-      <p class="studio-note">Khronos PBR Neutral keeps each finish's base colour true (made for product photography). AgX matches Blender; ACES matches the configurator.</p>`,
+      <p class="studio-note">Khronos PBR Neutral keeps each finish's base colour true (made for product photography). AgX matches Blender; ACES is the old configurator look.</p>`,
     )}
     ${section("Output", `<button type="button" class="studio-btn studio-btn--primary studio-btn--block" data-action="render">Render image… <kbd>F12</kbd></button>`)}`;
   bindRange("r-samples", (v) => studio.setRenderSettings({ samples: (r.samples = v) }));
@@ -610,27 +619,31 @@ async function fillFinishes(meshes) {
 }
 
 // ------------------------------------------------------------------ add / open / delete
-function addProduct(slug, { finish = null } = {}) {
+/**
+ * Add a Core Home hero product (no finish yet: its look, studio-look.js, puts one on). Body and
+ * handle take the body finish (zone "body"); the logo badge is the "Logo" part (zone "graphic"),
+ * shown when a graphic application is picked; lid, straw and liner keep their own materials.
+ */
+function addProduct(slug) {
   const product = buildProduct(slug);
-  // The configurator's logo badge belongs to its own panel; the Studio shows the bare product.
-  product.zones.graphic.forEach((g) => g.removeFromParent());
   const group = product.group;
   group.name = product.label || "Product";
   group.userData.studioModel = { builtIn: slug, aspect: product.circumference / Math.max(product.height, 1e-3) };
   group.traverse((o) => {
     if (o.isMesh) o.name = o.name ? o.name[0].toUpperCase() + o.name.slice(1) : "Part";
   });
-  // Lid, straw and liner keep their own materials; body and handle take the finish.
-  const finishable = product.zones.body;
-  studio.addObject(group);
-  if (finish) {
-    return Promise.all(finishable.map((m) => applyFinish(m, finish, slug))).then(() => {
-      studio.materialsChanged();
-      renderTree();
-      renderPanel();
-    });
-  }
-  return Promise.resolve();
+  product.zones.body.forEach((m) => (m.userData.zone = "body"));
+  product.zones.graphic.forEach((m) => {
+    m.userData.zone = "graphic";
+    m.name = "Logo";
+  });
+  studio.addObject(group, { selectIt: false });
+  return group;
+}
+
+/** The hero product for a material: the one in the scene, or a new one. */
+async function ensureProduct(slug) {
+  return studio.root.children.find((m) => m.userData.studioModel?.builtIn === slug) ?? addProduct(slug);
 }
 
 async function openLocal(files) {
@@ -972,8 +985,9 @@ document.addEventListener("click", (e) => {
   const viewEl = e.target.closest("[data-view]");
   if (viewEl) studio.setView(viewEl.dataset.view);
   const addEl = e.target.closest("[data-add-product]");
-  if (addEl) addProductWithFinish(addEl.dataset.addProduct);
+  if (addEl) look.setMaterial(addEl.dataset.addProduct).catch((err) => message(err.message, { error: true }));
 });
+$("#toggle-hud").addEventListener("change", (e) => viewportEl.classList.toggle("is-hud-hidden", !e.target.checked));
 $$("[data-overlay]").forEach((input) => input.addEventListener("change", () => studio.setOverlays({ [input.dataset.overlay]: input.checked })));
 
 function setShading(mode) {
@@ -1065,7 +1079,10 @@ document.addEventListener("keydown", (e) => {
     else if (e.code === "Numpad3" || key === "3") studio.setView("left");
     else return;
     e.preventDefault();
-  } else if (key === "Home") studio.frameAll();
+  } else if (key === "ArrowUp" || key === "ArrowLeft") look.pickNext(-1);
+  else if (key === "ArrowDown" || key === "ArrowRight") look.pickNext(1);
+  else if (key === "p" || key === "P") look.snapshotToRequest($("#snapshot-to-request"));
+  else if (key === "Home") studio.frameAll();
   else if (key === "f" || key === "F" || e.code === "NumpadDecimal") studio.frameSelected();
   else if (key === "1") studio.setView("front");
   else if (key === "3") studio.setView("right");
@@ -1090,52 +1107,17 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ start
-/** The finish a hero product starts in when none was picked (a plain, representative one). */
-const DEFAULT_FINISH = {
-  stainless_steel: /^matte powder|powder coat|^matte\b/i,
-  ceramic: /^glossy glaze/i,
-  plastic: /^high-gloss/i,
-};
-
-/**
- * Add a Core Home hero product. With a catalog finish id it wears that; otherwise a plain default,
- * and the glass cold cup is clear glass (the glass catalog only lists tints and decorations).
- */
-async function addProductWithFinish(slug, finishId = null, { selectIt = true } = {}) {
-  let finish = null;
-  if (finishId || slug !== "glass") {
-    try {
-      const catalog = await loadCatalog(slug);
-      finish =
-        (finishId && catalog.finishes.find((f) => f.id === finishId || f.slug === finishId)) ||
-        catalog.finishes.find((f) => DEFAULT_FINISH[slug]?.test(f.name)) ||
-        catalog.finishes[0] ||
-        null;
-    } catch {
-      finish = null;
-    }
-  }
-  state.finishMaterial = slug;
-  await addProduct(slug, { finish });
-  const product = studio.root.children.at(-1);
-  if (!finish && slug === "glass") {
-    const body = product.children.filter((c) => c.isMesh && /^(Body|Handle)$/.test(c.name));
-    body.forEach((m) => applyStudioMaterial(m, "clear-glass"));
-    studio.materialsChanged();
-  }
-  state.tab = "material";
-  if (selectIt) studio.select(product);
-  else renderTree();
-}
-
-/** A new Studio opens with the four Core Home hero products side by side. */
-async function addDefaultProducts() {
-  for (const slug of ["stainless_steel", "ceramic", "glass", "plastic"]) {
-    await addProductWithFinish(slug, null, { selectIt: false });
-  }
-  studio.select(null);
-  studio.frameAll("front");
-}
+/** The finish wheel, Body / Logo, graphic shelf, finish details, 2D, snapshots, folders, requests. */
+look = createLookController({
+  studio,
+  ensureProduct,
+  onChange: () => {
+    renderTree();
+    if (state.tab !== "product") renderPanel();
+  },
+  message,
+});
+window.__look = look; // handy for QA from the console
 
 async function start() {
   renderTree();
@@ -1145,11 +1127,18 @@ async function start() {
   const params = new URLSearchParams(location.search);
   if (params.get("model")) {
     await openLibraryModel(params.get("model"));
-  } else if (params.get("material")) {
-    // From the configurator: its hero product in the finish that was picked there.
-    await addProductWithFinish(params.get("material"), params.get("finish"));
   } else {
-    await busy("Setting up the studio…", addDefaultProducts).catch((err) => message(err.message, { error: true }));
+    // The four hero products side by side, each in its own look; the one in the URL (or the
+    // S. Steel tumbler) is the one being edited.
+    await busy("Setting up the studio…", () => look.start(params)).catch((err) => message(err.message, { error: true }));
+    const active = studio.root.children.find((m) => m.userData.studioModel?.builtIn === look.material);
+    if (params.get("material") && active) {
+      studio.select(active);
+      studio.frameSelected();
+    } else {
+      studio.frameAll("front");
+      if (active) studio.select(active);
+    }
   }
   updateStats();
   setInterval(updateStats, 1500);

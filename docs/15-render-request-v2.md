@@ -136,7 +136,7 @@ Access rules live in [`src/request-access.ts`](../src/request-access.ts) (pure, 
 | Page | What it does | Gap |
 | --- | --- | --- |
 | [`/request.html`](../public/request.html) + `bindRequestPage` in [`app.js`](../public/js/app.js) | Pick finishes from a grid, title / product type / deadline / notes, access editor; submits straight as `Submitted` | One product only; no draft, no detail page |
-| Configurator "Create render request" ([`configurator.js`](../public/js/configurator.js)) | Opens `/request.html?body=<id>&logo=<id>` | Material and graphic aren't carried over |
+| Configurator "Create render request" ([`configurator.js`](../public/js/studio/studio-look.js)) | Opens `/request.html?body=<id>&logo=<id>` | Material and graphic aren't carried over |
 | [`/dashboard.html`](../public/dashboard.html) + [`dashboard-stats.js`](../public/js/dashboard-stats.js) | Request table, tiles (Open, In progress, Due soon, Delivered) | Rows don't link anywhere; "Due soon" is 7 calendar days |
 | [`folder-picker.js`](../public/js/folder-picker.js) | Written, not wired | No `/folders/` page |
 

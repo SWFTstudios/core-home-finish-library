@@ -119,6 +119,17 @@
 
 .library-cta-btn--full {
   width: 100%;
+  box-sizing: border-box;
+}
+
+.library-cta-btn--secondary {
+  background: transparent;
+  color: var(--lumina-on-surface);
+  border: 1px solid var(--lumina-outline-variant);
+}
+
+.library-cta-btn--secondary:hover {
+  border-color: var(--lumina-primary);
 }
 
 .library-section-label {
@@ -613,6 +624,8 @@
 }
 
 .library-detail-footer {
+  display: grid;
+  gap: 8px;
   padding: 16px 24px 24px;
   border-top: 1px solid var(--lumina-outline-variant);
 }
