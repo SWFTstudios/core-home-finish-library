@@ -9,8 +9,10 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { createStudio, HDRIS, TONE_MAPPINGS } from "./studio-engine.js";
 import { applyImportSettings, filesFromDrop, importLibraryModel, importLocalFiles, UNITS } from "./studio-import.js";
 import {
+  STUDIO_MATERIALS,
   SURFACE_FIELDS,
   applyFinish,
+  applyStudioMaterial,
   findByPath,
   loadCatalog,
   meshesOf,
@@ -30,6 +32,8 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MATERIAL_LABELS = { stainless_steel: "S. Steel", ceramic: "Ceramic", glass: "Glass", plastic: "Plastic" };
+/** Surface fields that only mean something on see-through materials. */
+const GLASS_ONLY = new Set(["thickness", "attenuationDistance", "dispersion"]);
 const mb = (bytes) => `${(bytes / 1048576).toFixed(bytes > 10 * 1048576 ? 0 : 1)} MB`;
 
 const state = {
@@ -324,8 +328,8 @@ function renderWorldTab() {
         "w-bg",
         "Show",
         [
-          ["gradient", "Studio gradient"],
-          ["hdri", "HDRI"],
+          ["hdri", "HDRI, blurred (Blender's Material Preview)"],
+          ["gradient", "Grey gradient (Blender's Solid)"],
           ["color", "Plain colour"],
           ["transparent", "Transparent (PNG cut-out)"],
         ],
@@ -452,12 +456,28 @@ async function renderMaterialTab() {
   const finish = data?.finish;
   const mat = primaryMaterial(mesh);
   const many = meshes.length > 1;
+  const isGlass = (mat?.transmission ?? 0) > 0;
+  const slotBg = finish?.swatch ?? finish?.hexColor ?? "#" + (mat?.color?.getHexString?.() ?? "999999");
+  const slotMeta = finish?.preset
+    ? "Studio material · physically based glass"
+    : finish
+      ? `Core Home · ${esc(MATERIAL_LABELS[finish.materialSlug] ?? finish.materialSlug)}`
+      : "From the model file";
   panel.innerHTML = `<h3 class="studio-panel-title">Material</h3>
     <div class="studio-slot">
-      <span class="studio-slot-swatch" style="background:${finish?.hexColor ?? "#" + (mat?.color?.getHexString?.() ?? "999999")}">${finish?.imageUrl ? `<img src="${esc(finish.imageUrl)}" alt="" />` : ""}</span>
+      <span class="studio-slot-swatch" style="background:${esc(slotBg)}">${finish?.imageUrl ? `<img src="${esc(finish.imageUrl)}" alt="" />` : ""}</span>
       <div><p class="studio-slot-name">${esc(finish ? finish.name : mat?.name || "Model material")}</p>
-      <p class="studio-slot-meta">${finish ? `Core Home · ${esc(MATERIAL_LABELS[finish.materialSlug] ?? finish.materialSlug)}` : "From the model file"}${many ? ` · applies to ${meshes.length} parts` : ""}</p></div>
+      <p class="studio-slot-meta">${slotMeta}${many ? ` · applies to ${meshes.length} parts` : ""}</p></div>
     </div>
+    ${section(
+      "Glass",
+      `<ul class="studio-finishes studio-finishes--presets">${STUDIO_MATERIALS.map(
+        (m) => `<li><button type="button" class="studio-finish${finish?.preset === m.id ? " is-current" : ""}" data-preset="${m.id}" title="${esc(m.label)}">
+          <span class="studio-finish-swatch" style="background:${m.swatch}"></span><span class="studio-finish-name">${esc(m.label)}</span></button></li>`,
+      ).join("")}</ul>
+      <p class="studio-note">Real glass: true refraction, reflection and absorption through the walls. Switch to <strong>Rendered</strong> to see it as it really looks.</p>`,
+      { open: isGlass || Boolean(finish?.preset) },
+    )}
     ${section(
       "Core Home finish",
       `<div class="studio-seg" role="tablist" aria-label="Catalog material" id="m-mats">${Object.entries(MATERIAL_LABELS)
@@ -479,11 +499,15 @@ async function renderMaterialTab() {
     }
     ${section(
       "Surface",
-      SURFACE_FIELDS.filter((f) => f.type === "color" || mat?.[f.key] !== undefined || f.physical)
+      [
+        ...SURFACE_FIELDS.filter((f) => !GLASS_ONLY.has(f.key) || isGlass).map((f) => f),
+        ...(isGlass ? [{ key: "attenuationColor", label: "Glass tint", type: "color" }] : []),
+      ]
         .map((f) => {
           if (f.type === "color") {
-            const hex = mat?.color ? `#${mat.color.getHexString()}` : "#cccccc";
-            return `<label class="studio-field"><span>${f.label}${mat?.map ? " (tint)" : ""}</span><input type="color" class="studio-input" data-surface="color" value="${hex}" /></label>`;
+            const c = mat?.[f.key];
+            const hex = c?.isColor ? `#${c.getHexString()}` : "#cccccc";
+            return `<label class="studio-field"><span>${f.label}${f.key === "color" && mat?.map ? " (tint)" : ""}</span><input type="color" class="studio-input" data-surface="${f.key}" value="${hex}" /></label>`;
           }
           const value = Number(mat?.[f.key] ?? (f.key === "ior" ? 1.5 : 0));
           return slider({ id: `s-${f.key}`, label: f.label, value, min: f.min, max: f.max, step: f.step });
@@ -513,9 +537,18 @@ async function renderMaterialTab() {
       renderMaterialTab();
     }),
   );
+  $$("[data-preset]", panel).forEach((b) =>
+    b.addEventListener("click", () => {
+      for (const m of meshes) applyStudioMaterial(m, b.dataset.preset);
+      studio.materialsChanged();
+      renderTree();
+      renderMaterialTab();
+      message(`${STUDIO_MATERIALS.find((x) => x.id === b.dataset.preset).label} on ${meshes.length > 1 ? `${meshes.length} parts` : meshes[0].name}`);
+    }),
+  );
   $$("[data-surface]", panel).forEach((input) =>
     input.addEventListener("input", () => {
-      for (const m of meshes) setSurface(m, "color", input.value);
+      for (const m of meshes) setSurface(m, input.dataset.surface, input.value);
       studio.materialsChanged();
     }),
   );
@@ -711,7 +744,7 @@ function sceneState(model) {
     version: 1,
     model: { units: model.userData.studioModel?.units, upAxis: model.userData.studioModel?.upAxis },
     parts,
-    world: HDRIS.some((h) => h.id === w.hdri) ? { ...w } : { ...w, hdri: "studio_small_09" },
+    world: HDRIS.some((h) => h.id === w.hdri) ? { ...w } : { ...w, hdri: "photo_studio_01" },
     render: { ...state.render },
     view: studio.viewState(),
   };
@@ -1057,18 +1090,51 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ start
-async function addProductWithFinish(slug, finishId = null) {
-  let finish;
-  try {
-    const catalog = await loadCatalog(slug);
-    finish = (finishId && catalog.finishes.find((f) => f.id === finishId || f.slug === finishId)) || catalog.finishes[0] || null;
-  } catch {
-    finish = null;
+/** The finish a hero product starts in when none was picked (a plain, representative one). */
+const DEFAULT_FINISH = {
+  stainless_steel: /^matte powder|powder coat|^matte\b/i,
+  ceramic: /^glossy glaze/i,
+  plastic: /^high-gloss/i,
+};
+
+/**
+ * Add a Core Home hero product. With a catalog finish id it wears that; otherwise a plain default,
+ * and the glass cold cup is clear glass (the glass catalog only lists tints and decorations).
+ */
+async function addProductWithFinish(slug, finishId = null, { selectIt = true } = {}) {
+  let finish = null;
+  if (finishId || slug !== "glass") {
+    try {
+      const catalog = await loadCatalog(slug);
+      finish =
+        (finishId && catalog.finishes.find((f) => f.id === finishId || f.slug === finishId)) ||
+        catalog.finishes.find((f) => DEFAULT_FINISH[slug]?.test(f.name)) ||
+        catalog.finishes[0] ||
+        null;
+    } catch {
+      finish = null;
+    }
   }
   state.finishMaterial = slug;
   await addProduct(slug, { finish });
+  const product = studio.root.children.at(-1);
+  if (!finish && slug === "glass") {
+    const body = product.children.filter((c) => c.isMesh && /^(Body|Handle)$/.test(c.name));
+    body.forEach((m) => applyStudioMaterial(m, "clear-glass"));
+    studio.materialsChanged();
+  }
   state.tab = "material";
-  studio.select(studio.root.children.at(-1));
+  if (selectIt) studio.select(product);
+  else renderTree();
+}
+
+/** A new Studio opens with the four Core Home hero products side by side. */
+async function addDefaultProducts() {
+  for (const slug of ["stainless_steel", "ceramic", "glass", "plastic"]) {
+    await addProductWithFinish(slug, null, { selectIt: false });
+  }
+  studio.select(null);
+  studio.frameAll("front");
 }
 
 async function start() {
@@ -1083,8 +1149,9 @@ async function start() {
     // From the configurator: its hero product in the finish that was picked there.
     await addProductWithFinish(params.get("material"), params.get("finish"));
   } else {
-    updateStats();
+    await busy("Setting up the studio…", addDefaultProducts).catch((err) => message(err.message, { error: true }));
   }
+  updateStats();
   setInterval(updateStats, 1500);
 }
 start();

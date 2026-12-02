@@ -24,8 +24,8 @@ import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture } from "three-
 
 /** Studio HDRIs shipped with the app (CC0, Poly Haven; see public/assets/hdri/README.md). */
 export const HDRIS = [
-  { id: "studio_small_09", label: "Softbox studio" },
   { id: "photo_studio_01", label: "Photo studio" },
+  { id: "studio_small_09", label: "Softbox studio" },
   { id: "studio_small_03", label: "Small studio" },
   { id: "brown_photostudio_02", label: "Warm studio" },
   { id: "empty_warehouse_01", label: "Warehouse" },
@@ -476,10 +476,11 @@ export function createStudio(container, hooks = {}) {
   let rendering = null; // an offline render in progress
   let gizmo = null;
   const world = {
-    hdri: "studio_small_09",
+    hdri: "photo_studio_01",
     strength: 1,
     rotation: 0,
-    background: "gradient", // gradient | hdri | color | transparent
+    // Blender's Material Preview shows the world HDRI, blurred; glass then has a studio to refract.
+    background: "hdri", // hdri | gradient | color | transparent
     blur: 0.6,
     color: "#3a3a3a",
     gradientTop: "#4a4a4a",
@@ -552,19 +553,41 @@ export function createStudio(container, hooks = {}) {
       scene.backgroundBlurriness = world.blur;
       scene.backgroundIntensity = world.strength;
     } else {
-      // Viewport: a screen-space gradient behind a transparent canvas, like Blender's. The path
-      // tracer gets the same colours as an equirect sky (see withTracedBackground).
-      scene.background = null;
+      // Viewport: a screen-space gradient, like Blender's (glass refracts it in Material
+      // Preview). The path tracer gets the same colours as an equirect sky (withTracedBackground).
+      scene.background = screenGradient();
     }
     container.style.setProperty("--studio-bg-top", world.gradientTop);
     container.style.setProperty("--studio-bg-bottom", world.gradientBottom);
     container.classList.toggle("is-transparent", world.background === "transparent");
   }
 
+  let screenBg = null;
+  let screenBgKey = "";
+  /** The viewport gradient as a screen-space background texture (rebuilt when its colours change). */
+  function screenGradient() {
+    const key = `${world.gradientTop}|${world.gradientBottom}`;
+    if (screenBg && key === screenBgKey) return screenBg;
+    screenBg?.dispose();
+    const c = document.createElement("canvas");
+    c.width = 2;
+    c.height = 512;
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, world.gradientTop);
+    g.addColorStop(1, world.gradientBottom);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2, 512);
+    screenBg = new THREE.CanvasTexture(c);
+    screenBg.colorSpace = THREE.SRGBColorSpace;
+    screenBgKey = key;
+    return screenBg;
+  }
+
   /** Run fn with the background the path tracer should see (the gradient as a sky). */
   function withTracedBackground(fn) {
     const prev = scene.background;
-    if (world.background === "gradient" || (shading === "solid" && world.background !== "transparent")) {
+    if (world.background === "gradient" || scene.background === screenBg) {
       gradient.topColor.set(world.gradientTop);
       gradient.bottomColor.set(world.gradientBottom);
       gradient.update();
@@ -607,7 +630,7 @@ export function createStudio(container, hooks = {}) {
     applyBackground();
     // Blender's Solid mode always shows the grey viewport backdrop.
     if (solid) {
-      scene.background = null;
+      scene.background = screenGradient();
       container.classList.remove("is-transparent");
     }
   }
@@ -996,6 +1019,7 @@ export function createStudio(container, hooks = {}) {
     floor.geometry.dispose();
     floorMaterial.dispose();
     floorFade.dispose();
+    screenBg?.dispose();
     composer.dispose();
     pathTracer.dispose();
     pmrem.dispose();

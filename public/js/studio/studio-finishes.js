@@ -186,6 +186,78 @@ export function setProjection(mesh, mode) {
   setGeometry(mesh, mode === "wrap" ? wrapGeometry(mesh, productFrame(mesh)) : data.original.geometry);
 }
 
+/**
+ * Studio materials: physically based glass, for parts the catalog has no plain finish for (the
+ * glass catalog lists decorations and tints, not clear glass). Values are real-world: soda-lime
+ * glass refracts at IOR 1.52 and absorbs a little green over a long path (only visible through
+ * thick edges and the base, as in a real tumbler); crystal (low-iron) barely does; tints absorb
+ * strongly over a few millimetres. Distances are scene units (1 = 100 mm). The path tracer traces
+ * true refraction and absorption through the glass walls; Material Preview approximates it
+ * (screen-space refraction, plus dispersion for the rainbow fringes on edges).
+ */
+export const STUDIO_MATERIALS = [
+  {
+    id: "clear-glass",
+    label: "Clear glass",
+    swatch: "radial-gradient(circle at 35% 30%, #fff 0 12%, #dff0e8 30%, #9fb8ac 75%, #6f8a7e)",
+    props: { color: "#ffffff", roughness: 0, ior: 1.52, transmission: 1, thickness: 0.03, attenuationColor: "#cfe9dc", attenuationDistance: 1.2, dispersion: 0.2 },
+  },
+  {
+    id: "crystal-glass",
+    label: "Crystal (low-iron)",
+    swatch: "radial-gradient(circle at 35% 30%, #fff 0 14%, #f1f6f4 35%, #b9c4c0 80%, #8e9a96)",
+    props: { color: "#ffffff", roughness: 0, ior: 1.54, transmission: 1, thickness: 0.03, attenuationColor: "#f2f8f5", attenuationDistance: 6, dispersion: 0.35 },
+  },
+  {
+    id: "frosted-glass",
+    label: "Frosted glass",
+    swatch: "radial-gradient(circle at 35% 30%, #fff 0 20%, #e8eeeb 55%, #b8c2be)",
+    props: { color: "#ffffff", roughness: 0.38, ior: 1.52, transmission: 1, thickness: 0.03, attenuationColor: "#dcefe5", attenuationDistance: 1.2, dispersion: 0 },
+  },
+  {
+    id: "smoke-glass",
+    label: "Smoke glass",
+    swatch: "radial-gradient(circle at 35% 30%, #d9d9d9 0 10%, #7a7874 40%, #3b3a37)",
+    props: { color: "#ffffff", roughness: 0, ior: 1.52, transmission: 1, thickness: 0.03, attenuationColor: "#57544f", attenuationDistance: 0.06, dispersion: 0.1 },
+  },
+  {
+    id: "amber-glass",
+    label: "Amber glass",
+    swatch: "radial-gradient(circle at 35% 30%, #ffe6b8 0 10%, #d18a2c 45%, #7a4310)",
+    props: { color: "#ffffff", roughness: 0, ior: 1.52, transmission: 1, thickness: 0.03, attenuationColor: "#c97a20", attenuationDistance: 0.05, dispersion: 0.1 },
+  },
+  {
+    id: "cobalt-glass",
+    label: "Cobalt glass",
+    swatch: "radial-gradient(circle at 35% 30%, #c9d6ff 0 10%, #2f55c9 45%, #12235e)",
+    props: { color: "#ffffff", roughness: 0, ior: 1.52, transmission: 1, thickness: 0.03, attenuationColor: "#2a4fd0", attenuationDistance: 0.05, dispersion: 0.1 },
+  },
+];
+
+/** Put a Studio material (glass) on a mesh, on the model's own UVs. */
+export function applyStudioMaterial(mesh, id) {
+  const preset = STUDIO_MATERIALS.find((m) => m.id === id);
+  if (!preset) return null;
+  const data = studioData(mesh);
+  const { attenuationColor, color, ...rest } = preset.props;
+  const material = new THREE.MeshPhysicalMaterial({
+    ...rest,
+    color: new THREE.Color(color),
+    attenuationColor: new THREE.Color(attenuationColor),
+    metalness: 0,
+    specularIntensity: 1,
+  });
+  material.name = preset.label;
+  disposeIfOwned(mesh);
+  setGeometry(mesh, data.original.geometry);
+  mesh.material = material;
+  // Glass casts a light, coloured shadow, not a solid one; the path tracer works that out itself.
+  data.finish = { preset: preset.id, name: preset.label, swatch: preset.swatch };
+  data.projection = "model";
+  applyOverrides(mesh, data.overrides);
+  return material;
+}
+
 /** Material properties the Material panel edits (Blender's Principled BSDF, in its order). */
 export const SURFACE_FIELDS = [
   { key: "color", label: "Base color", type: "color" },
@@ -199,6 +271,8 @@ export const SURFACE_FIELDS = [
   { key: "iridescence", label: "Thin film", min: 0, max: 1, step: 0.01, physical: true },
   { key: "transmission", label: "Transmission", min: 0, max: 1, step: 0.01, physical: true },
   { key: "thickness", label: "Thickness", min: 0, max: 1, step: 0.005, physical: true },
+  { key: "attenuationDistance", label: "Absorption distance", min: 0.01, max: 10, step: 0.01, physical: true },
+  { key: "dispersion", label: "Dispersion", min: 0, max: 1, step: 0.01, physical: true },
   { key: "emissiveIntensity", label: "Emission strength", min: 0, max: 10, step: 0.05 },
   { key: "envMapIntensity", label: "Reflection strength", min: 0, max: 3, step: 0.05 },
 ];
@@ -246,8 +320,8 @@ function applyOverrides(mesh, overrides) {
       target = m.clone();
     }
     for (const [key, value] of Object.entries(overrides)) {
-      if (key === "color") {
-        if (target.color) target.color.set(value);
+      if (target[key]?.isColor) {
+        target[key].set(value);
       } else if (key in target) {
         target[key] = Number(value);
       }
@@ -264,7 +338,8 @@ export function partState(obj) {
   const data = obj.userData.studio;
   const state = {};
   if (!obj.visible) state.visible = false;
-  if (data?.finish) state.finish = { materialSlug: data.finish.materialSlug, id: data.finish.id, slug: data.finish.slug, name: data.finish.name };
+  if (data?.finish?.preset) state.finish = { preset: data.finish.preset, name: data.finish.name };
+  else if (data?.finish) state.finish = { materialSlug: data.finish.materialSlug, id: data.finish.id, slug: data.finish.slug, name: data.finish.name };
   if (data?.finish || data?.projection === "wrap") state.projection = data.projection;
   if (data && Object.keys(data.overrides).length) state.overrides = { ...data.overrides };
   if (obj.userData.studioMoved) {
@@ -287,6 +362,11 @@ export async function restorePart(obj, state) {
   const meshes = obj.isMesh ? [obj] : [];
   if (!meshes.length) return;
   const mesh = meshes[0];
+  if (state.finish?.preset) {
+    studioData(mesh).overrides = { ...(state.overrides ?? {}) };
+    applyStudioMaterial(mesh, state.finish.preset);
+    return;
+  }
   if (state.finish) {
     const catalog = await loadCatalog(state.finish.materialSlug).catch(() => null);
     const finish =
