@@ -1468,12 +1468,10 @@ input[type="color"].studio-input {
   transform: rotate(180deg);
 }
 
-/* Open: the tab rides on the wheel's left edge so it doesn't sit on the swatches. */
+/* Open: the tab sits inside the disc at the viewport's right edge, on the wheel itself. */
 .studio-viewport:not(.is-wheel-collapsed) .studio-wheel-toggle {
-  right: calc(min(300px, 34%) - 4px);
-  border-right: 1px solid var(--hud-card-border);
-  border-radius: 10px;
-  opacity: 0.85;
+  border-color: color-mix(in srgb, var(--lumina-outline-variant) 60%, transparent);
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1490,4 +1488,12 @@ input[type="color"].studio-input {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Leave room on the right of the finish name for the wheel's tab. */
+.studio-dial .finish-wheel-name {
+  max-width: min(
+    calc(var(--wheel-cx) - var(--wheel-focus-x) - var(--wheel-r) * 0.24),
+    calc(100% - var(--wheel-focus-x) - var(--wheel-r) * 0.19 - 40px)
+  );
 }
