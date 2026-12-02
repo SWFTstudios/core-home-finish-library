@@ -1160,3 +1160,334 @@ input[type="color"].studio-input {
     margin: 14px 14px 0;
   }
 }
+
+/* ------------------------------------------------------------------ the look HUD in the viewport
+ * Material tabs, Body / Logo, the finish wheel on the right edge, the graphic shelf and the 3D / 2D
+ * toggle (studio-look.js). Shared pieces are styled in finish-tools.css; this places them.
+ */
+.studio-viewport {
+  --hud-card-bg: color-mix(in srgb, var(--lumina-surface-container-lowest) 86%, transparent);
+  --hud-card-border: var(--lumina-outline-variant);
+  --hud-bottom-h: 150px;
+}
+
+.studio-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.studio-viewport.is-hud-hidden .studio-hud {
+  display: none;
+}
+
+.studio-hud > * {
+  pointer-events: auto;
+}
+
+.studio-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.studio-hud-top > * {
+  pointer-events: auto;
+}
+
+.studio-material-tabs,
+.studio-zone,
+.studio-view-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--hud-card-bg);
+  border: 1px solid var(--hud-card-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+}
+
+.studio-material-tab,
+.studio-zone button,
+.studio-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  font: 500 10.5px var(--lumina-font-label);
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+  color: var(--lumina-on-surface-variant);
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.studio-material-tab {
+  padding: 3px 12px 3px 4px;
+}
+
+.studio-material-tab .material-thumb {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.studio-material-tab[aria-selected="true"],
+.studio-zone button[aria-checked="true"],
+.studio-view-toggle button[aria-checked="true"] {
+  background: var(--lumina-on-surface);
+  color: var(--lumina-surface);
+}
+
+.studio-zone button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.studio-zone .studio-zone-reset {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.studio-zone-hint {
+  margin: 0;
+  max-width: 320px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  background: var(--hud-card-bg);
+  color: var(--lumina-on-surface-variant);
+}
+
+/* The wheel's disc centres just past the viewport's right edge (finish-wheel.js `edge`). */
+.studio-dial {
+  position: absolute;
+  top: 112px;
+  bottom: calc(var(--hud-bottom-h) + 20px);
+  right: 0;
+  width: min(300px, 34%);
+  height: auto;
+  pointer-events: none;
+}
+
+.studio-dial .finish-wheel-name {
+  font-size: clamp(14px, calc(var(--wheel-r) * 0.06), 18px);
+}
+
+.studio-dial .wheel-nav-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.studio-shelf.graphic-shelf {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 220px));
+  height: var(--hud-bottom-h);
+  min-height: 0;
+  max-height: none;
+  padding: 10px 14px;
+  background: var(--hud-card-bg);
+  border: 1px solid var(--hud-card-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.studio-shelf .graphic-card-none {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 22px;
+  color: var(--lumina-on-surface-variant);
+}
+
+.studio-view-toggle {
+  position: absolute;
+  left: 12px;
+  bottom: 14px;
+}
+
+.studio-2d {
+  z-index: 1;
+  background: var(--lumina-background);
+}
+
+.studio-viewport.is-2d .studio-gizmo,
+.studio-viewport.is-2d .studio-dial ~ .studio-viewport-chips {
+  display: none;
+}
+
+/* Finish (look) tab */
+.studio-product-panel .specs-card {
+  border: 1px solid var(--studio-line);
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: var(--studio-field);
+}
+
+.studio-specs-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.studio-specs-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  background: var(--lumina-surface-variant);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+}
+
+.studio-specs-swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-specs-name {
+  margin: 0;
+  font: 500 17px var(--lumina-font-title);
+}
+
+.studio-specs-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.studio-specs-rows dt {
+  color: var(--studio-muted);
+}
+
+.studio-specs-rows dd {
+  margin: 0;
+}
+
+.studio-specs-notes {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.studio-look-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.studio-look-actions .btn-add-folder {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .studio-dial {
+    top: 96px;
+    width: 46%;
+  }
+
+  .studio-shelf.graphic-shelf {
+    width: calc(100% - 24px);
+    bottom: 56px;
+  }
+}
+
+.studio-props > .studio-panel {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/* The finish wheel slides off to the right and back (studio-look.js); the tab stays on the edge. */
+.studio-dial {
+  transition: transform 0.35s var(--lumina-ease), opacity 0.25s ease;
+}
+
+.studio-viewport.is-wheel-collapsed .studio-dial {
+  transform: translateX(110%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.studio-viewport.is-wheel-collapsed .studio-dial * {
+  pointer-events: none !important;
+}
+
+.studio-wheel-toggle {
+  position: absolute;
+  right: 0;
+  top: calc((112px + 100% - var(--hud-bottom-h) - 20px) / 2);
+  transform: translateY(-50%);
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--hud-card-border);
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
+  background: var(--hud-card-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--lumina-on-surface-variant);
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: -4px 4px 14px rgb(0 0 0 / 10%);
+}
+
+.studio-wheel-toggle:hover {
+  color: var(--lumina-on-surface);
+}
+
+.studio-wheel-toggle svg {
+  transition: transform 0.35s var(--lumina-ease);
+}
+
+.studio-viewport.is-wheel-collapsed .studio-wheel-toggle svg {
+  transform: rotate(180deg);
+}
+
+/* Open: the tab rides on the wheel's left edge so it doesn't sit on the swatches. */
+.studio-viewport:not(.is-wheel-collapsed) .studio-wheel-toggle {
+  right: calc(min(300px, 34%) - 4px);
+  border-right: 1px solid var(--hud-card-border);
+  border-radius: 10px;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-dial,
+  .studio-wheel-toggle svg {
+    transition: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

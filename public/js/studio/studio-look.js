@@ -1,0 +1,648 @@
+/**
+ * The Core Home "look" in the Studio: which hero product (material), which finish on its body and
+ * its logo, and which graphic application, picked with the finish wheel, the material tabs, the
+ * Body / Logo toggle and the graphic shelf, as in the retired configurator. Also the finish
+ * details, finish search and filters, the 3D / 2D toggle, snapshots for render requests, Add to
+ * Folder and Create render request.
+ *
+ * Each hero product in the scene keeps its own look (model.userData.look), so switching material
+ * and back finds it as it was. Spec: docs/16-studio.md (Looks).
+ */
+import { createFinishWheel } from "../finish-wheel.js";
+import {
+  COLOR_GROUPS,
+  FINISH_SORT_OPTIONS,
+  STYLE_FILTER_FAMILIES,
+  browseFinishes,
+  focusIndexForBrowse,
+  uniqueFinishProcesses,
+} from "../finish-wheel-filters.js";
+import { renderGraphicThumbs } from "../graphic-thumbs.js";
+import { graphicRenderSpec, takesLogoFinish } from "../graphic-application-spec.js";
+import { finishRenderSpec, renderDataFor } from "../finish-render-spec.js";
+import { createGraphicMaterial, disposeFinishMaterial } from "../finish-material-3d.js";
+import { loadRenderData } from "../finish-render-data.js";
+import { LOGO_PHI } from "../product-models-3d.js";
+import { azimuthFrom, elevationFrom } from "../snapshot-labels.js";
+import { materialThumbHtml } from "../library-icons.js";
+import { openFolderPicker } from "../folder-picker.js";
+import { itemImagesHref, openSnapshotDialog, snapshotTargetFromUrl, uploadSnapshot } from "../request-snapshot.js";
+import { getStoredTheme } from "../components/core-home-navbar.js";
+import { applyFinish, applyStudioMaterial, loadCatalog } from "./studio-finishes.js";
+
+const MATERIALS = [
+  { slug: "ceramic", label: "Ceramic" },
+  { slug: "glass", label: "Glass" },
+  { slug: "stainless_steel", label: "S. Steel" },
+  { slug: "plastic", label: "Plastic" },
+];
+
+/** The finish a hero product starts in (a plain, representative one). Glass starts as clear glass. */
+const DEFAULT_FINISH = {
+  stainless_steel: /^matte powder|powder coat|^matte\b/i,
+  ceramic: /^glossy glaze/i,
+  plastic: /^high-gloss/i,
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const rating = (v, max = 5) => (Math.round(Number(v) || 0) > 0 ? `${Math.round(Number(v))}/${max}` : "—");
+
+/**
+ * @param {{
+ *   studio: ReturnType<import("./studio-engine.js").createStudio>,
+ *   ensureProduct: (slug: string) => Promise<import("three").Group>,  // the hero product for a material, added if missing
+ *   onChange: () => void,                                              // outliner / panels to refresh
+ *   message: (text: string, opts?: { error?: boolean, sticky?: boolean }) => void,
+ * }} deps
+ */
+export function createLookController({ studio, ensureProduct, onChange, message }) {
+  const state = {
+    material: "stainless_steel",
+    catalog: null,
+    finishes: [],
+    filtered: [],
+    index: 0,
+    zone: "body",
+    browse: { query: "", sort: "name-az", process: "", styleFamily: "", colorGroup: "" },
+    view: "3d",
+  };
+  const target = snapshotTargetFromUrl();
+  let wheel = null;
+  let applyToken = 0;
+  let module2d = null;
+
+  // ---------------------------------------------------------------- look per product
+  const lookOf = (model) => (model.userData.look ??= { material: model.userData.studioModel.builtIn, bodyId: null, logoId: null, graphicId: null });
+  const heroProduct = (slug) => studio.root.children.find((m) => m.userData.studioModel?.builtIn === slug) ?? null;
+  const finishById = (id) => state.finishes.find((f) => f.id === id) ?? null;
+  const currentLook = () => {
+    const model = heroProduct(state.material);
+    return model ? lookOf(model) : { material: state.material, bodyId: null, logoId: null, graphicId: null };
+  };
+  const bodyFinish = () => finishById(currentLook().bodyId);
+  const logoFinish = () => finishById(currentLook().logoId);
+  function compatibleGraphics(finish) {
+    if (!finish || !state.catalog) return [];
+    const ids = new Set(finish.compatibleGraphics ?? []);
+    return (state.catalog.graphicApplicationTypes ?? []).filter((g) => ids.has(g.id));
+  }
+  const selectedGraphic = () => {
+    const look = currentLook();
+    return compatibleGraphics(bodyFinish()).find((g) => g.id === look.graphicId) ?? null;
+  };
+
+  // ---------------------------------------------------------------- applying a look to its product
+  async function specFor(finish) {
+    if (!finish) return null;
+    const { renderData, overrides } = await loadRenderData();
+    const { sampled, override } = renderDataFor(renderData, overrides, state.material, finish.slug);
+    return finishRenderSpec(finish, state.material, sampled, override);
+  }
+
+  /** Put the current look on its product: body finish, logo badge in its application and colour. */
+  async function applyLook() {
+    const token = ++applyToken;
+    const model = await ensureProduct(state.material);
+    if (token !== applyToken) return;
+    const look = lookOf(model);
+    const body = bodyFinish();
+    const logo = logoFinish();
+    const graphic = selectedGraphic();
+    const parts = model.children.filter((c) => c.isMesh);
+    const bodyMeshes = parts.filter((m) => m.userData.zone === "body");
+    const badge = parts.find((m) => m.userData.zone === "graphic");
+    const key = [look.bodyId, look.logoId, graphic?.id].join("|");
+    if (model.userData.appliedLook !== key) {
+      if (body && model.userData.appliedBody !== body.id) {
+        await Promise.all(bodyMeshes.map((m) => applyFinish(m, body, state.material)));
+        model.userData.appliedBody = body.id;
+      } else if (!body && model.userData.appliedBody !== "clear-glass" && state.material === "glass") {
+        bodyMeshes.forEach((m) => applyStudioMaterial(m, "clear-glass"));
+        model.userData.appliedBody = "clear-glass";
+      }
+      if (badge) {
+        if (graphic) {
+          const material = await createGraphicMaterial(graphicRenderSpec(graphic, await specFor(body), await specFor(logo)));
+          if (token !== applyToken) return disposeFinishMaterial(material);
+          const old = badge.material;
+          badge.material = material;
+          if (old && old !== material) disposeFinishMaterial(old);
+          badge.userData.studio = { ...(badge.userData.studio ?? {}), finish: { name: graphic.uiLabel ?? graphic.label } };
+        }
+        badge.visible = Boolean(graphic);
+      }
+      model.userData.appliedLook = key;
+      studio.materialsChanged();
+      studio.sceneChanged("look");
+      onChange();
+    }
+    if (state.view === "2d") update2d();
+  }
+
+  // ---------------------------------------------------------------- material tabs
+  function renderMaterials() {
+    const row = $("material-row");
+    if (!row) return;
+    row.innerHTML = MATERIALS.map(
+      (m) => `<button type="button" class="studio-material-tab" role="tab" aria-selected="${m.slug === state.material}" data-material="${m.slug}">
+        ${materialThumbHtml(m.slug, m.label)}<span>${esc(m.label)}</span></button>`,
+    ).join("");
+  }
+
+  async function loadMaterial(slug) {
+    state.material = slug;
+    state.catalog = await loadCatalog(slug);
+    state.finishes = state.catalog.finishes ?? [];
+    populateFilters();
+    state.filtered = browseFinishes(state.finishes, state.browse);
+    const model = await ensureProduct(slug);
+    const look = lookOf(model);
+    // A product added just now starts in its default finish and first graphic application.
+    if (!look.initialised) {
+      look.initialised = true;
+      if (slug !== "glass") {
+        const first = state.finishes.find((f) => DEFAULT_FINISH[slug]?.test(f.name)) ?? state.finishes[0];
+        look.bodyId = first?.id ?? null;
+        look.graphicId = compatibleGraphics(first)[0]?.id ?? null;
+      }
+    }
+    state.zone = "body";
+    syncWheelToLook();
+    renderMaterials();
+    renderAll();
+    await applyLook();
+  }
+
+  /** Switch the look to a material: its hero product is selected and framed. */
+  async function setMaterial(slug, { frame = true } = {}) {
+    if (!MATERIALS.some((m) => m.slug === slug)) return;
+    await loadMaterial(slug);
+    const model = heroProduct(slug);
+    if (model && frame) {
+      studio.select(model);
+      studio.frameSelected();
+    }
+  }
+
+  // ---------------------------------------------------------------- finish wheel
+  function renderSwatch(finish) {
+    const swatch = document.createElement("span");
+    swatch.className = "finish-swatch";
+    if (finish.imageUrl) {
+      swatch.classList.add("has-render");
+      if (finish.imageSource === "factory_photo") swatch.classList.add("is-photo");
+      const img = document.createElement("img");
+      img.src = finish.imageUrl;
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      swatch.appendChild(img);
+    } else {
+      swatch.style.background = finish.hexColor || "#d8d1c4";
+    }
+    return swatch;
+  }
+
+  function ensureWheel() {
+    if (wheel) return wheel;
+    const viewport = $("wheel-viewport");
+    const list = $("wheel-list");
+    const root = viewport?.closest(".finish-dial");
+    if (!viewport || !list || !root) return null;
+    wheel = createFinishWheel({ root, viewport, list, renderSwatch, onSelect: (i) => pick(i, { fromWheel: true }), edge: $("studio-viewport"), maxRadius: 250 });
+    return wheel;
+  }
+
+  /** Point the wheel at the finish the active zone wears (body or logo). */
+  function syncWheelToLook() {
+    const look = currentLook();
+    const id = state.zone === "logo" ? (look.logoId ?? look.bodyId) : look.bodyId;
+    const i = state.filtered.findIndex((f) => f.id === id);
+    state.index = i >= 0 ? i : 0;
+  }
+
+  /** The wheel (or arrows / keys) picked a finish: it goes on the active zone. */
+  function pick(index, { fromWheel = false } = {}) {
+    if (index < 0 || index >= state.filtered.length) return;
+    state.index = index;
+    const finish = state.filtered[index];
+    const look = currentLook();
+    if (state.zone === "logo") {
+      look.logoId = finish.id;
+    } else {
+      look.bodyId = finish.id;
+      // The application must suit the body finish; keep it if it does, else the first that does.
+      const graphics = compatibleGraphics(finish);
+      if (!graphics.some((g) => g.id === look.graphicId)) look.graphicId = graphics[0]?.id ?? null;
+    }
+    if (!fromWheel) wheel?.setIndex(index);
+    renderSpecs();
+    renderZone();
+    renderShelf();
+    applyLook().catch((err) => message(`Couldn't apply ${finish.name}: ${err.message}`, { error: true }));
+  }
+
+  // ---------------------------------------------------------------- Body / Logo
+  function setZone(zone) {
+    state.zone = zone === "logo" && selectedGraphic() ? "logo" : "body";
+    syncWheelToLook();
+    wheel?.setIndex(state.index);
+    renderZone();
+    renderSpecs();
+  }
+
+  function renderZone() {
+    const graphic = selectedGraphic();
+    const look = currentLook();
+    document.querySelectorAll(".preview-zone-btn").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.zone === state.zone));
+      if (b.dataset.zone === "logo") {
+        b.disabled = !graphic;
+        b.title = graphic ? "Pick a finish for the logo" : "Pick a graphic application first";
+      }
+    });
+    const reset = $("preview-zone-reset");
+    if (reset) reset.hidden = !look.logoId;
+    const hint = $("preview-zone-hint");
+    if (hint) {
+      const text =
+        state.zone === "logo" && graphic && !takesLogoFinish(graphic)
+          ? `${graphic.uiLabel ?? graphic.label} shows the material itself, so the logo finish doesn't change it.`
+          : "";
+      hint.textContent = text;
+      hint.hidden = !text;
+    }
+  }
+
+  // ---------------------------------------------------------------- graphic shelf
+  function renderShelf() {
+    const track = $("carousel-track");
+    if (!track) return;
+    const body = bodyFinish();
+    const graphics = compatibleGraphics(body);
+    const look = currentLook();
+    if (!graphics.length) {
+      track.innerHTML = `<p class="empty-state">${body ? "No graphic applications for this finish." : "Pick a finish to see its graphic applications."}</p>`;
+      return;
+    }
+    track.innerHTML = "";
+    const thumbs = [];
+    for (const g of [{ id: null, uiLabel: "No logo" }, ...graphics]) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "graphic-card";
+      card.setAttribute("role", "option");
+      card.setAttribute("aria-selected", String((look.graphicId ?? null) === g.id));
+      card.innerHTML = `<div class="graphic-card-thumb">${g.id ? '<canvas width="192" height="128" aria-hidden="true"></canvas>' : '<span class="graphic-card-none" aria-hidden="true">∅</span>'}</div>
+        <span class="graphic-card-label">${esc(g.uiLabel ?? g.label)}</span>`;
+      if (g.id) thumbs.push({ graphic: g, canvas: card.querySelector("canvas") });
+      card.addEventListener("click", () => {
+        look.graphicId = g.id;
+        if (!g.id && state.zone === "logo") state.zone = "body";
+        renderShelf();
+        renderZone();
+        applyLook();
+      });
+      track.appendChild(card);
+    }
+    renderGraphicThumbs({ materialSlug: state.material, finish: body, logoFinish: logoFinish(), items: thumbs }).catch((err) =>
+      console.warn("Graphic thumbnails", err),
+    );
+  }
+
+  // ---------------------------------------------------------------- finish details
+  function renderSpecs() {
+    const el = $("look-specs");
+    if (!el) return;
+    const body = bodyFinish();
+    const shown = state.zone === "logo" ? (logoFinish() ?? body) : body;
+    const graphic = selectedGraphic();
+    const materialLabel = MATERIALS.find((m) => m.slug === state.material)?.label ?? state.material;
+    if (!shown) {
+      el.innerHTML = `<p class="studio-specs-name">${state.material === "glass" ? "Clear glass" : "Pick a finish"}</p>
+        <p class="studio-note">${state.material === "glass" ? "Physically based clear glass (Studio material). Spin the wheel for the glass catalog's tints and decorations." : "Spin the wheel to choose."}</p>`;
+      return;
+    }
+    const rows = [
+      ["Durability", rating(shown.durabilityScore)],
+      ["Cost", rating(shown.costTier)],
+      ["Process", shown.finishProcess || shown.category],
+      ["Price band", shown.priceBand],
+      ["Process steps", shown.processSteps],
+      ["Matte / glossy OK", shown.matteGlossyOk],
+      ["Printing limits", shown.printingLimitations],
+      ["Microwave safe", shown.microwaveSafe],
+      ["Dishwasher safe", shown.dishwasherSafe],
+      ["Graphic adhesion", shown.graphicAdhesion],
+      ["Logo", graphic ? (graphic.uiLabel ?? graphic.label) : "None"],
+    ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+    const notes = shown.durabilityNotes || shown.description || "";
+    el.innerHTML = `<div class="studio-specs-head">
+        <span class="studio-specs-swatch">${shown.imageUrl ? `<img src="${esc(shown.imageUrl)}" alt="" />` : ""}</span>
+        <div><p class="studio-specs-name" id="specs-name">${esc(shown.name)}</p>
+        <p class="studio-note">${esc(materialLabel)} · ${state.zone === "logo" ? "Logo" : "Body"}</p></div>
+      </div>
+      <dl class="studio-specs-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      ${notes && notes !== "/" ? `<p class="studio-specs-notes" id="specs-notes">${esc(notes)}</p>` : ""}
+      ${shown.costNote ? `<p class="studio-note">${esc(shown.costNote)}</p>` : ""}`;
+  }
+
+  // ---------------------------------------------------------------- search and filters
+  function fill(select, options, selected) {
+    if (!select) return;
+    select.innerHTML = options.map((o) => `<option value="${esc(o.id)}" ${o.id === selected ? "selected" : ""}>${esc(o.label)}</option>`).join("");
+  }
+  function populateFilters() {
+    fill($("finish-sort"), FINISH_SORT_OPTIONS, state.browse.sort);
+    fill($("finish-filter-color"), COLOR_GROUPS, state.browse.colorGroup);
+    fill($("finish-filter-style"), [{ id: "", label: "All styles" }, ...STYLE_FILTER_FAMILIES.map((f) => ({ id: f.id, label: f.label }))], state.browse.styleFamily);
+    fill(
+      $("finish-filter-process"),
+      [{ id: "", label: "All processes" }, ...uniqueFinishProcesses(state.finishes).map((p) => ({ id: p.slug, label: p.label }))],
+      state.browse.process,
+    );
+  }
+  function applyBrowse() {
+    state.browse = {
+      query: $("finish-search")?.value ?? "",
+      sort: $("finish-sort")?.value ?? "name-az",
+      process: $("finish-filter-process")?.value ?? "",
+      styleFamily: $("finish-filter-style")?.value ?? "",
+      colorGroup: $("finish-filter-color")?.value ?? "",
+    };
+    state.filtered = browseFinishes(state.finishes, state.browse);
+    const status = $("finish-search-status");
+    const filtering = state.browse.query.trim() || state.browse.process || state.browse.styleFamily || state.browse.colorGroup;
+    if (status) {
+      status.hidden = !filtering;
+      status.textContent = !state.filtered.length ? "No finishes match." : `Showing ${state.filtered.length} of ${state.finishes.length}.`;
+    }
+    const id = state.zone === "logo" ? (currentLook().logoId ?? currentLook().bodyId) : currentLook().bodyId;
+    const keep = state.filtered.findIndex((f) => f.id === id);
+    state.index = keep >= 0 ? keep : focusIndexForBrowse(state.filtered, state.browse.query);
+    ensureWheel()?.setItems(state.filtered, state.index);
+  }
+
+  // ---------------------------------------------------------------- 2D view
+  async function setView(view) {
+    state.view = view === "2d" ? "2d" : "3d";
+    const el2d = $("studio-2d");
+    document.querySelectorAll(".preview-view-btn").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.view === state.view)));
+    $("studio-viewport")?.classList.toggle("is-2d", state.view === "2d");
+    if (state.view === "2d") {
+      module2d ??= await import("../configurator-preview-2d.js");
+      el2d.hidden = false;
+      module2d.initPreview2d(el2d, { onError: (msg) => message(msg, { error: true }) });
+      update2d();
+    } else if (module2d) {
+      module2d.disposePreview2d();
+      el2d.hidden = true;
+    }
+  }
+  function update2d() {
+    module2d?.updatePreview2d({
+      materialSlug: state.material,
+      finish: bodyFinish() ?? { name: "Clear glass", slug: "clear", materialSlug: "glass" },
+      logoFinish: logoFinish(),
+      graphic: selectedGraphic(),
+      theme: getStoredTheme(),
+    });
+  }
+
+  // ---------------------------------------------------------------- snapshot, folder, request
+  function snapshotMeta(shot) {
+    const body = bodyFinish();
+    const logo = logoFinish();
+    const graphic = selectedGraphic();
+    const material = MATERIALS.find((m) => m.slug === state.material);
+    return {
+      view: shot.view,
+      product: heroProduct(state.material)?.name ?? null,
+      material: { slug: state.material, label: material?.label ?? state.material },
+      body: body ? { id: body.id, name: body.name } : null,
+      logo: logo && logo.id !== body?.id ? { id: logo.id, name: logo.name } : null,
+      graphic: graphic ? { id: graphic.id, label: graphic.uiLabel ?? graphic.label } : null,
+      camera: shot.camera,
+      taken_at: new Date().toISOString(),
+    };
+  }
+
+  async function takeSnapshot() {
+    if (state.view === "2d") return module2d?.snapshot2d();
+    const model = heroProduct(state.material);
+    const shot = await studio.snapshot({ front: model, frontRad: LOGO_PHI });
+    const [x, y, z] = shot.offset;
+    return { ...shot, camera: { azimuth: azimuthFrom(x, z, shot.frontDeg), elevation: elevationFrom(x, y, z), zoom: 100 } };
+  }
+
+  async function snapshotToRequest(btn) {
+    const label = btn?.innerHTML;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = target ? "Saving snapshot…" : "Taking snapshot…";
+    }
+    try {
+      const shot = await takeSnapshot();
+      if (!shot?.blob) throw new Error("The view isn't ready yet. Try again in a moment.");
+      const meta = snapshotMeta(shot);
+      if (target) {
+        await uploadSnapshot(shot, meta, target.requestId, target.itemId);
+        message(`Snapshot added to ${target.itemName || "the item"}.`, { sticky: true });
+        const back = $("snapshot-back");
+        if (back) {
+          back.href = itemImagesHref(target.requestId, target.itemId);
+          back.hidden = false;
+        }
+      } else {
+        await openSnapshotDialog(shot, meta, { returnFocus: btn });
+      }
+    } catch (err) {
+      message(err.message, { error: true });
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = label;
+      }
+    }
+  }
+
+  function addToFolder(btn) {
+    const body = bodyFinish();
+    if (!body) return message("Pick a finish first, then save it to a folder.", { error: true });
+    const logo = logoFinish();
+    const graphic = selectedGraphic();
+    openFolderPicker(btn, {
+      material_slug: state.material,
+      finish_id: body.id,
+      logo_finish_id: logo && logo.id !== body.id ? logo.id : null,
+      graphic_id: graphic?.id ?? null,
+      summary: [body.name, logo && logo.id !== body.id ? `logo: ${logo.name}` : null, graphic?.uiLabel ?? graphic?.label].filter(Boolean).join(" · "),
+    });
+  }
+
+  function createRequest() {
+    const body = bodyFinish();
+    if (!body) return message("Pick a finish first, then create a render request.", { error: true });
+    const params = new URLSearchParams({ material: state.material, body: body.id });
+    const look = currentLook();
+    if (look.logoId) params.set("logo", look.logoId);
+    if (look.graphicId) params.set("graphic", look.graphicId);
+    location.href = `/requests/new?${params}`;
+  }
+
+  // ---------------------------------------------------------------- wheel: slide away / back
+  const WHEEL_KEY = "studioWheelCollapsed";
+  function setWheelCollapsed(collapsed, { remember = true } = {}) {
+    const viewportEl = $("studio-viewport");
+    const btn = $("wheel-toggle");
+    viewportEl?.classList.toggle("is-wheel-collapsed", collapsed);
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(!collapsed));
+      btn.title = collapsed ? "Show the finish wheel (tap, or swipe left)" : "Hide the finish wheel (tap, or swipe right)";
+    }
+    if (remember) {
+      try {
+        localStorage.setItem(WHEEL_KEY, collapsed ? "1" : "0");
+      } catch {
+        // Private browsing: the choice just isn't remembered.
+      }
+    }
+    if (!collapsed) setTimeout(() => wheel?.setIndex(state.index, { animate: false }), 380);
+  }
+  const wheelCollapsed = () => $("studio-viewport")?.classList.contains("is-wheel-collapsed");
+
+  /** Tap the tab to toggle; drag it sideways to swipe the wheel away (right) or back (left). */
+  function bindWheelToggle() {
+    const btn = $("wheel-toggle");
+    if (!btn) return;
+    let start = null;
+    let swiped = false;
+    btn.addEventListener("pointerdown", (e) => {
+      start = { x: e.clientX, y: e.clientY };
+      swiped = false;
+      btn.setPointerCapture(e.pointerId);
+    });
+    btn.addEventListener("pointermove", (e) => {
+      if (!start || swiped) return;
+      const dx = e.clientX - start.x;
+      if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(e.clientY - start.y)) {
+        swiped = true;
+        setWheelCollapsed(dx > 0);
+      }
+    });
+    btn.addEventListener("pointerup", () => (start = null));
+    btn.addEventListener("click", () => {
+      if (swiped) return (swiped = false);
+      setWheelCollapsed(!wheelCollapsed());
+    });
+    let saved;
+    try {
+      saved = localStorage.getItem(WHEEL_KEY);
+    } catch {
+      saved = null;
+    }
+    // Phones start with the wheel tucked away so the product has the screen.
+    const collapsed = saved === null ? window.matchMedia("(max-width: 767px)").matches : saved === "1";
+    setWheelCollapsed(collapsed, { remember: false });
+  }
+
+  // ---------------------------------------------------------------- wiring
+  function renderAll() {
+    ensureWheel()?.setItems(state.filtered, state.index);
+    renderZone();
+    renderSpecs();
+    renderShelf();
+  }
+
+  function bind() {
+    $("material-row")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-material]");
+      if (b) setMaterial(b.dataset.material).catch((err) => message(err.message, { error: true }));
+    });
+    document.querySelectorAll(".preview-zone-btn").forEach((b) => b.addEventListener("click", () => setZone(b.dataset.zone)));
+    $("preview-zone-reset")?.addEventListener("click", () => {
+      currentLook().logoId = null;
+      setZone("body");
+      renderShelf();
+      applyLook();
+    });
+    $("wheel-up")?.addEventListener("click", () => pick(state.index - 1));
+    $("wheel-down")?.addEventListener("click", () => pick(state.index + 1));
+    let t = 0;
+    $("finish-search")?.addEventListener("input", () => {
+      clearTimeout(t);
+      t = setTimeout(applyBrowse, 120);
+    });
+    for (const id of ["finish-sort", "finish-filter-color", "finish-filter-style", "finish-filter-process"]) $(id)?.addEventListener("change", applyBrowse);
+    document.querySelectorAll(".preview-view-btn").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+    bindWheelToggle();
+    $("snapshot-to-request")?.addEventListener("click", (e) => snapshotToRequest(e.currentTarget));
+    $("add-to-folder")?.addEventListener("click", (e) => addToFolder(e.currentTarget));
+    $("create-render-request")?.addEventListener("click", createRequest);
+    document.addEventListener("lumina-theme-change", () => state.view === "2d" && update2d());
+    if (target) {
+      const btn = $("snapshot-to-request");
+      if (btn) btn.textContent = `Add snapshot to ${target.itemName || "the item"}`;
+      message(`Frame the view, then "Add snapshot" sends it to ${target.itemName || "the item"}.`, { sticky: true });
+    }
+  }
+
+  /**
+   * Open on a look from the URL: ?material=&finish= (slug or id), or ?body=&logo=&graphic= (ids,
+   * from the request form).
+   */
+  async function start(params = new URLSearchParams(location.search)) {
+    bind();
+    const wanted = params.get("material");
+    for (const m of MATERIALS) if (m.slug !== wanted) await loadMaterial(m.slug);
+    await loadMaterial(MATERIALS.some((m) => m.slug === wanted) ? wanted : "stainless_steel");
+    const look = currentLook();
+    const want = params.get("body") ?? params.get("finish");
+    const finish = state.finishes.find((f) => f.id === want || f.slug === want);
+    if (finish) {
+      look.bodyId = finish.id;
+      const graphics = compatibleGraphics(finish);
+      const g = params.get("graphic");
+      look.graphicId = graphics.some((x) => x.id === g) ? g : (graphics[0]?.id ?? null);
+      const logo = state.finishes.find((f) => f.id === params.get("logo"));
+      if (logo) look.logoId = logo.id;
+      syncWheelToLook();
+      renderAll();
+      await applyLook();
+    }
+    if (params.get("view") === "2d") await setView("2d");
+  }
+
+  /** Selecting a hero product in the viewport or outliner makes it the look being edited. */
+  function onSelect(obj) {
+    let model = obj;
+    while (model?.parent && !model.parent.userData?.studioCollection) model = model.parent;
+    const slug = model?.userData?.studioModel?.builtIn;
+    if (slug && slug !== state.material) loadMaterial(slug).catch((err) => message(err.message, { error: true }));
+  }
+
+  /** Refresh the wheel layout after the viewport is resized. */
+  function relayout() {
+    wheel?.setIndex(state.index);
+  }
+
+  return {
+    start,
+    setMaterial,
+    onSelect,
+    relayout,
+    setView,
+    toggleWheel: () => setWheelCollapsed(!wheelCollapsed()),
+    snapshotToRequest,
+    get material() {
+      return state.material;
+    },
+    get view() {
+      return state.view;
+    },
+    pickNext: (d) => pick(state.index + d),
+  };
+}
+

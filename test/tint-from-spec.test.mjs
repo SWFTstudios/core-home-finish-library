@@ -67,10 +67,3 @@ test("applyFinishOverlay uses colour tint when there is no photo", () => {
   assert.ok(!el._props.has("--finish-photo"));
   assert.ok(Number(el.style.opacity) > 0);
 });
-
-test("preferred view reads query string", async () => {
-  const mod = await import("../public/js/configurator-preview.js");
-  assert.equal(typeof mod.initPreview, "function");
-  assert.equal(typeof mod.setPreviewView, "function");
-  assert.equal(typeof mod.getPreviewView, "function");
-});

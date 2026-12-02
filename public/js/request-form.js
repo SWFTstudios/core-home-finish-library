@@ -1286,7 +1286,7 @@ function renderItemEditor(item) {
     }
   };
   pathInput.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), addPath()));
-  // A labelled 3D snapshot: the configurator opens on this item's look and sends the view back here.
+  // A labelled 3D snapshot: the Studio opens on this item's look and sends the view back here.
   const snapshotsBox = h("div");
   const snapshotHref = () => {
     const q = new URLSearchParams({ request: state.id, item: item.id, item_name: itemSummary(item).title });
@@ -1294,7 +1294,7 @@ function renderItemEditor(item) {
     if (item.finish_id) q.set("body", item.finish_id);
     if (item.logo_finish_id) q.set("logo", item.logo_finish_id);
     if (item.graphic_id) q.set("graphic", item.graphic_id);
-    return `/configurator/?${q}`;
+    return `/studio/?${q}`;
   };
   queueMicrotask(() =>
     mountFileDrop(snapshotsBox, {
@@ -1311,7 +1311,7 @@ function renderItemEditor(item) {
     "images",
     "Images",
     h("h4", { text: "3D snapshots" }),
-    h("p", { class: "rf-hint", text: "Show ID exactly which parts, colors and angle you mean: set up the view in the configurator and snap it. Each snapshot is labelled with its angle and finishes." }),
+    h("p", { class: "rf-hint", text: "Show ID exactly which parts, colors and angle you mean: frame the view in the Studio and snap it. Each snapshot is labelled with its angle and finishes." }),
     h("a", { class: "btn btn-secondary rf-snapshot-link", href: snapshotHref(), onclick: () => saver.flush().catch(() => {}) }, "Take a 3D snapshot"),
     snapshotsBox,
     h("p", { class: "rf-hint", "data-field": "images", text: "Paste, drop or choose images; on a phone you can take a photo. Each item needs at least one image or reference." }),
@@ -1809,12 +1809,12 @@ function renderReview() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Prefill from the configurator (?material=&body=&logo=&graphic=) or a folder (?folder=)
+// Prefill from the Studio (?material=&body=&logo=&graphic=) or a folder (?folder=)
 // ---------------------------------------------------------------------------------------------
 
 function prefillNote() {
   const p = new URLSearchParams(location.search);
-  if (p.get("body")) return "The look you picked in the configurator becomes the first item once the draft is saved.";
+  if (p.get("body")) return "The look you picked in the Studio becomes the first item once the draft is saved.";
   if (p.get("folder")) return "The looks in your folder become items once the draft is saved.";
   return null;
 }
@@ -1838,7 +1838,7 @@ async function applyPrefill(params) {
       await api(`/requests/${state.id}/items/${item.id}`, { method: "PATCH", body: { name } });
       item.name = name;
       replaceItem(item);
-      setBanner("Added your configurator look as the first item.", "success");
+      setBanner("Added your Studio look as the first item.", "success");
     }
   } catch (err) {
     showError(err);

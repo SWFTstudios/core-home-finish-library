@@ -15,10 +15,10 @@
 | Ingredient | Visualize (what the team sees) | Configurator today | Fix |
 |------------|-------------------------------|--------------------|-----|
 | **Shape** | The real SOLIDWORKS part | Profiles traced from Figma images, spun into a cylinder ([`product-profiles.js`](../public/js/product-profiles.js)) | Load a **GLB** exported from the same part |
-| **Lighting** | The project's HDRI environment, rotation and brightness | A generic built-in studio (`RoomEnvironment`) at 0.85 intensity | Load the **same HDRI** file and settings |
+| **Lighting** | The project's HDRI environment, rotation and brightness | A CC0 photo-studio HDRI (`photo_studio_01`, Dec 2026; previously a generic built-in room) | Load the **same HDRI** file and settings |
 | **Camera** | Focal length, position and target saved in the project | Fixed 32° field of view, auto-framed | Use the project's **camera** values |
 | **Materials** | Visualize appearances (Paint, Metallic, Glass, Plastic, Multi-layer, AxF scans…) with their texture maps | Rules from finish names + colours sampled from factory photos ([`finish-render-spec.js`](../public/js/finish-render-spec.js)) | Map each appearance's values and maps onto the web material |
-| **Image pipeline** | Path-traced, the project's exposure and tone mapping | Real-time, ACES tone mapping at exposure 1.0 | Calibrate exposure / tone mapping against a reference render |
+| **Image pipeline** | Path-traced, the project's exposure and tone mapping | Real-time with an optional path-traced **Realistic** mode; Khronos PBR Neutral tone mapping at exposure 1.0 | Calibrate exposure / tone mapping against a reference render |
 
 The first three are the biggest wins and are mostly file hand-offs, not new code.
 

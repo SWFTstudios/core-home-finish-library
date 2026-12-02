@@ -70,11 +70,11 @@ test("only the sign-in page and static code are public", () => {
 
 test("next= only follows same-site paths", () => {
   assert.equal(safeNextPath("/library.html?x=1"), "/library.html?x=1");
-  assert.equal(safeNextPath("//evil.com"), "/configurator/");
-  assert.equal(safeNextPath("https://evil.com"), "/configurator/");
-  assert.equal(safeNextPath("/\\evil.com"), "/configurator/");
-  assert.equal(safeNextPath("/login/"), "/configurator/");
-  assert.equal(safeNextPath(null), "/configurator/");
+  assert.equal(safeNextPath("//evil.com"), "/studio/");
+  assert.equal(safeNextPath("https://evil.com"), "/studio/");
+  assert.equal(safeNextPath("/\\evil.com"), "/studio/");
+  assert.equal(safeNextPath("/login/"), "/studio/");
+  assert.equal(safeNextPath(null), "/studio/");
 });
 
 test("profile input is trimmed and checked", () => {

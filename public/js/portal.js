@@ -35,7 +35,7 @@ function loadTourStyles() {
 
 /** The Finish Library walkthrough: automatic on first visit, on demand from the account menu. */
 async function setUpWalkthrough() {
-  if (!window.location.pathname.startsWith("/configurator")) return;
+  if (!window.location.pathname.startsWith("/studio")) return;
   loadTourStyles();
   const [{ startTour, finishLibrarySteps }, me] = await Promise.all([import("./onboarding-tour.js"), getMe()]);
   if (!me) return;

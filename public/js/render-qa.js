@@ -182,6 +182,8 @@ async function exportShells() {
   status.textContent = "Exporting product shells…";
   select.disabled = true;
   grid.innerHTML = "";
+  // The 2D passes are lit by the studio HDRI, like the 3D view: wait until it has loaded.
+  await stage.ready;
   for (const material of MATERIALS) {
     stage.setProduct(material);
     await stage.setFinishes({ body: { ...NEUTRAL, materialSlug: material } });

@@ -39,7 +39,7 @@ Rollout branches: `chore/infra-01-api-token` → `…-07-ci` (merge to `main` in
 - [ ] **Premium internal UI** (committed as `bce121f`; folders work branches off it): gallery palette (ivory / charcoal / bronze, graphite dark mode), Newsreader + Geist type, "Finish Library · Internal" navbar mark — see [stitch-reference.md](docs/stitch-reference.md). GD to review light + dark, then commit / PR
 - [ ] **Render request v2** ([15](docs/15-render-request-v2.md)): stacked draft PRs: spec (#20) → data model and API (#21) → files (#22) → PD form, entry points and Add to Folder (Phase 3). Still to do: the ID read view (Phase 4), statuses (5), PDF export (6), folder sharing and uploads (9), share links (10). Remote, in order: `npm run db:migrate:v2`, then `npm run db:migrate:files`, before deploying. A `/folders/` page is still open
 - [ ] **Animated Projects dashboard** (same branch, draft PR): GSAP + SplitText entrance, count-up summary tiles, staggered rows, Lenis smooth scroll; respects reduced motion. GD to review feel / timing
-- [ ] Standards page on narrow screens (< ~600px): the horizontal type list widens the grid so finish sections overflow right (pre-existing; `library.css` `.library-layout`)
+- [ ] Library page (formerly Standards) on narrow screens (< ~600px): the horizontal type list widens the grid so finish sections overflow right (pre-existing; `library.css` `.library-layout`)
 
 ### Open — SOLIDWORKS Visualize parity + Finish Library folder (branch `claude/determined-brown-lqo2ve`)
 
@@ -64,6 +64,18 @@ See [16 — Studio](docs/16-studio.md). Blender-style `/studio/`: GLB / glTF / U
 - [ ] ID: open one real hero product GLB (Visualize / SOLIDWORKS export) with its HDRI; compare a Rendered still with the Visualize render
 - [ ] GD / PD: check finishes on real models in Rendered mode; record corrections in `public/data/finish-render-overrides.json`
 - [ ] Later: mesh → zone map per saved model so a Studio model can be the configurator's hero product; logo badge in the Studio; denoiser
+
+### Open — Studio is the main interface; Library is the catalog (branch `feature/library-catalog-realistic-3d`)
+
+See [16 — Studio](docs/16-studio.md).
+
+- [x] Library = the finish catalog (Standards page replaced), each finish: **View in the Studio**
+- [x] Studio = home and sign-in landing; navbar: Studio · Library · Projects · Inbox
+- [x] Configurator folded into the Studio: material tabs, finish wheel (slides away to the right), Body / Logo, graphic shelf, finish details, filters, 3D / 2D, Snapshot (camera-framed) for render requests, Add to folder, Create render request; `/configurator/` redirects with its parameters; walkthrough runs in the Studio
+- [x] 2D shells re-exported with the Studio's lighting and tone curve
+- [x] Fixed: an unclosed `@media` block hid the folder picker, snapshot dialog and secondary-button styles on desktop (styles now in `public/css/finish-tools.css`)
+- [ ] PD / ID: try the snapshot flow from a request item ("Take a 3D snapshot") end to end
+- [ ] GD / PD: re-check `/render-qa.html` per material under the new lighting; record corrections in `public/data/finish-render-overrides.json`
 
 ### Catalog + 3D milestones (see project book ch. 11–13)
 

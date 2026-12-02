@@ -43,11 +43,11 @@ This file is the **UI and interaction reference** for the Finish Library and con
 
 **For: GD, WD**
 
-Implemented in [`public/css/configurator.css`](../public/css/configurator.css) on [`public/configurator/index.html`](../public/configurator/index.html).
+Implemented in [`public/css/studio.css`](../public/css/studio.css) on [`public/studio/index.html`](../public/studio/index.html).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  Core Home navbar — Library | Projects | Standards | theme | profile        │
+│  Core Home navbar — Library | Studio | Projects | Inbox | theme | profile   │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  [Material tabs]              │                              │ Finish Selector│
 │                               │     3D preview (WebGL)       │  (scroll wheel)│
@@ -67,7 +67,7 @@ Implemented in [`public/css/configurator.css`](../public/css/configurator.css) o
 | Zoom pill | `.preview-zoom` | Left of shelf; zoom + 360° rotate |
 | Wheel arrows | `.wheel-controls` | Track vertical focus line of active finish |
 
-**3D viewport:** [`public/js/configurator-preview-3d.js`](../public/js/configurator-preview-3d.js) — code-built hero product per material, finished from factory photos, with a Body / Logo zone toggle (GLB models later). Theme sync via `lumina-theme-change` from the navbar. Concepts and stages: [11 — 3D and materials primer](11-3d-materials-primer.md), [13 — 3D preview pipeline](13-3d-preview-pipeline.md).
+**3D viewport:** [`public/js/studio/studio-engine.js`](../public/js/studio/studio-engine.js) — code-built hero product per material, finished from factory photos, with a Body / Logo zone toggle (GLB models later). Theme sync via `lumina-theme-change` from the navbar. Concepts and stages: [11 — 3D and materials primer](11-3d-materials-primer.md), [13 — 3D preview pipeline](13-3d-preview-pipeline.md).
 
 **Multi-material frames:** `study_Ceramic`, `study_Glass`, `study_Plastic` mirror separate factory xlsx tabs and future `material_types.enabled` flags — [12 — Database and multi-material](12-database-multi-material.md).
 
@@ -103,7 +103,7 @@ The file includes copy that **any material can be opened to preview the layout**
 | `study_Ceramic` / `Ceramic` | Ceramic path (+ finish variants) |
 | `study_Finish Option - Buckets` | Finish bucket exploration |
 
-**Standards library (`/library.html`)** maps the bucket model to **Material → Process → Style family**, then finish cards. Process labels align with catalog `category` / `finish_process`; style families are grouped in [`public/js/library-grouping.js`](../public/js/library-grouping.js).
+**Library (`/library.html`, formerly Standards; the home page since Dec 2026)** maps the bucket model to **Material → Process → Style family**, then finish cards. Process labels align with catalog `category` / `finish_process`; style families are grouped in [`public/js/library-grouping.js`](../public/js/library-grouping.js).
 
 ---
 

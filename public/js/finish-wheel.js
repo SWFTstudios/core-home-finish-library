@@ -64,9 +64,11 @@ const reducedMotion =
  *   list: HTMLElement,          // <ul> for the swatches (#wheel-list)
  *   renderSwatch: (finish: object) => HTMLElement,
  *   onSelect: (index: number) => void,
+ *   edge?: HTMLElement,         // the disc centres just past this element's right edge (default: the screen's)
+ *   maxRadius?: number,         // largest disc radius in px (default 360)
  * }} opts
  */
-export function createFinishWheel({ root, viewport, list, renderSwatch, onSelect }) {
+export function createFinishWheel({ root, viewport, list, renderSwatch, onSelect, edge = null, maxRadius = 360 }) {
   viewport.classList.add("finish-wheel");
   const disc = document.createElement("div");
   disc.className = "finish-wheel-disc";
@@ -92,9 +94,10 @@ export function createFinishWheel({ root, viewport, list, renderSwatch, onSelect
     const box = root.getBoundingClientRect();
     if (!box.width || !box.height) return false;
     // Disc fills the dial height (a little more, so the arc runs off top and bottom like Figma).
-    const r = Math.max(150, Math.min(360, box.height * 0.56, window.innerWidth * 0.3));
+    const r = Math.max(150, Math.min(maxRadius, box.height * 0.56, (edge?.clientWidth ?? window.innerWidth) * 0.3));
     // Centre just past the right edge of the screen, wherever the panel sits.
-    const toEdge = Math.max(0, document.documentElement.clientWidth - box.right);
+    const edgeRight = edge ? edge.getBoundingClientRect().right : document.documentElement.clientWidth;
+    const toEdge = Math.max(0, edgeRight - box.right);
     const cx = box.width + toEdge + r * WHEEL_RATIOS.centreOffset;
     const cy = box.height / 2;
     geom = { cx, cy, r, top: 0, bottom: box.height };

@@ -260,7 +260,7 @@ Recommended order (each merges to `main` only when `npm run dev` and key URLs st
 | 1 | `feature/finish-catalog-import` | D1 seed, import script, `GET /api/catalog` |
 | 2 | `feature/configurator-hud` | Viewport layout, `configurator.css`, HUD panels |
 | 3 | `feature/core-home-navbar` | `CoreHomeNavbar`, theme, portal pages |
-| 4 | `feature/pages-routing` | `public/configurator/index.html`, `_redirects`, Worker asset paths |
+| 4 | `feature/pages-routing` | `public/studio/index.html`, `_redirects`, Worker asset paths |
 | 5 | `feature/library-browse-ux` | `library-grouping.js`, `library.html/js/css`, remove `bindLibraryPage`, catalog `category`, configurator `?finish=` |
 | 6 | `fix/library-detail-and-icons` | Detail panel dismiss, `library-icons.js`, taxonomy icon map |
 

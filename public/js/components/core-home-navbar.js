@@ -9,11 +9,10 @@ export const STORAGE_THEME = "luminaTheme";
 export const NAVBAR_HEIGHT_VAR = "--core-home-navbar-height";
 
 const NAV_ITEMS = [
-  { id: "library", label: "Library", href: "/configurator/" },
   { id: "studio", label: "Studio", href: "/studio/" },
+  { id: "library", label: "Library", href: "/library.html" },
   { id: "projects", label: "Projects", href: "/dashboard.html" },
   { id: "inbox", label: "Inbox", href: "/inbox/" },
-  { id: "standards", label: "Standards", href: "/library.html" },
 ];
 
 export function getStoredTheme() {
@@ -58,7 +57,7 @@ export function renderCoreHomeNavbarHTML(options = {}) {
 <header class="core-home-navbar${variantClass}" data-component="${COMPONENT_NAME}">
   <div class="core-home-navbar__inner">
     <div class="core-home-navbar__brand">
-      <a class="core-home-navbar__brand-link" href="/configurator/" aria-label="Core Home Finish Library">
+      <a class="core-home-navbar__brand-link" href="/studio/" aria-label="Core Home Finish Library">
         <span class="core-home-navbar__wordmark" aria-hidden="true"></span>
         <span class="core-home-navbar__product" aria-hidden="true">Finish Library</span>
         <span class="core-home-navbar__badge" aria-hidden="true">Internal</span>
@@ -76,7 +75,7 @@ export function renderCoreHomeNavbarHTML(options = {}) {
           ${iconSvg("dark_mode")}
         </button>
       </div>
-      <a class="core-home-navbar__icon-btn" href="/configurator/" aria-label="Finish Library home" title="Finish Library">
+      <a class="core-home-navbar__icon-btn" href="/studio/" aria-label="Finish Library home" title="Finish Library">
         ${iconSvg("home")}
       </a>
       <a class="core-home-navbar__icon-btn core-home-navbar__inbox" href="/inbox/" aria-label="Inbox" title="Inbox" data-inbox-link>
@@ -108,7 +107,7 @@ export function renderCoreHomeNavbarHTML(options = {}) {
             </div>
           </div>
           <a role="menuitem" class="core-home-account__item" href="/settings/">${iconSvg("account_circle")}Profile and settings</a>
-          <a role="menuitem" class="core-home-account__item" href="/configurator/?tour=1" data-account-tour>${iconSvg("auto_awesome")}Take the walkthrough</a>
+          <a role="menuitem" class="core-home-account__item" href="/studio/?tour=1" data-account-tour>${iconSvg("auto_awesome")}Take the walkthrough</a>
           <hr class="core-home-account__sep" />
           <button role="menuitem" type="button" class="core-home-account__item" data-account-signout>${iconSvg("close")}Sign out</button>
         </div>
@@ -204,7 +203,7 @@ function bindAccountMenu(header) {
   menu.querySelector("[data-account-signout]").addEventListener("click", () => signOut());
   // On the library itself, start the tour in place instead of reloading.
   menu.querySelector("[data-account-tour]").addEventListener("click", (e) => {
-    if (window.location.pathname.startsWith("/configurator") && window.coreHomeStartTour) {
+    if (window.location.pathname.startsWith("/studio") && window.coreHomeStartTour) {
       e.preventDefault();
       close();
       window.coreHomeStartTour();
@@ -236,7 +235,8 @@ export function detectActiveNav() {
   const path = window.location.pathname;
   if (path.includes("inbox")) return "inbox";
   if (path.includes("dashboard")) return "projects";
-  if (path.includes("library")) return "standards";
+  if (path.includes("studio") || path.includes("configurator")) return "studio";
+  if (path.includes("library")) return "library";
   if (path.includes("request")) return "projects";
   return "library";
 }

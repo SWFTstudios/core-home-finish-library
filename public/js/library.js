@@ -416,7 +416,33 @@ function openDetail(finish, triggerEl = null) {
     body.appendChild(row);
   }
 
-  const notes = finish.durabilityNotes || finish.description;
+  for (const [label, value] of [
+    ["Process steps", finish.processSteps],
+    ["Matte / glossy OK", finish.matteGlossyOk],
+    ["Printing limits", finish.printingLimitations],
+    ["Factory", finish.availability === "not_offered" ? "Not offered yet" : null],
+  ]) {
+    if (value === undefined || value === null || value === "") continue;
+    const row = document.createElement("div");
+    row.className = "library-detail-row";
+    row.innerHTML = `
+      <span class="library-detail-label">${escapeHtml(label)}</span>
+      <p class="library-detail-value">${escapeHtml(String(value))}</p>
+    `;
+    body.appendChild(row);
+  }
+
+  if (finish.description && finish.description !== "/" && finish.description !== finish.durabilityNotes) {
+    const row = document.createElement("div");
+    row.className = "library-detail-row";
+    row.innerHTML = `
+      <span class="library-detail-label">Description</span>
+      <p class="library-detail-value">${escapeHtml(finish.description)}</p>
+    `;
+    body.appendChild(row);
+  }
+
+  const notes = finish.durabilityNotes;
   if (notes && notes !== "/") {
     const row = document.createElement("div");
     row.className = "library-detail-row";
@@ -456,8 +482,10 @@ function openDetail(finish, triggerEl = null) {
     body.appendChild(row);
   }
 
-  if (link && finish.slug) {
-    link.href = `/configurator/?finish=${encodeURIComponent(finish.slug)}`;
+  // The 3D view opens on this finish's own material and product (mug for ceramic, and so on).
+  const material = finish.materialSlug || state.material;
+  if (link && finish.id) {
+    link.href = `/studio/?${new URLSearchParams({ material, finish: finish.id })}`;
   }
 
   panel.hidden = false;

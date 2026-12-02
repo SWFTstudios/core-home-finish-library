@@ -14,15 +14,15 @@ test("every taxonomy icon used by the library exists", () => {
 
 test("no page or script still relies on the Material Symbols icon font", () => {
   const files = [
-    "public/configurator/index.html",
+    "public/studio/index.html",
     "public/library.html",
     "public/dashboard.html",
     "public/requests/edit.html",
     "public/js/request-form.js",
-    "public/js/configurator.js",
+    "public/js/studio/studio-look.js",
     "public/js/library.js",
     "public/js/components/core-home-navbar.js",
-    "public/js/configurator-preview-3d.js",
+    "public/js/studio/studio-app.js",
   ];
   for (const f of files) {
     assert.doesNotMatch(read(f), /<span class="material-symbols-outlined[^"]*"[^>]*>\s*[a-z0-9_]+\s*<\/span>/, f);

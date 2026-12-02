@@ -47,7 +47,7 @@ Internal documentation for the **Render Portal / Finish Library**: why it exists
 
 - **Figma prototype:** [InteractiveFinishLibrary_COPY](https://www.figma.com/design/XY8ZVNYLrbK6OMVWNNqSBt/InteractiveFinishLibrary_COPY)
 - **UI inspiration (viewport HUD):** [`inspiration/`](../inspiration/) — before/after screenshots for layout QA
-- **Configurator code:** [`public/configurator/`](../public/configurator/), [`public/css/configurator.css`](../public/css/configurator.css), [`public/js/configurator.js`](../public/js/configurator.js)
+- **Configurator code:** [`public/studio/`](../public/studio/), [`public/css/studio.css`](../public/css/studio.css), [`public/js/studio/studio-look.js`](../public/js/studio/studio-look.js)
 - **Schema:** [`schema.sql`](../schema.sql)
 - **Worker API:** [`src/index.ts`](../src/index.ts)
 - **Active todos:** [`INSTRUCTIONS.md`](../INSTRUCTIONS.md)
