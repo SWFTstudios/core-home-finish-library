@@ -30,6 +30,7 @@ Internal documentation for the **Render Portal / Finish Library**: why it exists
 | [13](13-3d-preview-pipeline.md) | 3D preview and model upload | WD, ID — *GLTF stages, zone map, R2* |
 | [14](14-solidworks-visualize-parity.md) | Matching SOLIDWORKS Visualize | ID, IT, WD — *Visualize export checklist, Finish Library source folder, inventory* |
 | [15](15-render-request-v2.md) | Render request v2 | PD, ID, WD — *the PowerPoint render request mapped into a structured request; data model and build phases* |
+| [16](16-studio.md) | Studio | ID, GD, PD, WD — *Blender-style render view: open GLB / glTF and other models, Core Home finishes on any part, path-traced renders, shared model library* |
 | [phased-deployment](phased-deployment.md) | Phased deployment | WD, IT — *Pages → Worker → production* |
 
 **Supplementary guides**

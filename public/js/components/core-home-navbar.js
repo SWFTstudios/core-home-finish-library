@@ -10,6 +10,7 @@ export const NAVBAR_HEIGHT_VAR = "--core-home-navbar-height";
 
 const NAV_ITEMS = [
   { id: "library", label: "Library", href: "/configurator/" },
+  { id: "studio", label: "Studio", href: "/studio/" },
   { id: "projects", label: "Projects", href: "/dashboard.html" },
   { id: "inbox", label: "Inbox", href: "/inbox/" },
   { id: "standards", label: "Standards", href: "/library.html" },

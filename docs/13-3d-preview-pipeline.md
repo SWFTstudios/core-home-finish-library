@@ -103,6 +103,8 @@ The **Body / Logo** toggle chooses what the finish wheel paints. **Logo** colour
 
 ---
 
+> **Update (Dec 2026):** loading GLB / glTF models, putting finishes on their parts and uploading them to R2 now happen in the **Studio** (`/studio/`): see [16 — Studio](16-studio.md). Stages 2–4 below remain the plan for making a saved Studio model the configurator's own hero product (zone map).
+
 ## Stage 2 — Replace code-built products with GLTF
 
 **For: ID, WD — build later (when CAD is available)**

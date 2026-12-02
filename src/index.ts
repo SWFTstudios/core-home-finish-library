@@ -1,6 +1,7 @@
 import { currentProfile, handleAdminApi, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
 import { isPublicPath, safeNextPath } from "./auth-policy";
 import { handleFoldersApi } from "./folders";
+import { handleModelsApi } from "./models";
 import { handleRequestsApi } from "./requests";
 
 export interface Env extends AuthEnv {
@@ -321,6 +322,9 @@ async function handleDbApi(
 
   const foldersResponse = await handleFoldersApi(request, env, url, profile);
   if (foldersResponse) return foldersResponse;
+
+  const modelsResponse = await handleModelsApi(request, env, url, profile);
+  if (modelsResponse) return modelsResponse;
 
   // Retired: it didn't check the request or the uploader's access. Files, delivered renders
   // included, go through POST /api/requests/:id/assets.

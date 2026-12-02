@@ -1,0 +1,115 @@
+# Chapter 16 — Studio
+
+[← 15 — Render request v2](15-render-request-v2.md) · [Project book](README.md)
+
+**Plain language summary:** The Studio (`/studio/`) is the Finish Library's render view set up like Blender. Anyone signed in can open a product model (GLB, glTF and other 3D formats), put any Core Home finish on any part of it, light it with a real photo-studio HDRI and render it with a path tracer, so finishes look as close to the real product as a browser allows. Models can be saved to a shared library so the team can open them with their finishes, lighting and camera.
+
+---
+
+## Where it fits
+
+| Page | For |
+|------|-----|
+| Configurator (`/configurator/`) | Browsing the catalog: one hero product per material, finish wheel, specs, render requests. Unchanged. |
+| **Studio** (`/studio/`) | Working on a model: your own models, a finish per part, render-quality images. Reached from the navbar (**Studio**) or the configurator's **Open in Studio** button, which brings the product and finish across. |
+
+---
+
+## Layout (Blender's, in the app's colours)
+
+| Area | What it does |
+|------|--------------|
+| **Header** | File (Open, Open from library, Save to library, Export GLB, Render image, Save viewport as PNG, New scene), Add (Core Home hero products, model file), View (frame, front / back / side / top views, overlays). Tools: Select, Move, Rotate, Scale. Viewport shading: **Solid**, **Material**, **Rendered**. |
+| **Viewport** | Grey gradient backdrop, floor grid with red X / green Y axes, axis gizmo (click an axis to look down it), orange selection outline. Drag to orbit, right-drag to pan, scroll to zoom, click to select, double-click to frame. Drop model files (or a whole glTF folder) or an `.hdr` / `.exr` anywhere on it. |
+| **Outliner** | Scene Collection → models → their parts, with show / hide and the finish each part wears. Filter box. |
+| **Properties** | **Render** (samples, light bounces, view transform, exposure), **Camera** (focal length in mm, depth of field), **World** (HDRI, strength, rotation, background, floor), **Object** (name, transform, size in mm, file units and up axis), **Material** (Core Home finish browser, mapping, surface values). |
+| **Status bar** | Mouse hints, messages, scene statistics (objects, vertices, triangles). |
+
+Keyboard: `Home` frame all · `F` frame selected · `1` / `3` / `7` front / right / top (`Ctrl` for the opposite side) · `0` three-quarter · `Z` next shading mode · `G` / `R` / `S` move / rotate / scale · `W` or `Esc` select · `X` or `Delete` delete · `H` hide · `Alt H` show all · `Ctrl O` open · `Ctrl S` save · `F12` render.
+
+---
+
+## Shading modes
+
+| Mode | Technique | Use it for |
+|------|-----------|------------|
+| **Solid** | Grey clay (matcap), like Blender's Solid | Checking the shape and that the model imported the right size and way up |
+| **Material** | Real-time PBR (`MeshPhysicalMaterial`) lit by the HDRI, soft contact shadow, no added lights | Choosing finishes interactively |
+| **Rendered** | GPU path tracing ([three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer)), progressive | Judging finishes as they will really look: true reflections, refraction through glass and clear plastic, soft shadows, light bouncing between parts. Gets cleaner with each sample (counter top left). The same technique as Blender's Cycles and SOLIDWORKS Visualize |
+
+**Render image** (`F12`) path-traces a still at 2048², 3000² (Amazon), 1920 × 1080, 2400 × 3000 or the viewport size, at 128 / 384 / 1024 samples, and offers it as a PNG. With **Background › Transparent** the PNG is a cut-out.
+
+**Colour.** The default view transform is **Khronos PBR Neutral**, built for e-commerce product images: base colours come out as they were specified, not shifted by a filmic curve. AgX (Blender's default) and ACES (the configurator's) are in the Render tab.
+
+---
+
+## Opening models
+
+| Format | Notes |
+|--------|-------|
+| **GLB / glTF 2.0** (preferred) | Draco, Meshopt and KTX2 compression; every KHR material extension three.js reads (transmission, volume, clearcoat, sheen, iridescence, specular, IOR, anisotropy, texture transform). A `.gltf` needs its `.bin` and textures: select them all, or drop the folder. |
+| USDZ | Apple / Reality Composer exports |
+| FBX | Binary or ASCII |
+| OBJ (+ MTL) | Drop the `.mtl` and textures with it |
+| STL, PLY | Geometry only; opened Z-up (CAD convention) |
+
+Limit: 95 MB in all (the Worker's request limit), so a model that opens can also be saved. SOLIDWORKS parts and STEP files are not opened in the browser: export GLB (Visualize: File › Export) or STL / OBJ from SOLIDWORKS; see [14 — Visualize parity](14-solidworks-visualize-parity.md).
+
+**Size and orientation.** 1 scene unit = 100 mm, the same as the configurator. The file's units are guessed from its size (housewares are 5–60 cm) and can be changed in **Object › Import › File units**, as can **Up axis**. The model is stood on the floor, centred; a second model is placed beside the first.
+
+---
+
+## Finishes on any part
+
+Select a part (or a whole model to finish every part), open **Material**, pick a catalog material (S. Steel, Ceramic, Glass, Plastic) and click a finish. It becomes exactly the material the configurator builds ([`public/js/finish-render-spec.js`](../public/js/finish-render-spec.js) → [`public/js/finish-material-3d.js`](../public/js/finish-material-3d.js)): de-lit factory-photo colour maps, ombré gradients, glitter flakes, coats, glass tint and the hand corrections in [`public/data/finish-render-overrides.json`](../public/data/finish-render-overrides.json).
+
+| Setting | Meaning |
+|---------|---------|
+| **Mapping › Wrap around** | The finish photo / gradient wraps around the product's upright axis, seam at the back, base to lip, like the hero products. Default for finishes with a pattern on imported models, whose own UVs were not made for a finish photo. |
+| **Mapping › Model UVs** | Use the model's own UV layout (when ID has unwrapped it for decoration). The built-in hero products always use their own (they already wrap). |
+| **Surface** | Base colour (a tint over a photo map), metallic, roughness, IOR, specular, coat, coat roughness, sheen, thin film, transmission, thickness, emission, reflection strength: the Principled BSDF fields, as overrides on top of the finish. |
+| **Use model material** | Back to the material that came in the file. |
+
+Code: [`public/js/studio/studio-finishes.js`](../public/js/studio/studio-finishes.js).
+
+---
+
+## Lighting (World)
+
+Six CC0 studio HDRIs from Poly Haven ship with the app ([`public/assets/hdri/README.md`](../public/assets/hdri/README.md)): softbox studio (default), photo studio, small studio, warm studio, warehouse, overcast, plus the configurator's built-in neutral room. **Upload .hdr / .exr** uses any other one, such as the Visualize project's own HDRI, which is the quickest way to match a Visualize render. Strength and rotation apply to lighting and background together.
+
+Background: studio gradient (default), the HDRI itself (with blur), a plain colour, or transparent. In **Rendered** mode the floor is a matte surface that fades into the backdrop, so the product sits in a pool of light with a real contact shadow; its colour is in the World tab.
+
+---
+
+## Model library
+
+**File › Save to library** uploads the model's files with its scene (finish per part, mapping and overrides, hidden parts, moved parts, lighting, render settings, lens) and a thumbnail. **File › Open from library** lists everyone's models; opening one restores its finishes and lighting and puts `?model=<id>` in the address, so the link can be shared. Saving again updates it (yours) or saves a copy (someone else's). The person who saved a model, or an Admin, can delete it.
+
+Storage and routes: [Studio models](08-api-reference.md#studio-models) in the API reference. Table `studio_models` ([`migrations/012_studio_models.sql`](../migrations/012_studio_models.sql)); files in R2 under `studio-models/<id>/`. Every file's type is checked by its bytes, paths inside a model cannot leave it, and files are served sandboxed and only to signed-in people.
+
+The Core Home hero products are built into the app, so they are not saved to the library; use **Export GLB** to share one (with its finish baked in as textures) as a file, e.g. for ID to open in Blender or Visualize.
+
+---
+
+## Code
+
+| File | What |
+|------|------|
+| [`public/studio/index.html`](../public/studio/index.html), [`public/css/studio.css`](../public/css/studio.css) | Page and layout |
+| [`public/js/studio/studio-engine.js`](../public/js/studio/studio-engine.js) | Renderer, shading modes, HDRI world, contact shadow, path tracer, selection outline, views, final render |
+| [`public/js/studio/studio-import.js`](../public/js/studio/studio-import.js) | Loaders, multi-file glTF, units and up axis |
+| [`public/js/studio/studio-finishes.js`](../public/js/studio/studio-finishes.js) | Catalog finishes on any mesh, wrap-around UVs, surface overrides, saved part state |
+| [`public/js/studio/studio-app.js`](../public/js/studio/studio-app.js) | Header, outliner, properties, library, shortcuts |
+| [`src/models.ts`](../src/models.ts), [`src/model-files.ts`](../src/model-files.ts) | Model library API and upload rules; tests in [`test/model-routes.test.ts`](../test/model-routes.test.ts) and [`test/model-files.test.ts`](../test/model-files.test.ts) |
+
+Vendored libraries (no build step, loaded through the page's import map): Three.js r180 loaders, decoders (Draco, Basis/KTX2, Meshopt), exporters and post-processing in `public/vendor/three-0.180.0/`; `public/vendor/three-gpu-pathtracer-0.0.24/` and `public/vendor/three-mesh-bvh-0.9.1/` (MIT).
+
+---
+
+## Limits and next steps
+
+- **Path tracing needs a real GPU.** On a laptop's integrated graphics, Rendered mode is usable but slow; a final 3000² image at 1024 samples can take minutes. There is no denoiser yet, so low sample counts look grainy.
+- **Imported meshes keep their own normal / AO maps only with Model material**: a catalog finish replaces the whole material.
+- **Wrap around** suits round drinkware. Boxes and odd shapes may want Model UVs.
+- **Next:** a mesh → zone map per saved model (`body`, `logo`, …) so a Studio model can replace a material's code-built hero product in the configurator ([13](13-3d-preview-pipeline.md) Stage 3); graphic applications (logo badge) in the Studio; a denoiser for Rendered mode; STEP import (OpenCascade in WebAssembly) if ID needs it.
