@@ -297,6 +297,20 @@ Once a request is submitted, edits still save to the one shared request straight
 
 ---
 
+### Studio models
+
+`/api/models` ([`src/models.ts`](../src/models.ts), file rules in [`src/model-files.ts`](../src/model-files.ts)) is the Studio's shared model library ([16 — Studio](16-studio.md)). Everyone signed in can open and save models; only the person who saved one, or an Admin, can rename it, save its scene, change its thumbnail or delete it (**403** otherwise). Files are stored in the `RENDERS` R2 bucket under `studio-models/<id>/`. Run migration `012_studio_models.sql` (`npm run db:migrate:studio`) before deploying.
+
+| Route | What |
+|-------|------|
+| `GET /api/models` | Every saved model, newest first (no scenes): `id`, `name`, `format`, `entry`, `entry_url`, `files_base`, `files`, `total_bytes`, `thumb_url`, `created_by_name`, `can_edit` |
+| `POST /api/models` | Save a model. Multipart: `file` × n, `paths` (JSON list, one relative path per file, e.g. `textures/base.png`), `name`, `entry` (the file to open), optional `scene` (JSON) and `thumb` (PNG / JPEG / WebP under 1 MB). Up to 64 files and 95 MB in all. Each file's type is checked by its bytes: GLB, glTF 2.0, USDZ, FBX, OBJ, STL, PLY and their `.bin`, `.mtl`, PNG, JPEG, WebP and KTX2 textures; anything else is **415** |
+| `GET` · `PATCH` · `DELETE /api/models/:id` | One model with its saved `scene` · rename `{ name }` and / or save `{ scene }` (JSON object under 256 KB) · delete it and its files |
+| `GET /api/models/:id/files/<path>` | A file of the model; only paths recorded for it. Relative URIs inside a glTF resolve here, so the browser's loader fetches buffers and textures directly. `private, immutable` cache, `ETag`, sandboxed |
+| `GET` · `PUT /api/models/:id/thumb` | The thumbnail · replace it (raw image body) |
+
+---
+
 ### `POST /api/renders/upload` (retired)
 
 Answers **410**. It didn't check the request or the uploader's access. Delivered renders go through `POST /api/requests/:id/assets` with `kind=delivered_render`; renders uploaded the old way were copied into request files by migration `007_request_files.sql`.
@@ -309,9 +323,9 @@ Answers **410**. It didn't check the request or the uploader's access. Delivered
 
 | Route | Purpose |
 |-------|---------|
-| `GET /api/models` | List product models (optional `?material=`) |
-| `GET /api/models/:slug` | Model metadata, zone map, signed or public GLB URL |
-| `POST /api/models` | Admin/ID upload — multipart GLB → R2 + D1 |
+| Zone map per model | Mesh → zone (`body`, `logo`, …) assignment so the configurator can use a saved Studio model as a material's hero product |
+
+Model upload and storage is live as [Studio models](#studio-models).
 
 ---
 

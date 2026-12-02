@@ -56,6 +56,15 @@ See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
 - [ ] Stage B: upload web-ready files to R2 `library/<material>/…`; per-finish asset records
 - [ ] Stage C/D: load the team's GLB, HDRI and camera in `product-stage-3d.js`; calibrate against reference renders on `/render-qa.html`
 
+### Open — Studio render view (branch `feature/studio-render-view`)
+
+See [16 — Studio](docs/16-studio.md). Blender-style `/studio/`: GLB / glTF / USDZ / FBX / OBJ / STL / PLY import, Core Home finishes on any part, Solid / Material / Rendered (path-traced) shading, studio HDRIs, F12 renders, shared model library in R2.
+
+- [ ] Remote: `npm run db:migrate:studio` (migration `012_studio_models.sql`) **before** deploying the branch
+- [ ] ID: open one real hero product GLB (Visualize / SOLIDWORKS export) with its HDRI; compare a Rendered still with the Visualize render
+- [ ] GD / PD: check finishes on real models in Rendered mode; record corrections in `public/data/finish-render-overrides.json`
+- [ ] Later: mesh → zone map per saved model so a Studio model can be the configurator's hero product; logo badge in the Studio; denoiser
+
 ### Catalog + 3D milestones (see project book ch. 11–13)
 
 | ID | Task | Chapter |

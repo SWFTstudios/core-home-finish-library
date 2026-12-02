@@ -178,6 +178,16 @@ function bindCreateRequest() {
   });
 }
 
+/** The Studio (/studio/) with this material's hero product in the body finish picked here. */
+function bindOpenInStudio() {
+  document.getElementById("open-in-studio")?.addEventListener("click", () => {
+    const params = new URLSearchParams({ material: state.material });
+    const body = state.bodyFinishId ?? selectedFinish()?.id ?? null;
+    if (body) params.set("finish", body);
+    location.href = `/studio/?${params}`;
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Snapshots for render requests: the current view, labelled with its angle and finishes
 // ---------------------------------------------------------------------------------------------
@@ -964,6 +974,7 @@ function bindControls() {
   bindViewToggle();
   bindZoneToggle();
   bindCreateRequest();
+  bindOpenInStudio();
   bindAddToFolder();
   bindSnapshot();
   bindFinishWheel();
