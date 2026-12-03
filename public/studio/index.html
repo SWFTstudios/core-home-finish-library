@@ -127,6 +127,7 @@
           </div>
           <div class="studio-hud" id="studio-hud">
             <div class="studio-hud-top">
+              <p id="edit-target" class="studio-edit-target" role="status" aria-live="polite" hidden></p>
               <div id="material-row" class="studio-material-tabs" role="tablist" aria-label="Material"></div>
               <div class="preview-zone studio-zone" role="radiogroup" aria-label="Part to finish">
                 <button type="button" class="preview-zone-btn" data-zone="body" role="radio" aria-checked="true">Body</button>
@@ -213,7 +214,7 @@
             </nav>
             <div class="studio-panel" id="studio-panel" role="tabpanel" hidden></div>
             <div class="studio-panel studio-product-panel" id="product-panel" role="tabpanel" aria-label="Finish">
-              <h3 class="studio-panel-title">Finish</h3>
+              <h3 class="studio-panel-title" id="finish-panel-title">Finish</h3>
               <div class="specs-card studio-specs" id="look-specs" aria-live="polite"></div>
               <details class="studio-section finish-dial-search" open>
                 <summary>Find a finish</summary>

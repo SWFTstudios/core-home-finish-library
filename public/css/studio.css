@@ -1261,6 +1261,34 @@ input[type="color"].studio-input {
   font-size: 12px;
 }
 
+/* What the wheel, the material tabs and the Finish panel are changing: the selected part. */
+.studio-edit-target {
+  margin: 0;
+  max-width: min(420px, 90vw);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--hud-card-bg);
+  border: 1px solid var(--hud-card-border);
+  color: var(--lumina-on-surface-variant);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.studio-edit-target strong {
+  color: var(--lumina-on-surface);
+  font-weight: 600;
+}
+
+.studio-edit-target-label {
+  font: 500 10px var(--lumina-font-label);
+  letter-spacing: var(--lumina-tracking-label);
+  text-transform: uppercase;
+}
+
 .studio-zone-hint {
   margin: 0;
   max-width: 320px;

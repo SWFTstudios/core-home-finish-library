@@ -6,7 +6,13 @@
  * Folder and Create render request.
  *
  * Each hero product in the scene keeps its own look (model.userData.look), so switching material
- * and back finds it as it was. Spec: docs/16-studio.md (Looks).
+ * and back finds it as it was.
+ *
+ * The selection is the edit target. Selecting a hero product, its Body (or handle) or its Logo
+ * edits that product's look. Selecting any other part (a lid, a straw, a part of an imported
+ * model, or a whole imported model) edits that part on its own: the wheel and the material tabs
+ * put a finish on it, and the Logo toggle and the graphic shelf say logos go on the body.
+ * Spec: docs/16-studio.md (Looks).
  */
 import { createFinishWheel } from "../finish-wheel.js";
 import {
@@ -28,7 +34,7 @@ import { materialThumbHtml } from "../library-icons.js";
 import { openFolderPicker } from "../folder-picker.js";
 import { itemImagesHref, openSnapshotDialog, snapshotTargetFromUrl, uploadSnapshot } from "../request-snapshot.js";
 import { getStoredTheme } from "../components/core-home-navbar.js";
-import { applyFinish, applyStudioMaterial, loadCatalog } from "./studio-finishes.js";
+import { applyFinish, applyStudioMaterial, loadCatalog, meshesOf, modelOf } from "./studio-finishes.js";
 
 const MATERIALS = [
   { slug: "ceramic", label: "Ceramic" },
@@ -59,8 +65,12 @@ const rating = (v, max = 5) => (Math.round(Number(v) || 0) > 0 ? `${Math.round(N
  */
 export function createLookController({ studio, ensureProduct, onChange, message }) {
   const state = {
-    material: "stainless_steel",
+    hero: "stainless_steel", // the hero product whose look is shown (and edited, unless a part is)
+    heroCatalog: null, // that product's catalog: its look's finishes and graphic applications
+    material: "stainless_steel", // the catalog on the wheel: the hero's, or the edited part's
     catalog: null,
+    /** @type {null | { obj: import("three").Object3D, meshes: import("three").Mesh[], owner: import("three").Object3D | null }} */
+    part: null, // a part edited on its own (see the header); null edits the hero's look
     finishes: [],
     filtered: [],
     index: 0,
@@ -71,22 +81,23 @@ export function createLookController({ studio, ensureProduct, onChange, message 
   const target = snapshotTargetFromUrl();
   let wheel = null;
   let applyToken = 0;
+  let targetToken = 0;
   let module2d = null;
 
   // ---------------------------------------------------------------- look per product
   const lookOf = (model) => (model.userData.look ??= { material: model.userData.studioModel.builtIn, bodyId: null, logoId: null, graphicId: null });
   const heroProduct = (slug) => studio.root.children.find((m) => m.userData.studioModel?.builtIn === slug) ?? null;
-  const finishById = (id) => state.finishes.find((f) => f.id === id) ?? null;
+  const finishById = (id) => state.heroCatalog?.finishes?.find((f) => f.id === id) ?? null;
   const currentLook = () => {
-    const model = heroProduct(state.material);
-    return model ? lookOf(model) : { material: state.material, bodyId: null, logoId: null, graphicId: null };
+    const model = heroProduct(state.hero);
+    return model ? lookOf(model) : { material: state.hero, bodyId: null, logoId: null, graphicId: null };
   };
   const bodyFinish = () => finishById(currentLook().bodyId);
   const logoFinish = () => finishById(currentLook().logoId);
   function compatibleGraphics(finish) {
-    if (!finish || !state.catalog) return [];
+    if (!finish || !state.heroCatalog) return [];
     const ids = new Set(finish.compatibleGraphics ?? []);
-    return (state.catalog.graphicApplicationTypes ?? []).filter((g) => ids.has(g.id));
+    return (state.heroCatalog.graphicApplicationTypes ?? []).filter((g) => ids.has(g.id));
   }
   const selectedGraphic = () => {
     const look = currentLook();
@@ -94,17 +105,18 @@ export function createLookController({ studio, ensureProduct, onChange, message 
   };
 
   // ---------------------------------------------------------------- applying a look to its product
-  async function specFor(finish) {
+  async function specFor(finish, slug) {
     if (!finish) return null;
     const { renderData, overrides } = await loadRenderData();
-    const { sampled, override } = renderDataFor(renderData, overrides, state.material, finish.slug);
-    return finishRenderSpec(finish, state.material, sampled, override);
+    const { sampled, override } = renderDataFor(renderData, overrides, slug, finish.slug);
+    return finishRenderSpec(finish, slug, sampled, override);
   }
 
   /** Put the current look on its product: body finish, logo badge in its application and colour. */
   async function applyLook() {
     const token = ++applyToken;
-    const model = await ensureProduct(state.material);
+    const slug = state.hero;
+    const model = await ensureProduct(slug);
     if (token !== applyToken) return;
     const look = lookOf(model);
     const body = bodyFinish();
@@ -116,15 +128,15 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     const key = [look.bodyId, look.logoId, graphic?.id].join("|");
     if (model.userData.appliedLook !== key) {
       if (body && model.userData.appliedBody !== body.id) {
-        await Promise.all(bodyMeshes.map((m) => applyFinish(m, body, state.material)));
+        await Promise.all(bodyMeshes.map((m) => applyFinish(m, body, slug)));
         model.userData.appliedBody = body.id;
-      } else if (!body && model.userData.appliedBody !== "clear-glass" && state.material === "glass") {
+      } else if (!body && model.userData.appliedBody !== "clear-glass" && slug === "glass") {
         bodyMeshes.forEach((m) => applyStudioMaterial(m, "clear-glass"));
         model.userData.appliedBody = "clear-glass";
       }
       if (badge) {
         if (graphic) {
-          const material = await createGraphicMaterial(graphicRenderSpec(graphic, await specFor(body), await specFor(logo)));
+          const material = await createGraphicMaterial(graphicRenderSpec(graphic, await specFor(body, slug), await specFor(logo, slug)));
           if (token !== applyToken) return disposeFinishMaterial(material);
           const old = badge.material;
           badge.material = material;
@@ -151,12 +163,24 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     ).join("");
   }
 
-  async function loadMaterial(slug) {
+  /** Put a material's catalog on the wheel and in the filters. */
+  function useCatalog(slug, catalog) {
     state.material = slug;
-    state.catalog = await loadCatalog(slug);
-    state.finishes = state.catalog.finishes ?? [];
+    state.catalog = catalog;
+    state.finishes = catalog.finishes ?? [];
     populateFilters();
     state.filtered = browseFinishes(state.finishes, state.browse);
+  }
+
+  /** Edit a hero product's look (body, logo, graphic application). */
+  async function loadMaterial(slug) {
+    const token = ++targetToken;
+    const catalog = await loadCatalog(slug);
+    if (token !== targetToken) return;
+    state.hero = slug;
+    state.heroCatalog = catalog;
+    state.part = null;
+    useCatalog(slug, catalog);
     const model = await ensureProduct(slug);
     const look = lookOf(model);
     // A product added just now starts in its default finish and first graphic application.
@@ -169,10 +193,89 @@ export function createLookController({ studio, ensureProduct, onChange, message 
       }
     }
     state.zone = "body";
-    syncWheelToLook();
+    syncWheel();
     renderMaterials();
     renderAll();
     await applyLook();
+  }
+
+  // ---------------------------------------------------------------- a part on its own
+  const partName = () => {
+    const { obj, owner } = state.part;
+    return obj.name || (owner && obj !== owner ? "Part" : "Model");
+  };
+  /** The part's catalog finish, when it wears one from the catalog on the wheel. */
+  function partFinish() {
+    const f = state.part?.meshes[0]?.userData.studio?.finish;
+    return f?.id && f.materialSlug === state.material ? (state.finishes.find((x) => x.id === f.id) ?? null) : null;
+  }
+
+  /** Make a part (or a whole imported model) the edit target. */
+  async function editPart(obj) {
+    const token = ++targetToken;
+    const meshes = meshesOf(obj);
+    const owner = modelOf(obj);
+    const worn = meshes[0]?.userData.studio?.finish;
+    // The wheel opens on the catalog the part already wears, else its product's, else the current.
+    const slug = worn?.materialSlug ?? (worn?.preset ? "glass" : null) ?? owner?.userData.studioModel?.builtIn ?? state.material;
+    const catalog = await loadCatalog(slug);
+    if (token !== targetToken) return;
+    state.part = { obj, meshes, owner };
+    state.zone = "body";
+    useCatalog(slug, catalog);
+    syncWheel();
+    renderMaterials();
+    renderAll();
+  }
+
+  /** The material tabs while a part is edited: its catalog changes, and it takes that material. */
+  async function setPartMaterial(slug) {
+    const token = ++targetToken;
+    const catalog = await loadCatalog(slug);
+    if (token !== targetToken || !state.part) return;
+    useCatalog(slug, catalog);
+    syncWheel();
+    if (!partFinish() && state.part.meshes.length) {
+      const first = state.finishes.find((f) => DEFAULT_FINISH[slug]?.test(f.name)) ?? (slug === "glass" ? null : state.finishes[0]);
+      if (first) {
+        queuePartFinish(first);
+        state.index = Math.max(state.filtered.indexOf(first), 0);
+      } else if (slug === "glass") {
+        state.part.meshes.forEach((m) => applyStudioMaterial(m, "clear-glass"));
+        partChanged();
+      }
+    }
+    renderMaterials();
+    renderAll();
+  }
+
+  function partChanged() {
+    studio.materialsChanged();
+    studio.sceneChanged("look");
+    onChange();
+  }
+
+  // Finishes go on in the order they were picked, and only the latest of a quick spin is applied.
+  let pendingPart = null;
+  let partBusy = false;
+  function queuePartFinish(finish) {
+    pendingPart = { meshes: state.part.meshes, finish, slug: state.material };
+    if (partBusy) return;
+    partBusy = true;
+    (async () => {
+      while (pendingPart) {
+        const { meshes, finish: f, slug } = pendingPart;
+        pendingPart = null;
+        try {
+          await Promise.all(meshes.map((m) => applyFinish(m, f, slug)));
+        } catch (err) {
+          message(`Couldn't apply ${f.name}: ${err.message}`, { error: true });
+        }
+        partChanged();
+        if (state.part?.meshes === meshes) renderSpecs();
+      }
+      partBusy = false;
+    })();
   }
 
   /** Switch the look to a material: its hero product is selected and framed. */
@@ -180,7 +283,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     if (!MATERIALS.some((m) => m.slug === slug)) return;
     await loadMaterial(slug);
     const model = heroProduct(slug);
-    if (model && frame) {
+    if (model && frame && state.hero === slug) {
       studio.select(model);
       studio.frameSelected();
     }
@@ -215,11 +318,16 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     return wheel;
   }
 
-  /** Point the wheel at the finish the active zone wears (body or logo). */
-  function syncWheelToLook() {
+  /** The finish the edit target wears: the part's, or the active zone's (body or logo). */
+  function targetFinishId() {
+    if (state.part) return partFinish()?.id ?? null;
     const look = currentLook();
-    const id = state.zone === "logo" ? (look.logoId ?? look.bodyId) : look.bodyId;
-    const i = state.filtered.findIndex((f) => f.id === id);
+    return state.zone === "logo" ? (look.logoId ?? look.bodyId) : look.bodyId;
+  }
+
+  /** Point the wheel at the finish the edit target wears. */
+  function syncWheel() {
+    const i = state.filtered.findIndex((f) => f.id === targetFinishId());
     state.index = i >= 0 ? i : 0;
   }
 
@@ -228,6 +336,13 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     if (index < 0 || index >= state.filtered.length) return;
     state.index = index;
     const finish = state.filtered[index];
+    if (state.part) {
+      if (!fromWheel) wheel?.setIndex(index);
+      if (!state.part.meshes.length) return message(`${partName()} has no surfaces to finish.`, { error: true });
+      queuePartFinish(finish);
+      renderSpecs();
+      return;
+    }
     const look = currentLook();
     if (state.zone === "logo") {
       look.logoId = finish.id;
@@ -246,40 +361,79 @@ export function createLookController({ studio, ensureProduct, onChange, message 
 
   // ---------------------------------------------------------------- Body / Logo
   function setZone(zone) {
+    if (state.part) return; // a part on its own has no logo
     state.zone = zone === "logo" && selectedGraphic() ? "logo" : "body";
-    syncWheelToLook();
+    syncWheel();
     wheel?.setIndex(state.index);
     renderZone();
     renderSpecs();
   }
 
   function renderZone() {
-    const graphic = selectedGraphic();
+    const part = state.part;
+    const graphic = part ? null : selectedGraphic();
     const look = currentLook();
     document.querySelectorAll(".preview-zone-btn").forEach((b) => {
       b.setAttribute("aria-checked", String(b.dataset.zone === state.zone));
+      if (b.dataset.zone === "body") {
+        // While a part is edited on its own, this button names it.
+        b.textContent = part ? partName() : "Body";
+        b.title = part ? `The wheel finishes the ${partName()}` : "Pick a finish for the body";
+      }
       if (b.dataset.zone === "logo") {
         b.disabled = !graphic;
-        b.title = graphic ? "Pick a finish for the logo" : "Pick a graphic application first";
+        b.title = part ? `The ${partName()} can't take a logo` : graphic ? "Pick a finish for the logo" : "Pick a graphic application first";
       }
     });
     const reset = $("preview-zone-reset");
-    if (reset) reset.hidden = !look.logoId;
+    if (reset) reset.hidden = Boolean(part) || !look.logoId;
     const hint = $("preview-zone-hint");
     if (hint) {
-      const text =
-        state.zone === "logo" && graphic && !takesLogoFinish(graphic)
-          ? `${graphic.uiLabel ?? graphic.label} shows the material itself, so the logo finish doesn't change it.`
-          : "";
+      let text = "";
+      if (part && isHeroPart()) text = `The ${partName()} can't take a logo. Select the Body for logos.`;
+      else if (!part && state.zone === "logo" && graphic && !takesLogoFinish(graphic))
+        text = `${graphic.uiLabel ?? graphic.label} shows the material itself, so the logo finish doesn't change it.`;
       hint.textContent = text;
       hint.hidden = !text;
     }
+    renderTarget();
+  }
+
+  const isHeroPart = () => Boolean(state.part?.owner?.userData.studioModel?.builtIn);
+
+  /** "Editing …": what the wheel, the tabs and the panel are changing right now. */
+  function renderTarget() {
+    const el = $("edit-target");
+    const title = $("finish-panel-title");
+    let what;
+    let where;
+    if (state.part) {
+      const { obj, owner, meshes } = state.part;
+      what = partName();
+      where = owner && obj !== owner ? owner.name : meshes.length > 1 ? `all ${meshes.length} parts` : "";
+    } else {
+      what = heroProduct(state.hero)?.name ?? MATERIALS.find((m) => m.slug === state.hero)?.label ?? "";
+      where = state.zone === "logo" ? "Logo" : "Body";
+    }
+    if (el) {
+      el.innerHTML = `<span class="studio-edit-target-label">Editing</span> <strong>${esc(what)}</strong>${where ? ` <span>· ${esc(where)}</span>` : ""}`;
+      el.hidden = !what;
+    }
+    if (title) title.textContent = state.part ? `Finish · ${what}` : `Finish · ${where}`;
   }
 
   // ---------------------------------------------------------------- graphic shelf
   function renderShelf() {
     const track = $("carousel-track");
     if (!track) return;
+    if (state.part) {
+      track.innerHTML = `<p class="empty-state">${
+        isHeroPart()
+          ? `Graphic applications go on the body. Select the ${esc(state.part.owner.name)}'s Body to change them.`
+          : "Graphic applications are for Core Home products. Select one to change its logo."
+      }</p>`;
+      return;
+    }
     const body = bodyFinish();
     const graphics = compatibleGraphics(body);
     const look = currentLook();
@@ -307,7 +461,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
       });
       track.appendChild(card);
     }
-    renderGraphicThumbs({ materialSlug: state.material, finish: body, logoFinish: logoFinish(), items: thumbs }).catch((err) =>
+    renderGraphicThumbs({ materialSlug: state.hero, finish: body, logoFinish: logoFinish(), items: thumbs }).catch((err) =>
       console.warn("Graphic thumbnails", err),
     );
   }
@@ -316,10 +470,21 @@ export function createLookController({ studio, ensureProduct, onChange, message 
   function renderSpecs() {
     const el = $("look-specs");
     if (!el) return;
-    const body = bodyFinish();
-    const shown = state.zone === "logo" ? (logoFinish() ?? body) : body;
-    const graphic = selectedGraphic();
+    const part = state.part;
+    const body = part ? null : bodyFinish();
+    const shown = part ? partFinish() : state.zone === "logo" ? (logoFinish() ?? body) : body;
+    const graphic = part ? null : selectedGraphic();
     const materialLabel = MATERIALS.find((m) => m.slug === state.material)?.label ?? state.material;
+    if (part && !shown) {
+      const worn = part.meshes[0]?.userData.studio?.finish;
+      const name = partName();
+      el.innerHTML = !part.meshes.length
+        ? `<p class="studio-specs-name">${esc(name)}</p><p class="studio-note">This object has no surfaces to finish.</p>`
+        : `<p class="studio-specs-name">${esc(worn?.name ?? "Model material")}</p>
+        <p class="studio-note">${esc(materialLabel)} · ${esc(name)}${part.meshes.length > 1 ? ` · ${part.meshes.length} parts` : ""}</p>
+        <p class="studio-note">Spin the wheel to give the ${esc(name)} a ${esc(materialLabel)} finish, or pick another material above.</p>`;
+      return;
+    }
     if (!shown) {
       el.innerHTML = `<p class="studio-specs-name">${state.material === "glass" ? "Clear glass" : "Pick a finish"}</p>
         <p class="studio-note">${state.material === "glass" ? "Physically based clear glass (Studio material). Spin the wheel for the glass catalog's tints and decorations." : "Spin the wheel to choose."}</p>`;
@@ -336,13 +501,13 @@ export function createLookController({ studio, ensureProduct, onChange, message 
       ["Microwave safe", shown.microwaveSafe],
       ["Dishwasher safe", shown.dishwasherSafe],
       ["Graphic adhesion", shown.graphicAdhesion],
-      ["Logo", graphic ? (graphic.uiLabel ?? graphic.label) : "None"],
+      ...(part ? [] : [["Logo", graphic ? (graphic.uiLabel ?? graphic.label) : "None"]]),
     ].filter(([, v]) => v !== undefined && v !== null && v !== "");
     const notes = shown.durabilityNotes || shown.description || "";
     el.innerHTML = `<div class="studio-specs-head">
         <span class="studio-specs-swatch">${shown.imageUrl ? `<img src="${esc(shown.imageUrl)}" alt="" />` : ""}</span>
         <div><p class="studio-specs-name" id="specs-name">${esc(shown.name)}</p>
-        <p class="studio-note">${esc(materialLabel)} · ${state.zone === "logo" ? "Logo" : "Body"}</p></div>
+        <p class="studio-note">${esc(materialLabel)} · ${esc(part ? partName() : state.zone === "logo" ? "Logo" : "Body")}${part && part.meshes.length > 1 ? ` · ${part.meshes.length} parts` : ""}</p></div>
       </div>
       <dl class="studio-specs-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
       ${notes && notes !== "/" ? `<p class="studio-specs-notes" id="specs-notes">${esc(notes)}</p>` : ""}
@@ -379,8 +544,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
       status.hidden = !filtering;
       status.textContent = !state.filtered.length ? "No finishes match." : `Showing ${state.filtered.length} of ${state.finishes.length}.`;
     }
-    const id = state.zone === "logo" ? (currentLook().logoId ?? currentLook().bodyId) : currentLook().bodyId;
-    const keep = state.filtered.findIndex((f) => f.id === id);
+    const keep = state.filtered.findIndex((f) => f.id === targetFinishId());
     state.index = keep >= 0 ? keep : focusIndexForBrowse(state.filtered, state.browse.query);
     ensureWheel()?.setItems(state.filtered, state.index);
   }
@@ -403,7 +567,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
   }
   function update2d() {
     module2d?.updatePreview2d({
-      materialSlug: state.material,
+      materialSlug: state.hero,
       finish: bodyFinish() ?? { name: "Clear glass", slug: "clear", materialSlug: "glass" },
       logoFinish: logoFinish(),
       graphic: selectedGraphic(),
@@ -416,14 +580,20 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     const body = bodyFinish();
     const logo = logoFinish();
     const graphic = selectedGraphic();
-    const material = MATERIALS.find((m) => m.slug === state.material);
+    const material = MATERIALS.find((m) => m.slug === state.hero);
+    const model = heroProduct(state.hero);
+    // Parts finished on their own (a lid, a straw), so the request shows the whole product.
+    const parts = (model?.children ?? [])
+      .filter((m) => m.isMesh && !m.userData.zone && m.userData.studio?.finish?.name)
+      .map((m) => ({ part: m.name, finish: m.userData.studio.finish.name, material: m.userData.studio.finish.materialSlug ?? null }));
     return {
       view: shot.view,
-      product: heroProduct(state.material)?.name ?? null,
-      material: { slug: state.material, label: material?.label ?? state.material },
+      product: model?.name ?? null,
+      material: { slug: state.hero, label: material?.label ?? state.hero },
       body: body ? { id: body.id, name: body.name } : null,
       logo: logo && logo.id !== body?.id ? { id: logo.id, name: logo.name } : null,
       graphic: graphic ? { id: graphic.id, label: graphic.uiLabel ?? graphic.label } : null,
+      ...(parts.length ? { parts } : {}),
       camera: shot.camera,
       taken_at: new Date().toISOString(),
     };
@@ -431,7 +601,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
 
   async function takeSnapshot() {
     if (state.view === "2d") return module2d?.snapshot2d();
-    const model = heroProduct(state.material);
+    const model = heroProduct(state.hero);
     const shot = await studio.snapshot({ front: model, frontRad: LOGO_PHI });
     const [x, y, z] = shot.offset;
     return { ...shot, camera: { azimuth: azimuthFrom(x, z, shot.frontDeg), elevation: elevationFrom(x, y, z), zoom: 100 } };
@@ -474,7 +644,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     const logo = logoFinish();
     const graphic = selectedGraphic();
     openFolderPicker(btn, {
-      material_slug: state.material,
+      material_slug: state.hero,
       finish_id: body.id,
       logo_finish_id: logo && logo.id !== body.id ? logo.id : null,
       graphic_id: graphic?.id ?? null,
@@ -485,7 +655,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
   function createRequest() {
     const body = bodyFinish();
     if (!body) return message("Pick a finish first, then create a render request.", { error: true });
-    const params = new URLSearchParams({ material: state.material, body: body.id });
+    const params = new URLSearchParams({ material: state.hero, body: body.id });
     const look = currentLook();
     if (look.logoId) params.set("logo", look.logoId);
     if (look.graphicId) params.set("graphic", look.graphicId);
@@ -559,7 +729,8 @@ export function createLookController({ studio, ensureProduct, onChange, message 
   function bind() {
     $("material-row")?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-material]");
-      if (b) setMaterial(b.dataset.material).catch((err) => message(err.message, { error: true }));
+      if (!b) return;
+      (state.part ? setPartMaterial(b.dataset.material) : setMaterial(b.dataset.material)).catch((err) => message(err.message, { error: true }));
     });
     document.querySelectorAll(".preview-zone-btn").forEach((b) => b.addEventListener("click", () => setZone(b.dataset.zone)));
     $("preview-zone-reset")?.addEventListener("click", () => {
@@ -608,19 +779,40 @@ export function createLookController({ studio, ensureProduct, onChange, message 
       look.graphicId = graphics.some((x) => x.id === g) ? g : (graphics[0]?.id ?? null);
       const logo = state.finishes.find((f) => f.id === params.get("logo"));
       if (logo) look.logoId = logo.id;
-      syncWheelToLook();
+      syncWheel();
       renderAll();
       await applyLook();
     }
     if (params.get("view") === "2d") await setView("2d");
   }
 
-  /** Selecting a hero product in the viewport or outliner makes it the look being edited. */
+  /**
+   * The selection (viewport or outliner) is the edit target. A hero product, its Body (or handle)
+   * or its Logo: that product's look, on the matching zone. Any other part, or an imported model:
+   * that object on its own. Nothing selected: back to the current hero product's look.
+   */
   function onSelect(obj) {
-    let model = obj;
-    while (model?.parent && !model.parent.userData?.studioCollection) model = model.parent;
-    const slug = model?.userData?.studioModel?.builtIn;
-    if (slug && slug !== state.material) loadMaterial(slug).catch((err) => message(err.message, { error: true }));
+    const fail = (err) => message(err.message, { error: true });
+    if (!obj) {
+      if (state.part) loadMaterial(state.hero).catch(fail);
+      return;
+    }
+    const model = modelOf(obj);
+    const slug = model?.userData.studioModel?.builtIn;
+    const zone = obj.isMesh ? obj.userData.zone : null;
+    if (slug && (obj === model || zone === "body" || zone === "graphic")) {
+      const wanted = zone === "graphic" ? "logo" : zone === "body" ? "body" : null;
+      if (state.part || slug !== state.hero) {
+        loadMaterial(slug)
+          .then(() => wanted === "logo" && state.hero === slug && !state.part && setZone("logo"))
+          .catch(fail);
+      } else if (wanted) {
+        setZone(wanted);
+        wheel?.setIndex(state.index);
+      }
+      return;
+    }
+    editPart(obj).catch(fail);
   }
 
   /** Refresh the wheel layout after the viewport is resized. */
@@ -636,8 +828,9 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     setView,
     toggleWheel: () => setWheelCollapsed(!wheelCollapsed()),
     snapshotToRequest,
+    /** The hero product whose look is shown. */
     get material() {
-      return state.material;
+      return state.hero;
     },
     get view() {
       return state.view;

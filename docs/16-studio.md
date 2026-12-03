@@ -21,14 +21,28 @@ The Studio is the Finish Library's **main interface** (home page, and where you 
 
 | Control | Where | What it does |
 |---------|-------|--------------|
-| Material tabs | Top of the viewport | Ceramic, Glass, S. Steel, Plastic: brings that product forward (selects and frames it) and loads its finishes. Clicking a product in the viewport or outliner does the same. |
-| Body / Logo | Under the tabs | Which part the wheel finishes. Logo is available once a graphic application is picked; **Reset logo** puts the application's own ink back. |
+| Editing chip | Top of the viewport | Names what the wheel, the tabs and the Finish panel change right now, e.g. **Editing Lid · 24 oz cold cup tumbler**. The Finish panel's title says the same. |
+| Material tabs | Under the chip | Ceramic, Glass, S. Steel, Plastic: brings that product forward (selects and frames it) and loads its finishes. Clicking a product in the viewport or outliner does the same. While a part is edited on its own, the tabs change that part's material instead (it takes the material's default finish). |
+| Body / Logo | Under the tabs | Which part the wheel finishes. Logo is available once a graphic application is picked; **Reset logo** puts the application's own ink back. While a part is edited on its own, Body shows the part's name and Logo is off. |
 | Finish wheel | Right edge of the viewport | Scroll, drag or click a swatch; ↑ / ↓ buttons or arrow keys. The tab on its edge slides it off screen and back (tap it, or swipe it right / left); the choice is remembered, and phones start with it tucked away. |
 | Graphic application shelf | Bottom of the viewport | The product in the current finish wearing each application (or **No logo**). |
 | 3D / 2D | Bottom left | 2D shows the front / back shells (the same 2D pipeline as before, [13](13-3d-preview-pipeline.md)). |
 | Finish tab | Properties, first tab | Finish details (durability, cost, process, price band, steps, matte / glossy, printing limits, microwave / dishwasher, adhesion, notes), **Find a finish** (search, sort, colour, style, process: these narrow the wheel), **Create render request**, **Add to folder**. |
 | Snapshot | Header (or `P`) | Takes the view exactly as you framed it with the camera, in any shading mode, labelled with its angle around the product's front and its finishes, and adds it to an item of a render request you can edit (or a new item from the look), or downloads it. Opened from the request form (`?request=&item=`), it goes straight to that item. |
 | Finish wheel and shelf | View menu | Hide the whole look HUD for a clean Blender-style viewport. |
+
+**The selection is the edit target.** Click a part in the viewport or the outliner and the wheel, the material tabs and the Finish panel change that part:
+
+| Selected | What the controls edit |
+|----------|------------------------|
+| A hero product (the whole object) | Its look, on the zone already chosen (Body or Logo) |
+| Its **Body** (or handle) | Its look, Body zone |
+| Its **Logo** | Its look, Logo zone (once a graphic application is picked) |
+| Any other part (Lid, Straw, Liner) | That part on its own: the wheel puts a finish on it, the tabs change its material. It can't take a logo, so Logo is off and the graphic shelf says logos go on the Body |
+| An imported model, or one of its parts | The same, on every surface inside it (the chip says how many) |
+| Nothing | Back to the last hero product's look |
+
+Parts finished on their own show their finish in the outliner and go with a snapshot (`parts` in its details).
 
 URL parameters: `?material=&finish=` (slug or id) opens a product in a finish; `?body=&logo=&graphic=` (ids) opens a full look, as the request form does; `?view=2d`; `?request=&item=&item_name=` targets snapshots; `?model=<id>` opens a library model instead.
 
