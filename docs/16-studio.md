@@ -60,6 +60,8 @@ Keyboard: `Home` frame all · `F` frame selected · `1` / `3` / `7` front / righ
 
 ---
 
+The viewport draws continuously only while something is happening (input, a moving view, path tracing). Left alone it redraws twice a second, and a finished path-traced image is not redrawn at all, so an open Studio tab does not keep the graphics chip busy. Code that changes the scene without input should call `sceneChanged` or `materialsChanged`.
+
 ## Opening models
 
 | Format | Notes |

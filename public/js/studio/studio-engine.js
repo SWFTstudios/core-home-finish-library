@@ -44,6 +44,11 @@ export const TONE_MAPPINGS = {
 const AXIS = { x: "#ff3352", y: "#8bdc00", z: "#2890ff" };
 const SELECT_COLOR = "#ffa033"; // Blender's selection orange
 
+/** After the last input or change, draw every screen refresh for this long. */
+const AWAKE_MS = 1000;
+/** Left alone, redraw only this often: enough to pick up anything that changed without saying so. */
+const IDLE_REDRAW_MS = 500;
+
 /** Matcap for Solid mode: a soft grey clay sphere lit from the top left, drawn once. */
 function clayMatcap() {
   const size = 256;
@@ -276,6 +281,14 @@ export function createStudio(container, hooks = {}) {
   controls.maxDistance = 120;
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
 
+  // The viewport only draws continuously while something is happening (see tick).
+  const listening = new AbortController();
+  const wakeOptions = { capture: true, passive: true, signal: listening.signal };
+  for (const type of ["pointerdown", "pointerup", "wheel", "keydown", "keyup", "input", "change", "drop"]) {
+    window.addEventListener(type, wake, wakeOptions);
+  }
+  container.addEventListener("pointermove", wake, wakeOptions);
+
   const transform = new TransformControls(camera, renderer.domElement);
   transform.setSize(0.85);
   const transformHelper = transform.getHelper();
@@ -333,6 +346,8 @@ export function createStudio(container, hooks = {}) {
   let disposed = false;
   let frameId = 0;
   let rendering = null; // an offline render in progress
+  let awakeUntil = 0;
+  let drawnAt = 0;
   let gizmo = null;
   const world = {
     hdri: "photo_studio_01",
@@ -366,7 +381,12 @@ export function createStudio(container, hooks = {}) {
     return true;
   }
 
+  function wake() {
+    awakeUntil = performance.now() + AWAKE_MS;
+  }
+
   function sceneChanged(kind) {
+    wake();
     shadowDirty = true;
     ptDirty.scene = true;
     hooks.onChange?.(kind);
@@ -479,6 +499,7 @@ export function createStudio(container, hooks = {}) {
 
   // ---------------------------------------------------------------- shading
   function updateHelpers() {
+    wake();
     const solid = shading === "solid";
     const rendered = shading === "rendered";
     scene.overrideMaterial = solid ? solidMaterial : null;
@@ -506,6 +527,7 @@ export function createStudio(container, hooks = {}) {
   }
 
   function setRenderSettings({ toneMapping, exposure, samples, bounces, transmissiveBounces, filterGlossy } = {}) {
+    wake();
     if (toneMapping && TONE_MAPPINGS[toneMapping]) renderer.toneMapping = TONE_MAPPINGS[toneMapping].value;
     if (exposure !== undefined) renderer.toneMappingExposure = 2 ** Number(exposure);
     if (samples !== undefined) maxSamples = Math.max(1, Number(samples) || 1);
@@ -524,6 +546,7 @@ export function createStudio(container, hooks = {}) {
 
   /** Focal length in mm (35 mm full-frame sensor), depth of field for the path tracer. */
   function setCamera({ focalLength, dof: dofOn, fStop, focusDistance, autoFocus } = {}) {
+    wake();
     if (focalLength) camera.setFocalLength(Number(focalLength));
     if (fStop) dof.fStop = Number(fStop);
     if (dofOn !== undefined) dof.enabled = Boolean(dofOn);
@@ -598,12 +621,14 @@ export function createStudio(container, hooks = {}) {
 
   let transformMode = "select";
   function select(obj) {
+    wake();
     selected = obj ?? null;
     outline.selectedObjects = overlays.outline && selected ? [selected] : [];
     attachTransform();
     hooks.onSelect?.(selected);
   }
   function attachTransform() {
+    wake();
     if (selected && transformMode !== "select") {
       transform.attach(selected);
       transform.setMode(transformMode);
@@ -688,6 +713,7 @@ export function createStudio(container, hooks = {}) {
 
   let lastSamples = -1;
   controls.addEventListener("change", () => {
+    wake(); // also keeps drawing while the view glides to a stop
     applyDof();
     ptDirty.camera = true;
   });
@@ -702,9 +728,15 @@ export function createStudio(container, hooks = {}) {
     grid.material.uniforms.uFar.value = reach * 3;
     gizmo?.update(camera);
 
+    const now = performance.now();
+    const awake = now < awakeUntil;
+
     if (shading === "rendered") {
       syncPathTracer();
-      if (pathTracer.samples < maxSamples) pathTracer.renderSample();
+      const tracing = pathTracer.samples < maxSamples;
+      // A finished image stays on the canvas; nothing to do until something changes.
+      if (!tracing && !awake) return;
+      if (tracing) pathTracer.renderSample();
       if (overlays.grid || transformHelper.visible) {
         renderer.autoClear = false;
         renderer.render(overlay, camera);
@@ -717,6 +749,10 @@ export function createStudio(container, hooks = {}) {
       }
       return;
     }
+
+    // Redrawing an unchanged view (outline pass, blurred panels over it) only heats the computer.
+    if (!awake && now - drawnAt < IDLE_REDRAW_MS) return;
+    drawnAt = now;
 
     if (shadowDirty && shading === "material") {
       shadow.update(scene, contentBox());
@@ -734,6 +770,7 @@ export function createStudio(container, hooks = {}) {
     const w = container.clientWidth;
     const h = container.clientHeight;
     if (w < 2 || h < 2 || rendering) return;
+    wake();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
@@ -748,6 +785,7 @@ export function createStudio(container, hooks = {}) {
   // ---------------------------------------------------------------- material change hook
   /** Call after changing a material or texture so every mode picks it up. */
   function materialsChanged() {
+    wake();
     ptDirty.materials = true;
     // A new texture or material type needs a rebuild of the path tracer's scene.
     ptDirty.scene = true;
@@ -885,6 +923,7 @@ export function createStudio(container, hooks = {}) {
   function dispose() {
     disposed = true;
     cancelAnimationFrame(frameId);
+    listening.abort();
     resizeObserver.disconnect();
     clear();
     controls.dispose();

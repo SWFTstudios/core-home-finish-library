@@ -76,7 +76,9 @@ async function busy(label, fn) {
 
 function updateStats() {
   const s = studio.stats();
-  $("#studio-stats").textContent = `Objects ${s.objects.toLocaleString()} · Verts ${s.vertices.toLocaleString()} · Tris ${s.triangles.toLocaleString()}`;
+  const text = `Objects ${s.objects.toLocaleString()} · Verts ${s.vertices.toLocaleString()} · Tris ${s.triangles.toLocaleString()}`;
+  // Only touch the page when the numbers change: this runs on a timer.
+  if ($("#studio-stats").textContent !== text) $("#studio-stats").textContent = text;
   $("#studio-empty").hidden = studio.root.children.length > 0;
 }
 
