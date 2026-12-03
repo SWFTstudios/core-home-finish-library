@@ -89,14 +89,9 @@ Signs the person out on every device.
 
 Boot payload for [`/configurator/`](../public/studio/index.html). All UI options (materials, finishes, graphic types) come from this response.
 
-#### Phase 1 (Pages — live today)
+#### Static fallback
 
-| Item | Detail |
-|------|--------|
-| Source | Static file [`public/api/catalog`](../public/api/catalog) |
-| Content-Type | Set by [`public/_headers`](../public/_headers): `application/json; charset=utf-8` |
-| Auth | Not required (public read for internal Pages URL) |
-| Update | Regenerate from seed/import and redeploy Pages |
+If D1 is not bound or a query fails, the Worker answers from the bundled [`public/api/catalog.json`](../public/api/catalog.json) and sets `X-Catalog-Source`.
 
 #### Phase 2 (Worker + D1)
 

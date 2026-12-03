@@ -135,7 +135,7 @@ Access rules live in [`src/request-access.ts`](../src/request-access.ts) (pure, 
 
 | Page | What it does | Gap |
 | --- | --- | --- |
-| [`/request.html`](../public/request.html) + `bindRequestPage` in [`app.js`](../public/js/app.js) | Pick finishes from a grid, title / product type / deadline / notes, access editor; submits straight as `Submitted` | One product only; no draft, no detail page |
+| `/request.html` (since removed) + `bindRequestPage` in [`app.js`](../public/js/app.js) | Pick finishes from a grid, title / product type / deadline / notes, access editor; submits straight as `Submitted` | One product only; no draft, no detail page |
 | Configurator "Create render request" ([`configurator.js`](../public/js/studio/studio-look.js)) | Opens `/request.html?body=<id>&logo=<id>` | Material and graphic aren't carried over |
 | [`/dashboard.html`](../public/dashboard.html) + [`dashboard-stats.js`](../public/js/dashboard-stats.js) | Request table, tiles (Open, In progress, Due soon, Delivered) | Rows don't link anywhere; "Due soon" is 7 calendar days |
 | [`folder-picker.js`](../public/js/folder-picker.js) | Written, not wired | No `/folders/` page |
@@ -150,8 +150,8 @@ Access rules live in [`src/request-access.ts`](../src/request-access.ts) (pure, 
 
 Checked for reuse:
 
-- **PDF export** (`public/js/render-request-pdf.js`, `public/css/render-request-pdf.css`): builds an off-screen DOM and rasterizes it with **html2pdf.js loaded from a CDN**. Don't reuse the approach: it turns text into images (large, blurry, not searchable) and adds a third-party script to a signed-in page. The small helpers (`escapeHtml`, `formatDate`, `slugifyFilename`) and the header / finish-table layout are worth copying into the Phase 6 print stylesheet.
-- **Request detail page** (`public/request-detail.html`): single-product layout, superseded by the Phase 4 read view.
+- **PDF export** (`render-request-pdf.js` and `render-request-pdf.css`): builds an off-screen DOM and rasterizes it with **html2pdf.js loaded from a CDN**. Don't reuse the approach: it turns text into images (large, blurry, not searchable) and adds a third-party script to a signed-in page. The small helpers (`escapeHtml`, `formatDate`, `slugifyFilename`) and the header / finish-table layout are worth copying into the Phase 6 print stylesheet.
+- **Request detail page** (`request-detail.html`): single-product layout, superseded by the Phase 4 read view.
 - **Migrations clash:** its `004_render_request_spec.sql` and `005_user_folders.sql` reuse numbers that `main` already has (`004_request_access`, `005_folders`), and its `graphic_application_id` duplicates `main`'s `graphic_id`. Don't revive them. The next free migration number is **006**.
 
 ---
@@ -167,7 +167,7 @@ These adjust the build plan where the code says something different. Phase 1 fol
 5. **`renders` and `POST /api/renders/upload` fold into `request_assets`.** Phase 2 copies `renders` rows into `request_assets` as `delivered_render` and makes the old route check request access (or retires it). Every asset read goes through the request's access check.
 6. **Drafts become private to the preparer.** Today a draft is visible to every department in `request_access` as soon as it's saved. v2 hides `Draft` requests from everyone but the preparer and Admins in `GET /api/requests` and `GET /api/requests/:id` until submitted. This changes current behavior, so it gets its own test.
 7. **Item routes live in a new module** (`src/request-items.ts`) that `handleRequestsApi` calls after it has resolved the request and the viewer's level, so access is checked in one place.
-8. **Page routes need a Worker rewrite.** Assets use `html_handling: "none"`, so `/requests/:id` and `/requests/:id/items/:itemId` must be rewritten in `src/index.ts` to one static shell (for example `public/requests/index.html`).
+8. **Page routes need a Worker rewrite.** Assets use `html_handling: "none"`, so `/requests/:id` and `/requests/:id/items/:itemId` must be rewritten in `src/index.ts` to one static shell (a single static page).
 9. **"Due soon" changes** from 7 calendar days to 3 business days in Phase 5, as the build plan asks. `summarizeRequests` is pure and already tested, so the change is a test update.
 
 ### Settled while building phase 1

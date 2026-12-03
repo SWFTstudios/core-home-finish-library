@@ -11,13 +11,6 @@ function fallbackInitial(label) {
   return text ? text.charAt(0).toUpperCase() : "?";
 }
 
-/** @returns {Element} */
-export function taxonomyIconElement(iconName, label) {
-  const tpl = document.createElement("template");
-  tpl.innerHTML = taxonomyIconHtml(iconName, label);
-  return tpl.content.firstElementChild;
-}
-
 /** Safe HTML for templates (unknown names get the label's initial, never raw text). */
 export function taxonomyIconHtml(iconName, label) {
   if (hasIcon(iconName)) return iconSvg(iconName);

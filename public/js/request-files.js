@@ -19,7 +19,7 @@ import {
 } from "./image-sizing.js";
 import { parseMeta, snapshotCaption } from "./snapshot-labels.js";
 
-export const ACCEPT = "image/*,.pdf,.ai,.eps,application/pdf,application/postscript,application/illustrator";
+const ACCEPT = "image/*,.pdf,.ai,.eps,application/pdf,application/postscript,application/illustrator";
 
 // ---------------------------------------------------------------------------------------------
 // Preparing and uploading

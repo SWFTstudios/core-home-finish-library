@@ -105,7 +105,7 @@ function sortFinishes(finishes) {
 }
 
 /** Group finishes into processes, each with style-family subgroups. */
-export function groupFinishesByProcessAndFamily(finishes) {
+function groupFinishesByProcessAndFamily(finishes) {
   const byProcess = new Map();
 
   for (const finish of finishes) {

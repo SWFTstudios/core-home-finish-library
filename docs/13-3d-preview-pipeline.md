@@ -122,7 +122,7 @@ Load one bundled `tumbler.glb` (or one default per `material_slug`) instead of t
 ### Implementation outline
 
 1. Add `GLTFLoader` (Three.js examples or npm bundle).
-2. Place asset under `public/models/` for Pages **or** serve from R2 via Worker URL (preferred for large files).
+2. Bundle a small asset with the Worker (a `models` folder under `public`) **or** serve from R2 via Worker URL (preferred for large files).
 3. On load, apply existing PBR logic to **first mesh** or **largest mesh by triangle count** (bridge until zones exist).
 4. Keep the product shape (`{ group, zones }`) so the Studio look controller needs no rewrite.
 

@@ -16,7 +16,7 @@
 | **API** | [`src/index.ts`](../src/index.ts) `GET /api/catalog?material=` | Returns **all** finishes; `material` is echoed but **not used to filter** |
 | **UI** | [`public/js/studio/studio-look.js`](../public/js/studio/studio-look.js) | Only `stainless_steel` is `enabled=1` in seed; other tabs visible but share SS data |
 | **Import** | [`scripts/import-finish-library.mjs`](../scripts/import-finish-library.mjs) | Single sheet (`Library`) from one xlsx |
-| **Pages fallback** | [`public/api/catalog`](../public/api/catalog) | Static JSON until Worker + remote D1 are live |
+| **Static fallback** | [`public/api/catalog.json`](../public/api/catalog.json) | Used when D1 is not bound or a query fails |
 
 **Document now vs build later:** Phase 0 steps are operational today. Phases 1–3 describe migrations and API changes to implement after Phase 2 infra is ready.
 
@@ -32,7 +32,7 @@ Follow [07 — Deployment](07-deployment.md) and [finish-catalog-import.md](fini
 2. Apply schema: `npm run db:migrate` (remote).
 3. Seed catalog: `npm run db:seed` (includes factory import output when generated).
 4. Deploy Worker: `npm run deploy`.
-5. Retire or sync static [`public/api/catalog`](../public/api/catalog) once live API is verified.
+5. Retire or sync static [`public/api/catalog.json`](../public/api/catalog.json) once live API is verified.
 6. **Backup D1** before any bulk re-import (Cloudflare dashboard export or documented snapshot process).
 
 GitHub secrets (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) must be set for CI Pages deploy; Worker deploy uses the same account.

@@ -13,7 +13,7 @@
 - [x] Project book documentation (`docs/`)
 - [x] Rebuild UI to match Figma `SS` screen — `/configurator/` + factory xlsx import ([finish-catalog-import.md](docs/finish-catalog-import.md))
 - [x] **Phase 1 Pages:** configurator live at [core-home-finish-library.elombe.workers.dev](https://core-home-finish-library.elombe.workers.dev/)
-- [x] Static catalog fallback (`public/api/catalog`) for Pages without remote D1
+- [x] Static catalog fallback (`public/api/catalog.json`) for when remote D1 is not bound
 - [x] HUD layout: specs card, finish wheel, search/filters, graphic shelf, 3D preview
 - [x] `STATIC_ASSETS` binding rename (Pages reserves `ASSETS`)
 - [x] `_redirects` (`/` → `/configurator/`), `_headers` for `/api/catalog` JSON

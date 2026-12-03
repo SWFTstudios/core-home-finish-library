@@ -6,7 +6,7 @@ import { handleModelsApi } from "./models";
 import { handleRequestsApi } from "./requests";
 import { meterRequest, type Visitor } from "./usage-meter";
 
-export interface Env extends AuthEnv {
+interface Env extends AuthEnv {
   /** Optional at runtime: branch preview builds run without the D1 binding. */
   DB?: D1Database;
   RENDERS?: R2Bucket;

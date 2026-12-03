@@ -6,7 +6,7 @@
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_THUMB_BYTES = 1024 * 1024;
-export const MAX_DIMENSION = 20000;
+const MAX_DIMENSION = 20000;
 
 export interface FileType {
   ext: "png" | "jpg" | "webp" | "pdf" | "ai" | "eps";

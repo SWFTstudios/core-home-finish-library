@@ -168,7 +168,7 @@ The `request_finishes` table already has a `zone` column for render requests. Fu
 | **Finish row** | One catalog entry (swatch + metadata) |
 | **Graphic application** | Decoration method (laser etch, decal, …) |
 | **Compatibility** | Which graphics work with which finish (`finish_graphic_compat`) |
-| **Static catalog** | `public/api/catalog` JSON used on Pages until live D1 |
+| **Static catalog** | `public/api/catalog.json`, the fallback when live D1 is unavailable |
 | **Worker** | Cloudflare app serving `/api/*` and optional auth |
 
 ---

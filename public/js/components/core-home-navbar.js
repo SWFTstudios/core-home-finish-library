@@ -4,9 +4,8 @@
  */
 import { iconSvg } from "../icons.js";
 import { firstName, getMe, initials, signOut } from "../session.js";
-export const COMPONENT_NAME = "CoreHomeNavbar";
-export const STORAGE_THEME = "luminaTheme";
-export const NAVBAR_HEIGHT_VAR = "--core-home-navbar-height";
+const COMPONENT_NAME = "CoreHomeNavbar";
+const STORAGE_THEME = "luminaTheme";
 
 const NAV_ITEMS = [
   { id: "studio", label: "Studio", href: "/studio/" },
@@ -76,7 +75,7 @@ function navLinkClass(id, active) {
 /**
  * @param {{ active?: string, variant?: 'default' | 'hud' }} options
  */
-export function renderCoreHomeNavbarHTML(options = {}) {
+function renderCoreHomeNavbarHTML(options = {}) {
   const active = options.active ?? "library";
   const variant = options.variant ?? "default";
   const variantClass = variant === "hud" ? " core-home-navbar--hud" : "";

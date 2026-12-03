@@ -37,7 +37,7 @@ Open **http://localhost:8787/configurator/**
 
 | What you get | Notes |
 |--------------|--------|
-| Finish wheel, search, filters, shelf | Loads from `public/api/catalog` |
+| Finish wheel, search, filters, shelf | Loads from `/api/catalog` (falls back to `public/api/catalog.json`) |
 | 3D preview | Requires network for Three.js CDN on first load |
 | Theme toggle | Light/dark via navbar |
 
@@ -87,7 +87,7 @@ See [finish-catalog-import.md](finish-catalog-import.md).
 | `/inbox/` | Your inbox: what needs you, what's coming up, notifications, your requests |
 | `/requests/:id/export` | PDF export of a request (print to PDF; `?items=` for some items) |
 
-Production Pages uses [`public/_redirects`](../public/_redirects) and [`public/_headers`](../public/_headers). See [07 — Deployment](07-deployment.md).
+The Worker handles redirects; response headers are in [`public/_headers`](../public/_headers). See [07 — Deployment](07-deployment.md).
 
 ---
 
@@ -146,7 +146,7 @@ cp .cursor/mcp.json.example .cursor/mcp.json
 
 | Issue | Check |
 |-------|--------|
-| Empty finish list | Confirm `public/api/catalog` exists; check Network tab for `/api/catalog` 200 |
+| Empty finish list | Confirm `public/api/catalog.json` exists; check Network tab for `/api/catalog` 200 |
 | Redirected to `/login/` locally | Add `DEV_SHOW_CODES=1` to `.dev.vars` and sign in with any @corehome.com address; the code shows on the page |
 | 3D preview blank | CDN blocked? WebGL disabled? Console errors in `configurator-preview-3d.js` |
 | `wrangler dev` fails on `ASSETS` | Binding must be `STATIC_ASSETS` in `wrangler.jsonc` |
