@@ -61,6 +61,7 @@ See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
 See [17 — Developer analytics](docs/17-developer-analytics.md). Developer-only `/dev/` window: data served and uploaded, D1 rows, R2 operations, stored data, plan allowances, live activity.
 
 - [ ] Remote: `npm run db:migrate:usage` (migration `013_usage_analytics.sql`), then deploy
+- [ ] Remote: `npm run db:migrate:issues` (migration `014_dev_issues.sql`) for the hourly issue emails (hover explanations and the Issues card work without it)
 - [ ] WD: compare the first week with Cloudflare's dashboard (account is on Workers Paid)
 
 ### Open — Studio render view (branch `feature/studio-render-view`)

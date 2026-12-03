@@ -27,3 +27,21 @@ test("numbers and areas read plainly", () => {
   assert.equal(area("/assets/ceramic/*"), "Images and 3D assets");
   assert.equal(areaTotals([{ route: "/js/*", bytesOut: 1, requests: 1 }, { route: "/css/*", bytesOut: 2, requests: 1 }])[0].bytesOut, 3);
 });
+
+test("hover explanations use the live numbers", async () => {
+  const { explainRoute, explainTile, explainTable, explainEvent, issuesFor } = await import("../public/js/dev-explain.js");
+  const summary = { range: "24h", totals: { bytesOut: 66_000, d1RowsWritten: 106, d1RowsRead: 267, d1Queries: 30, requests: 60, msTotal: 6000 } };
+  const route = explainRoute({ route: "/api/dev/summary", bytesOut: 43_000, bytesIn: 0, requests: 6, d1RowsRead: 104, d1RowsWritten: 0, msTotal: 1020, errors: 0 }, summary);
+  assert.match(route[0], /totals call/);
+  assert.ok(route.some((l) => /6 requests in the last 24 hours served 43 KB/.test(l)));
+  assert.ok(route.some((l) => /104 rows \(17 per request\)/.test(l)));
+  assert.ok(route.some((l) => /170 ms/.test(l)));
+  const meter = explainRoute({ route: "(analytics meter)", bytesOut: 0, requests: 0, d1RowsRead: 0, d1RowsWritten: 105, msTotal: 0, errors: 0 }, summary);
+  assert.ok(meter.some((l) => /105 rows.*99% of all rows written/.test(l)));
+  assert.match(explainTile("d1RowsRead", summary)[0], /30 queries/);
+  assert.match(explainTable({ name: "finishes", rows: 0 }, null).join(" "), /Empty/);
+  assert.match(explainEvent({ method: "GET", path: "/api/me", status: 500, bytesOut: 0, bytesIn: 0, d1RowsRead: 0, d1RowsWritten: 0, r2Ops: 0, ms: 4, at: 0 }).join(" "), /server failed/);
+  const issues = [{ where: { section: "routes", key: "/a" } }, { where: { section: "tables", key: "t" } }];
+  assert.equal(issuesFor(issues, "routes", "/a").length, 1);
+  assert.equal(issuesFor(null, "routes", "/a").length, 0);
+});

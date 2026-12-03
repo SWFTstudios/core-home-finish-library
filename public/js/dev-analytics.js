@@ -1,5 +1,19 @@
 /** The developer analytics window (/dev/). Data: /api/dev/* (src/dev-analytics.ts). */
 import { areaTotals, formatBytes, formatCount, formatShare, niceMax, planUsage } from "./dev-analytics-model.js";
+import {
+  COLUMN_TIPS,
+  explainArea,
+  explainEvent,
+  explainFile,
+  explainFolder,
+  explainLimit,
+  explainPerson,
+  explainRoute,
+  explainTable,
+  explainTile,
+  issuesFor,
+  SECTION_TIPS,
+} from "./dev-explain.js";
 import { applyStoredTheme } from "./session.js";
 
 applyStoredTheme();
@@ -35,6 +49,7 @@ const state = {
   live: true,
   summary: null,
   storage: null,
+  issues: null,
   lastInput: Date.now(),
   summaryAt: 0,
 };
@@ -52,18 +67,97 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-function table(columns, rows, { empty = "Nothing recorded yet.", sortKey, onSort } = {}) {
+// ---------------------------------------------------------------- hover explanations
+
+/**
+ * One hover card for the whole window. An element gets a function (not text), called each time it is
+ * hovered or focused, so the card always explains the numbers as they are now.
+ */
+const tips = new WeakMap();
+const hint = el("div", { class: "dev-hint", role: "tooltip", id: "dev-hint", hidden: true });
+document.body.append(hint);
+let hintFor = null;
+
+/** `explain` returns paragraphs, or { lines, issues }. Rows and headers become focusable for keyboards. */
+function tip(node, explain) {
+  tips.set(node, explain);
+  node.classList.add("has-tip");
+  if (!node.matches("button, a, input, select, [tabindex]")) node.tabIndex = 0;
+  return node;
+}
+
+function showHint(node) {
+  const made = tips.get(node)();
+  const { lines, issues = [] } = Array.isArray(made) ? { lines: made } : made;
+  hint.replaceChildren(
+    ...lines.filter(Boolean).map((line) => el("p", {}, line)),
+    ...issues.map((i) =>
+      el("div", { class: `dev-hint-issue is-${i.severity}` }, el("b", {}, `${i.severity.toUpperCase()}: ${i.title}`), el("p", {}, i.detail), el("p", {}, `Fix: ${i.fix}`)),
+    ),
+  );
+  hint.hidden = false;
+  hintFor = node;
+  node.setAttribute("aria-describedby", "dev-hint");
+  const box = node.getBoundingClientRect();
+  const width = hint.offsetWidth;
+  const height = hint.offsetHeight;
+  const left = Math.min(Math.max(8, box.left), window.innerWidth - width - 8);
+  const below = box.bottom + 6;
+  hint.style.left = `${left}px`;
+  hint.style.top = `${below + height > window.innerHeight - 8 ? Math.max(8, box.top - height - 6) : below}px`;
+}
+
+function hideHint(node) {
+  if (node && node !== hintFor) return;
+  hint.hidden = true;
+  hintFor?.removeAttribute("aria-describedby");
+  hintFor = null;
+}
+
+const tipTarget = (e) => e.target.closest?.(".has-tip");
+document.addEventListener("pointerover", (e) => {
+  const node = tipTarget(e);
+  if (node && node !== hintFor) showHint(node);
+});
+document.addEventListener("pointerout", (e) => {
+  const node = tipTarget(e);
+  if (node && !node.contains(e.relatedTarget)) hideHint(node);
+});
+document.addEventListener("focusin", (e) => tipTarget(e) && showHint(tipTarget(e)));
+document.addEventListener("focusout", (e) => tipTarget(e) && hideHint(tipTarget(e)));
+document.addEventListener("keydown", (e) => e.key === "Escape" && hideHint());
+window.addEventListener("scroll", () => hideHint(), true);
+
+/** The open issues for a section, optionally one row of it. */
+const issuesAt = (section, key) => issuesFor(state.issues?.issues, section, key);
+
+function table(columns, rows, { empty = "Nothing recorded yet.", sortKey, onSort, rowTip, rowIssues } = {}) {
   if (!rows.length) return el("p", { class: "dev-empty" }, empty);
-  const head = columns.map((c) =>
-    el(
+  const head = columns.map((c) => {
+    const th = el(
       "th",
       { scope: "col", class: c.num && "num", "aria-sort": onSort && c.key === sortKey ? "descending" : null },
       onSort && c.num ? el("button", { type: "button", onclick: () => onSort(c.key) }, c.label) : c.label,
-    ),
-  );
-  const body = rows.map((row) =>
-    el("tr", {}, ...columns.map((c) => el("td", { class: c.num ? "num" : c.class }, String(c.format ? c.format(row[c.key], row) : row[c.key])))),
-  );
+    );
+    const text = c.tip ?? COLUMN_TIPS[c.key];
+    return text ? tip(th, () => [text, ...(onSort && c.num ? ["Select to sort by it."] : [])]) : th;
+  });
+  const body = rows.map((row) => {
+    const issues = rowIssues ? rowIssues(row) : [];
+    const tr = el(
+      "tr",
+      { class: issues.length ? `has-issue is-${issues[0].severity}` : null },
+      ...columns.map((c, i) =>
+        el(
+          "td",
+          { class: c.num ? "num" : c.class },
+          i === 0 && issues.length ? el("span", { class: "dev-flag-dot", "aria-label": `${issues.length} issue` }, "!") : null,
+          String(c.format ? c.format(row[c.key], row) : row[c.key]),
+        ),
+      ),
+    );
+    return rowTip ? tip(tr, () => ({ lines: rowTip(row), issues })) : tr;
+  });
   return el("table", {}, el("thead", {}, el("tr", {}, ...head)), el("tbody", {}, ...body));
 }
 
@@ -84,16 +178,20 @@ function setStatus(text, isError = false) {
 function renderTiles() {
   const t = state.summary.totals;
   const tiles = [
-    ["Data served", formatBytes(t.bytesOut)],
-    ["Data uploaded", formatBytes(t.bytesIn)],
-    ["Requests", formatCount(t.requests), t.requests ? `${Math.round(t.msTotal / t.requests)} ms average server wait` : ""],
-    ["Database rows read", formatCount(t.d1RowsRead), `${formatCount(t.d1Queries)} queries`],
-    ["Database rows written", formatCount(t.d1RowsWritten)],
-    ["File storage operations", formatCount(t.r2ClassA + t.r2ClassB), `${formatBytes(t.r2BytesWritten)} stored by uploads`],
-    ["Server errors", formatCount(t.errors)],
+    ["bytesOut", "Data served", formatBytes(t.bytesOut)],
+    ["bytesIn", "Data uploaded", formatBytes(t.bytesIn)],
+    ["requests", "Requests", formatCount(t.requests), t.requests ? `${Math.round(t.msTotal / t.requests)} ms average server wait` : ""],
+    ["d1RowsRead", "Database rows read", formatCount(t.d1RowsRead), `${formatCount(t.d1Queries)} queries`],
+    ["d1RowsWritten", "Database rows written", formatCount(t.d1RowsWritten)],
+    ["r2", "File storage operations", formatCount(t.r2ClassA + t.r2ClassB), `${formatBytes(t.r2BytesWritten)} stored by uploads`],
+    ["errors", "Server errors", formatCount(t.errors)],
   ];
   $("tiles").replaceChildren(
-    ...tiles.map(([label, value, sub]) => el("li", {}, el("span", { class: "dev-label" }, label), el("strong", {}, value), el("span", { class: "dev-sub" }, sub ?? ""))),
+    ...tiles.map(([key, label, value, sub]) =>
+      tip(el("li", { class: key === "errors" && t.errors ? "is-alert" : null }, el("span", { class: "dev-label" }, label), el("strong", {}, value), el("span", { class: "dev-sub" }, sub ?? "")), () =>
+        explainTile(key, state.summary),
+      ),
+    ),
   );
 }
 
@@ -106,13 +204,13 @@ function renderLimits() {
       const fmt = l.unit === "bytes" ? formatBytes : formatCount;
       const fill = el("span", {});
       fill.style.width = `${Math.min((l.share ?? 0) * 100, 100)}%`;
-      return el(
+      return tip(el(
         "li",
         { class: `is-${l.state}` },
         el("div", { class: "dev-meter-head" }, el("span", {}, `${l.label}, ${PERIOD[l.window]}`), el("b", {}, formatShare(l.share))),
         el("div", { class: "dev-track", "aria-hidden": "true" }, fill),
         el("div", { class: "dev-meter-foot" }, el("span", {}, `${l.used === null ? "–" : fmt(l.used)} of ${fmt(l.max)}`), el("span", { class: "dev-flag" }, STATE_TEXT[l.state])),
-      );
+      ), () => ({ lines: explainLimit(l), issues: issuesAt("limits", l.id) }));
     }),
   );
 }
@@ -187,11 +285,13 @@ function renderBreakdowns() {
     ...areas.map((a) => {
       const fill = el("span", {});
       fill.style.width = `${(a.bytesOut / biggest) * 100}%`;
-      return el("li", {}, el("span", {}, a.area), el("div", { class: "dev-track", "aria-hidden": "true" }, fill), el("b", {}, formatBytes(a.bytesOut)));
+      return tip(el("li", {}, el("span", {}, a.area), el("div", { class: "dev-track", "aria-hidden": "true" }, fill), el("b", {}, formatBytes(a.bytesOut))), () => explainArea(a, areas));
     }),
   );
   const bySort = (rows) => [...rows].sort((a, b) => b[state.sort] - a[state.sort]);
   const options = {
+    rowIssues: (row) => issuesAt("routes", row.route),
+    rowTip: (row) => explainRoute(row, state.summary),
     sortKey: state.sort,
     onSort: (key) => {
       state.sort = key;
@@ -210,14 +310,23 @@ function renderBreakdowns() {
       options,
     ),
   );
-  $("people").replaceChildren(table([{ key: "name", label: "Person" }, ...USAGE_COLUMNS], bySort(state.summary.people), options));
+  $("people").replaceChildren(
+    table([{ key: "name", label: "Person" }, ...USAGE_COLUMNS], bySort(state.summary.people), {
+      ...options,
+      rowIssues: null,
+      rowTip: (row) => explainPerson(row, state.summary),
+    }),
+  );
 }
 
 function renderStorage() {
   const { database, files } = state.storage;
   $("tables").replaceChildren(
     el("p", { class: "dev-figure" }, database.bytes === null ? "Size not reported by this database" : `${formatBytes(database.bytes)} in total`),
-    table([{ key: "name", label: "Table", class: "path" }, { key: "rows", label: "Rows", num: true, format: formatCount }], database.tables),
+    table([{ key: "name", label: "Table", class: "path", tip: "The database table." }, { key: "rows", label: "Rows", num: true, format: formatCount }], database.tables, {
+      rowTip: (row) => explainTable(row, database),
+      rowIssues: (row) => issuesAt("tables", row.name),
+    }),
   );
   if (!files) {
     $("folders").replaceChildren(el("p", { class: "dev-empty" }, "File storage isn't connected here."));
@@ -233,11 +342,14 @@ function renderStorage() {
         { key: "bytes", label: "Size", num: true, format: formatBytes },
       ],
       files.folders,
-      { empty: "No files stored." },
+      { empty: "No files stored.", rowTip: (row) => explainFolder(row, files), rowIssues: (row) => issuesAt("files", row.folder) },
     ),
   );
   $("largest").replaceChildren(
-    table([{ key: "key", label: "File", class: "path" }, { key: "bytes", label: "Size", num: true, format: formatBytes }], files.largest, { empty: "No files stored." }),
+    table([{ key: "key", label: "File", class: "path", tip: "Where the file is stored in the bucket." }, { key: "bytes", label: "Size", num: true, format: formatBytes }], files.largest, {
+      empty: "No files stored.",
+      rowTip: explainFile,
+    }),
   );
 }
 
@@ -258,8 +370,67 @@ function renderEvents(events) {
         { key: "name", label: "Who", format: (v) => v ?? "–" },
       ],
       events,
+      { rowTip: explainEvent, rowIssues: (e) => (e.status >= 500 ? [{ severity: "high", title: "Server error", detail: `This call failed with ${e.status}.`, fix: "Look up this time in Cloudflare Workers logs (Observability) for the exception." }] : []) },
     ),
   );
+}
+
+// ---------------------------------------------------------------- issues
+
+const SEVERITY_TEXT = { high: "High", medium: "Medium", low: "Low" };
+
+function renderIssues() {
+  const { issues, alertsTo, emailNote } = state.issues;
+  const count = { high: 0, medium: 0, low: 0 };
+  for (const i of issues) count[i.severity] += 1;
+  $("issues-summary").textContent = issues.length
+    ? `${issues.length} open: ${count.high} high, ${count.medium} medium, ${count.low} low.`
+    : "Nothing wrong that the checker can see.";
+  $("issues-email").textContent = alertsTo.length
+    ? `New issues are emailed hourly to ${alertsTo.join(", ")}, subject starting “[Core Finish Library]”.`
+    : "Issue emails are off (set ISSUE_ALERT_EMAILS).";
+  if (emailNote) $("issues-email").textContent += ` ${emailNote}`;
+  $("issues").replaceChildren(
+    ...issues.map((i) =>
+      tip(
+        el(
+          "li",
+          { class: `is-${i.severity}` },
+          el("span", { class: "dev-sev" }, SEVERITY_TEXT[i.severity]),
+          el("div", {}, el("strong", {}, i.title), el("p", {}, i.detail), el("p", { class: "dev-fix" }, el("b", {}, "Suggested fix: "), i.fix)),
+        ),
+        () => [
+          `Seen since ${new Date(i.firstSeen).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}.`,
+          `Issue id: ${i.id}. It clears by itself once the check stops seeing it.`,
+        ],
+      ),
+    ),
+  );
+  // Rows that carry an issue show it in their own hover card, so redraw them.
+  if (state.summary) renderBreakdowns(), renderLimits();
+  if (state.storage) renderStorage();
+}
+
+async function loadIssues() {
+  state.issues = await get("/api/dev/issues");
+  renderIssues();
+}
+
+async function emailIssues() {
+  const button = $("issues-send");
+  button.disabled = true;
+  try {
+    const res = await fetch("/api/dev/issues/email", { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    state.issues = data;
+    renderIssues();
+    setStatus(data.emailed.length ? `Emailed ${data.emailed.length} issues to ${data.alertsTo.join(", ")}.` : data.emailNote || "Nothing to email.");
+  } catch (err) {
+    setStatus(err.message, true);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 // ---------------------------------------------------------------- loading
@@ -323,7 +494,13 @@ $("measure").addEventListener("change", (e) => {
   state.measure = e.target.value;
   if (state.summary) renderChart();
 });
-$("refresh").addEventListener("click", () => run(loadSummary, loadLive));
+$("refresh").addEventListener("click", () => run(loadSummary, loadLive, loadIssues));
+$("issues-check").addEventListener("click", () => run(loadIssues));
+$("issues-send").addEventListener("click", emailIssues);
+for (const [section, text] of Object.entries(SECTION_TIPS)) {
+  const heading = $(`${section}-h`);
+  if (heading) tip(heading, () => [text]);
+}
 $("storage-refresh").addEventListener("click", () => run(loadStorage));
 $("live-toggle").addEventListener("click", () => {
   setLive(!state.live);
@@ -334,7 +511,7 @@ for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, (
 setInterval(() => {
   if (!state.live || document.hidden) return;
   if (Date.now() - state.lastInput > IDLE_MS) return setLive(false);
-  run(loadLive, ...(Date.now() - state.summaryAt >= SUMMARY_EVERY_MS ? [loadSummary] : []));
+  run(loadLive, ...(Date.now() - state.summaryAt >= SUMMARY_EVERY_MS ? [loadSummary, loadIssues] : []));
 }, LIVE_EVERY_MS);
 
-run(loadSummary, loadStorage, loadLive);
+run(loadSummary, loadStorage, loadLive, loadIssues);

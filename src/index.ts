@@ -1,6 +1,7 @@
 import { currentProfile, handleAdminApi, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
 import { isDeveloper, isPublicPath, safeNextPath } from "./auth-policy";
 import { handleDevApi } from "./dev-analytics";
+import { checkIssues } from "./dev-issues";
 import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
 import { handleRequestsApi } from "./requests";
@@ -15,6 +16,10 @@ interface Env extends AuthEnv {
   DEVELOPER_EMAILS?: string;
   /** "off" stops usage metering. */
   USAGE_METER?: string;
+  /** Who gets the hourly issue check's emails (comma separated); empty turns them off. */
+  ISSUE_ALERT_EMAILS?: string;
+  /** The app's address, for links in those emails. */
+  APP_ORIGIN?: string;
 }
 
 type Profile = SessionProfile;
@@ -77,6 +82,18 @@ function unavailable(message: string): Response {
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     return meterRequest(request, env, ctx, (metered, visitor) => respond(request, metered, visitor));
+  },
+
+  /** The hourly cron (wrangler.jsonc triggers): check for issues and email the new ones. */
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (!env.DB) return;
+    const db = env.DB;
+    ctx.waitUntil(
+      checkIssues({ ...env, DB: db }).then(
+        (r) => r.emailNote && console.warn(`[issues] ${r.emailNote}`),
+        (err) => console.error("[issues] check failed", err),
+      ),
+    );
   },
 };
 
