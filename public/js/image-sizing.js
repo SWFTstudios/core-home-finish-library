@@ -9,7 +9,7 @@ export const THUMB_MAX = 480;
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Types the server accepts as they are (no resizing). */
-export const DOCUMENT_EXTENSIONS = ["pdf", "ai", "eps"];
+const DOCUMENT_EXTENSIONS = ["pdf", "ai", "eps"];
 
 /** Scale (w, h) down so the longest side is at most `max`; never up. */
 export function fitWithin(width, height, max) {

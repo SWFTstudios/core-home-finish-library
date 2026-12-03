@@ -4,7 +4,7 @@
  * access each department has; they save a default for new requests on their profile.
  */
 
-export const ACCESS_LEVELS = ["view", "comment", "edit"] as const;
+const ACCESS_LEVELS = ["view", "comment", "edit"] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 /** department -> level; a department that is absent has no access. */
 export type AccessMap = Record<string, AccessLevel>;

@@ -7,7 +7,7 @@
 import { arrangementLabel, dielineLabel, effectiveBrand, packagingStateLabel, partColor } from "./request-form-model.js";
 
 /** Images per item page: the deck had room for about three; four still read at letter size. */
-export const MAX_PAGE_IMAGES = 4;
+const MAX_PAGE_IMAGES = 4;
 const IMAGE_ORDER = { snapshot: 0, item_image: 1, reference_render: 2, reference_graphic: 3 };
 
 /** Items to export, in request order: all, or only the chosen ids. */

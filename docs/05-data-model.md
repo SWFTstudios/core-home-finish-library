@@ -12,12 +12,12 @@
 
 | Source | Location | When used |
 |--------|----------|-----------|
-| **Static catalog (live on Pages)** | [`public/api/catalog`](../public/api/catalog) | Production and local dev without D1 seed |
+| **Static catalog (bundled)** | [`public/api/catalog.json`](../public/api/catalog.json) | Fallback when D1 is not bound or a query fails |
 | **D1 via Worker** | `GET /api/catalog` in [`src/index.ts`](../src/index.ts) | After Phase 2 deploy + remote seed |
 
 The static file is generated from the same seed data (~108 finishes for stainless steel). The configurator does not hardcode finish lists in the browser — it always fetches `/api/catalog?material=…`.
 
-When IT completes Phase 2, replace or remove the static file so D1 becomes the single source of truth.
+D1 is the source of truth; the static file is only the fallback, so keep it in step with the seed.
 
 **Planned expansion:** multi-material finishes (`material_slug` per row), optional PBR metadata, and `product_models` / `product_model_zones` for GLB assets — see [12 — Database and multi-material](12-database-multi-material.md).
 

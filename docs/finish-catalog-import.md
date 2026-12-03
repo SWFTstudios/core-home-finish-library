@@ -2,7 +2,7 @@
 
 Each material comes from its own factory sheet. Sources, column mapping and graphic techniques live in [`data/factory-library-template.json`](../data/factory-library-template.json) (template v5).
 
-| Material | Source file (in `docs/factory/` or `docs/`, not committed) | Sheet | Status |
+| Material | Source file (in `docs/factory/*` or `docs/`, not committed) | Sheet | Status |
 |----------|-----------------------------------------------------------|-------|--------|
 | Ceramic | `Finish_Library_Ceramic_260922.xlsx.txt` | `Ceramic` | Factory confirmed (prices dated 2026-09-22) |
 | Glass | `Finish_Library_Glass_260923.xlsx` | `Glass` | Factory confirmed (for now, Nov 2026). Prices pending: the earlier internal bands are kept and labelled as estimates (`keepEstimatesWhenPending`). Carried over from the current catalog when the file is absent |
@@ -80,7 +80,7 @@ Mapping notes:
 
 ## Prices and public output
 
-The factory USD unit prices are read but **not written** by default, because `public/api/catalog` is served publicly and this repository is public. Pass `--include-usd-prices` to add `priceUsd` once the catalog is behind Cloudflare Access. The importer also refuses to write output that contains client names.
+The factory USD unit prices are read but **not written** by default, because `public/api/catalog.json` is served publicly and this repository is public. Pass `--include-usd-prices` to add `priceUsd` once the catalog is behind Cloudflare Access. The importer also refuses to write output that contains client names.
 
 ## Finish renders
 
@@ -95,7 +95,7 @@ for example `public/assets/renders/ceramic/ceramic-matte-glaze.png`. When the fi
 To add or replace renders without re-reading the factory sheets:
 
 ```bash
-npm run renders:attach   # patches catalog.json, public/api/catalog and seed.sql
+npm run renders:attach   # patches public/api/catalog.json and seed.sql
 ```
 
 Factory photos take priority whenever one exists (`imageFieldsFor` in the attach script). The remaining finishes without a factory photo use AI product photos on the same hero silhouette as the 3D models.

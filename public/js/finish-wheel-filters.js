@@ -56,14 +56,14 @@ function rgbToHsl(r, g, b) {
   return { h: h * 360, s, l };
 }
 
-export function finishColorMetrics(finish) {
+function finishColorMetrics(finish) {
   const rgb = hexToRgb(finish?.hexColor);
   if (!rgb) return { hue: 360, sat: 0, light: 0.5, group: inferColorGroup(finish) };
   const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
   return { hue: h, sat: s, light: l, group: inferColorGroup(finish, h, s, l) };
 }
 
-export function inferColorGroup(finish, hue = null, sat = null, light = null) {
+function inferColorGroup(finish, hue = null, sat = null, light = null) {
   const name = String(finish?.name ?? "");
   if (/2-tone|2-color|ombr|gradient|speckle|glitter|iridescent|chameleon|diagonal/i.test(name)) {
     return "multi";
@@ -106,7 +106,7 @@ export function uniqueFinishProcesses(finishes) {
     .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
 }
 
-export function filterFinishes(finishes, { query = "", process = "", styleFamily = "", colorGroup = "" } = {}) {
+function filterFinishes(finishes, { query = "", process = "", styleFamily = "", colorGroup = "" } = {}) {
   const needle = String(query ?? "").trim().toLowerCase();
   return finishes.filter((finish) => {
     if (process && processSlug(finish.finishProcess || finish.category) !== process) return false;
@@ -120,7 +120,7 @@ export function filterFinishes(finishes, { query = "", process = "", styleFamily
   });
 }
 
-export function sortFinishes(finishes, sortId = "name-az") {
+function sortFinishes(finishes, sortId = "name-az") {
   const list = [...finishes];
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 

@@ -44,7 +44,7 @@ Expected Stitch project: **Core Home Finish Library** (`projects/135470504962743
 
 **MCP export cache:** [`reference/stitch-mcp-specs/`](../reference/stitch-mcp-specs/) — `screens.json`, HTML from `list_screens` / `htmlCode.downloadUrl`. Refresh with `npm run fetch:stitch-specs`.
 
-**UI parity:** [`public/configurator.html`](../public/configurator.html) layout matches Stitch *Finish Library Dashboard* (12-col grid, app bar, finish dial, graphic shelf). Tokens in [`public/css/lumina-finish.css`](../public/css/lumina-finish.css) are copied from the Stitch HTML `tailwind.config` export.
+**UI parity:** The original `configurator.html` layout (since replaced by the [Studio](../public/studio/index.html)) matched Stitch *Finish Library Dashboard* (12-col grid, app bar, finish dial, graphic shelf). Tokens in [`public/css/lumina-finish.css`](../public/css/lumina-finish.css) are copied from the Stitch HTML `tailwind.config` export.
 
 ## Sync
 

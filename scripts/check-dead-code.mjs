@@ -14,7 +14,34 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // "path#exportName": reason. Keep this short; every entry needs a real reason.
 const ALLOWLIST = {
-  // (empty: add entries only for exports that are intentionally public, e.g. used by tests only)
+  // Pure rules and constants that the app uses in their own file and the tests check directly.
+  "public/js/dashboard-stats.js#addBusinessDays": "tested directly in test/dashboard-stats.test.mjs",
+  "public/js/finish-albedo.js#delightStrip": "tested directly in test/finish-albedo.test.mjs",
+  "public/js/finish-wheel.js#FOCUS_DEG": "tested directly in test/finish-wheel.test.mjs",
+  "public/js/finish-wheel.js#MIN_SWATCH": "tested directly in test/finish-wheel.test.mjs",
+  "public/js/finish-wheel.js#WHEEL_RATIOS": "tested directly in test/finish-wheel.test.mjs",
+  "public/js/finish-wheel.js#nearestIndex": "tested directly in test/finish-wheel.test.mjs",
+  "public/js/finish-wheel.js#wheelSlot": "tested directly in test/finish-wheel.test.mjs",
+  "public/js/graphic-application-spec.js#contrastInk": "tested directly in test/graphic-application-spec.test.mjs",
+  "public/js/icons.js#ICONS": "tested directly in test/icons.test.mjs",
+  "public/js/image-sizing.js#extensionOf": "tested directly in test/image-sizing.test.mjs",
+  "public/js/people-picker.js#companyEmail": "tested directly in test/people-picker.test.mjs",
+  "public/js/product-profiles.js#surfaceRadius": "tested directly in test/graphic-application-spec.test.mjs",
+  "public/js/snapshot-labels.js#angleLabel": "tested directly in test/snapshot-labels.test.mjs",
+  "public/js/snapshot-labels.js#heightLabel": "tested directly in test/snapshot-labels.test.mjs",
+  "public/js/snapshot-labels.js#sideLabel": "tested directly in test/snapshot-labels.test.mjs",
+  "src/folders.ts#MAX_FOLDER_NAME": "tested directly in test/folders.test.ts",
+  "src/folders.ts#cleanFolderItem": "tested directly in test/folders.test.ts",
+  "src/folders.ts#cleanFolderName": "tested directly in test/folders.test.ts",
+  "src/render-request-schema.ts#ITEM_FIELDS": "tested directly in test/render-request-schema.test.ts",
+  "src/render-request-schema.ts#SubmitItem": "tested directly in test/render-request-schema.test.ts",
+  "src/render-request-schema.ts#isDate": "tested directly in test/render-request-schema.test.ts",
+  "src/render-request-schema.ts#normalizeHex": "tested directly in test/render-request-schema.test.ts",
+  "src/request-changes.ts#colorwaysText": "tested directly in test/request-changes.test.ts",
+  "src/request-files.ts#FILE_TYPES": "tested directly in test/request-files.test.ts",
+  "src/request-files.ts#contentDisposition": "tested directly in test/request-files.test.ts",
+  "src/request-people.ts#maxLevel": "tested directly in test/request-people.test.ts",
+  "src/request-people.ts#notificationCopy": "tested directly in test/request-people.test.ts",
 };
 
 const CHECKED_DIRS = ["src", "public/js"];

@@ -39,11 +39,11 @@ import {
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
-export function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: JSON_HEADERS });
 }
 
-export async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const body = await request.json().catch(() => null);
   return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
 }
@@ -71,7 +71,7 @@ export function touchRequest(db: D1Database, requestId: string): D1PreparedState
 }
 
 /** Run a batch; a link to a finish, graphic or person that doesn't exist becomes a 400. */
-export async function runBatch(db: D1Database, statements: D1PreparedStatement[]): Promise<Response | null> {
+async function runBatch(db: D1Database, statements: D1PreparedStatement[]): Promise<Response | null> {
   try {
     await db.batch(statements);
     return null;
@@ -97,7 +97,7 @@ const ASSET_COLUMNS = `id, request_id, item_id, kind, sort, filename, mime, byte
   uploaded_by, created_at, meta, (r2_key IS NOT NULL) AS has_file, (thumb_key IS NOT NULL) AS has_thumb`;
 
 /** Items (one, or all of a request) with their colorways, parts and images. */
-export async function loadItems(db: D1Database, requestId: string, itemId?: string): Promise<Record<string, unknown>[]> {
+async function loadItems(db: D1Database, requestId: string, itemId?: string): Promise<Record<string, unknown>[]> {
   const one = itemId ? " AND i.id = ?" : "";
   const binds = itemId ? [requestId, itemId] : [requestId];
   const [items, variants, parts, assets] = await Promise.all([
@@ -150,7 +150,7 @@ async function loadItem(db: D1Database, requestId: string, itemId: string): Prom
   return (await loadItems(db, requestId, itemId))[0] ?? null;
 }
 
-export async function loadPalette(db: D1Database, requestId: string): Promise<AnyRow[]> {
+async function loadPalette(db: D1Database, requestId: string): Promise<AnyRow[]> {
   const { results } = await db
     .prepare(
       `SELECT pal.*, f.name AS finish_name FROM request_palette pal
@@ -378,7 +378,7 @@ async function nextSort(db: D1Database, sql: string, bind: string): Promise<numb
 // Routes
 // ---------------------------------------------------------------------------------------------
 
-export interface ChildContext {
+interface ChildContext {
   requestId: string;
   /** The path after /api/requests/:id/ */
   sub: string;
@@ -462,7 +462,7 @@ type StoredKeys = { r2_key: string | null; thumb_key: string | null };
  * After rows are deleted, delete the stored files no row points at any more. Duplicated items share
  * files, so a file stays while any copy still uses it.
  */
-export async function releaseObjects(db: D1Database, bucket: R2Bucket | undefined, rows: StoredKeys[]): Promise<void> {
+async function releaseObjects(db: D1Database, bucket: R2Bucket | undefined, rows: StoredKeys[]): Promise<void> {
   if (!bucket) return;
   const keys = [...new Set(rows.flatMap((r) => [r.r2_key, r.thumb_key]).filter((k): k is string => !!k))];
   for (const key of keys) {

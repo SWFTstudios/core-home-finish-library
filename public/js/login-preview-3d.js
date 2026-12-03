@@ -18,6 +18,8 @@ import { PREVIEW_FINISHES, PREVIEW_GRAPHICS } from "./login-preview-finishes.js"
 /** How long each finish stays on a product, and how long the blend to the next one takes (ms). */
 const HOLD_MS = 3600;
 const BLEND_MS = 1100;
+/** The turntable turns slowly: 30 frames a second looks the same and costs half (a quarter on 120 Hz screens). */
+const FRAME_MS = 1000 / 30;
 
 /** Material properties blended between finishes. Lobes keep a tiny floor so the shader never recompiles mid-blend. */
 const NUMBERS = ["roughness", "metalness", "clearcoat", "clearcoatRoughness", "sheen", "sheenRoughness", "iridescence", "envMapIntensity", "emissiveIntensity"];
@@ -252,6 +254,8 @@ export function createLoginPreview(container, { reducedMotion = false, onFinish 
   function tick(now) {
     if (!running || disposed) return;
     frameId = requestAnimationFrame(tick);
+    // 1 ms of slack, because refreshes can arrive a hair early.
+    if (last && now - last < FRAME_MS - 1) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
     clock += dt * 1000;

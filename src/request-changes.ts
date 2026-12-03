@@ -9,7 +9,7 @@
  */
 
 /** One labelled value in a request's description. */
-export interface Described {
+interface Described {
   itemId: string | null;
   itemName: string | null;
   label: string;
@@ -29,7 +29,7 @@ export interface Change {
 }
 
 /** Longest value kept for one change; notes beyond this are cut with an ellipsis. */
-export const MAX_VALUE = 1000;
+const MAX_VALUE = 1000;
 
 type AnyRow = Record<string, unknown>;
 
@@ -99,7 +99,7 @@ function clean(v: unknown): string | null {
 }
 
 /** "Whisk · Option 1" */
-export function itemTitle(item: AnyRow): string {
+function itemTitle(item: AnyRow): string {
   return [item.name, item.option_label].map((v) => (typeof v === "string" ? v.trim() : "")).filter(Boolean).join(" · ") || "Untitled item";
 }
 
@@ -136,7 +136,7 @@ function fileName(a: AnyRow): string {
 }
 
 /** One file name per line, sorted, so reordering isn't a change. */
-export function filesText(assets: AnyRow[] | undefined): string | null {
+function filesText(assets: AnyRow[] | undefined): string | null {
   if (!assets?.length) return null;
   return assets.map(fileName).sort((a, b) => a.localeCompare(b)).join("\n");
 }

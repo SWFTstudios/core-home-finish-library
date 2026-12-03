@@ -86,7 +86,7 @@ The factory dump (about 3.9 GB, 127 files, single files up to ~813 MB) holds fac
 | The dump, as received | Private R2 bucket **`core-home-finish-source`**, prefix `Finish_Library/` (mirrors the folder on WD's Mac) |
 | Reorganised copy (see below) | Same bucket, prefix `Finish_Library/v2/` |
 | The manifest of what exists | `data/private/library-inventory.json` (**git-ignored**); share it by uploading to the bucket as `Finish_Library/_inventory.json` |
-| Sheets the importer reads | `docs/factory/` (git-ignored), downloaded from the bucket |
+| Sheets the importer reads | `docs/factory/*` (git-ignored), downloaded from the bucket |
 | Web-ready files the app loads (GLB, HDRI, compressed textures, finish photos) | Public bucket `core-home-finish-photos`, only after review |
 
 **Uploading:** `wrangler r2 object put` handles one file at a time and only up to roughly 300 MB, so the process videos need a multipart client. Use `rclone copy` (or the AWS CLI) with an R2 S3 API token, from the folder that holds `Finish_Library`:

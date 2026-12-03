@@ -21,8 +21,8 @@ export const WHEEL_RATIOS = {
 };
 
 /** Angle between neighbouring swatches, and the extra gap that opens around the focused one. */
-export const STEP_DEG = 10;
-export const FOCUS_GAP_DEG = 13;
+const STEP_DEG = 10;
+const FOCUS_GAP_DEG = 13;
 /** Focus slot: just above 9 o'clock, as in the Figma. */
 export const FOCUS_DEG = -4;
 

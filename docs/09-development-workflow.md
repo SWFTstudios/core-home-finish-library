@@ -154,7 +154,7 @@ Core Home touches several groups. Same Git rules; different jobs in the PR.
 | `feature/` | New capability | `feature/library-browse-ux` |
 | `fix/` | Bug fix | `fix/library-detail-close` |
 | `chore/` | Tooling, CI, config | `chore/pages-deploy-workflow` |
-| `docs/` | Project book only | `docs/git-workflow-bible` |
+| `docs/` | Project book only | `docs/<short-description>` |
 
 Sync from `main` before starting new work. Keep each PR **small and focused**—one feature or fix, not “everything since January.”
 

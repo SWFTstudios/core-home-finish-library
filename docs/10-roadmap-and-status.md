@@ -45,9 +45,9 @@ Track day-to-day tasks in [`INSTRUCTIONS.md`](../INSTRUCTIONS.md).
 ### Deploy and hosting
 
 - [x] Cloudflare Pages Phase 1 — [core-home-finish-library.elombe.workers.dev](https://core-home-finish-library.elombe.workers.dev/)  
-- [x] `public/_redirects` — `/` → `/configurator/`  
+- [x] `/` redirects into the app (now handled by the Worker)  
 - [x] `public/_headers` — JSON for `/api/catalog`  
-- [x] Static catalog [`public/api/catalog`](../public/api/catalog) for Pages  
+- [x] Static catalog [`public/api/catalog.json`](../public/api/catalog.json) as a fallback  
 - [x] `STATIC_ASSETS` binding + `pages_build_output_dir` in `wrangler.jsonc`  
 
 ---
@@ -60,7 +60,7 @@ Track day-to-day tasks in [`INSTRUCTIONS.md`](../INSTRUCTIONS.md).
 | R2 bucket `render-portal-files` | IT | **Done** — bucket + `RENDERS` binding |
 | Email OTP + real `profiles` | IT | `@corehome.com` domain; seed remaining teammates |
 | Production Worker deploy | WD | Live on `*.workers.dev`; CI on `main` |
-| Replace static catalog with live D1 API | WD | Remove or sync `public/api/catalog` after Worker live |
+| Replace static catalog with live D1 API | WD | Remove or sync `public/api/catalog.json` after Worker live |
 | CI pipeline (`tsc`, wrangler dry-run) | WD | **Done** — `.github/workflows/ci.yml` |
 | Figma MCP finish sync | GD + WD | `.cursor/mcp.json`, map components → `finishes` |
 | Product GLTF (replace cube) | ID + WD | [13 — 3D pipeline](13-3d-preview-pipeline.md) Stage 2 |

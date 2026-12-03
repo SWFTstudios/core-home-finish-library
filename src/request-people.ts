@@ -6,9 +6,9 @@
  * in with that address, the request is already theirs to open.
  */
 import { isAllowedEmail, normalizeEmail } from "./auth-policy.ts";
-import { ACCESS_LEVELS, isAccessLevel, type AccessLevel } from "./request-access.ts";
+import { isAccessLevel, type AccessLevel } from "./request-access.ts";
 
-export const MAX_PEOPLE = 50;
+const MAX_PEOPLE = 50;
 
 export interface Person {
   email: string;
@@ -62,8 +62,7 @@ export function maxLevel(a: AccessLevel | null | undefined, b: AccessLevel | nul
   return RANK[a] >= RANK[b] ? a : b;
 }
 
-export const NOTIFICATION_KINDS = ["sent", "added", "assigned", "needs_info", "changes", "updated"] as const;
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export type NotificationKind = "sent" | "added" | "assigned" | "needs_info" | "changes" | "updated";
 
 /**
  * One notification per person per request for "sent" and "added", so a retried submit or a re-saved
@@ -73,7 +72,7 @@ export function dedupeKey(kind: NotificationKind, requestId: string, email: stri
   return kind === "sent" || kind === "added" ? `${kind === "added" ? "sent" : kind}:${requestId}:${email}` : null;
 }
 
-export interface EmailContext {
+interface EmailContext {
   kind: NotificationKind;
   requestTitle: string;
   requestUrl: string;
@@ -163,5 +162,3 @@ ${c.lines.map((l) => `<tr><td style="font-size:16px;line-height:24px;padding-bot
 </table></td></tr></table></body></html>`,
   };
 }
-
-export { ACCESS_LEVELS };
