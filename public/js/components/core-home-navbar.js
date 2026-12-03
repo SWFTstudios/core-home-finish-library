@@ -14,6 +14,39 @@ const NAV_ITEMS = [
   { id: "inbox", label: "Inbox", href: "/inbox/" },
 ];
 
+/** The developer analytics window: its own pop-out, so it can sit beside the app while you use it. */
+function openDeveloperWindow() {
+  const win = window.open("/dev/", "core-home-dev-analytics", "popup,width=1180,height=860");
+  if (win) win.focus();
+  else window.location.assign("/dev/");
+}
+
+let developerAccessAdded = false;
+
+/** Developers only (the server decides): a menu item and Shift+Alt+D (Shift+Option+D on a Mac). */
+function addDeveloperAccess(header) {
+  if (developerAccessAdded) return;
+  developerAccessAdded = true;
+  const item = document.createElement("button");
+  item.type = "button";
+  item.className = "core-home-account__item";
+  item.setAttribute("role", "menuitem");
+  item.innerHTML = `${iconSvg("auto_awesome")}Developer analytics`;
+  item.addEventListener("click", openDeveloperWindow);
+  header.querySelector(".core-home-account__sep").before(item);
+  // Capture phase, so the Studio's own shortcuts don't see it.
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.code !== "KeyD") return;
+      e.preventDefault();
+      e.stopPropagation();
+      openDeveloperWindow();
+    },
+    true,
+  );
+}
+
 export function getStoredTheme() {
   const stored = localStorage.getItem(STORAGE_THEME);
   if (stored === "light" || stored === "dark") return stored;
@@ -140,6 +173,7 @@ export function mountCoreHomeNavbar(mountId = "core-home-navbar-mount") {
 
 function fillAccount(header, me) {
   if (!me) return;
+  if (me.is_developer) addDeveloperAccess(header);
   const avatar = header.querySelector("[data-account-avatar]");
   avatar.textContent = initials(me);
   avatar.hidden = false;

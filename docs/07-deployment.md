@@ -43,7 +43,7 @@ A **new** database needs only the full schema (it already includes every change 
 npm run db:migrate
 ```
 
-An **existing** database is upgraded by running the numbered files in [`migrations/`](../migrations/) once each, in order (`db:migrate:auth`, `db:migrate:access`, `db:migrate:folders`, `db:migrate:v2`, `db:migrate:files`, `db:migrate:status`, `db:migrate:people`, `db:migrate:snapshots`, `db:migrate:updates`). Running one twice fails on a duplicate column or table; that is safe. The full script table is in [local setup](06-local-setup.md).
+An **existing** database is upgraded by running the numbered files in [`migrations/`](../migrations/) once each, in order (`db:migrate:auth`, `db:migrate:access`, `db:migrate:folders`, `db:migrate:v2`, `db:migrate:files`, `db:migrate:status`, `db:migrate:people`, `db:migrate:snapshots`, `db:migrate:updates`, then `db:migrate:studio` and `db:migrate:usage`). Running one twice fails on a duplicate column or table; that is safe. The full script table is in [local setup](06-local-setup.md).
 
 ### 3. Seed the catalog — **done** (re-run after a factory import)
 

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-lumina-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Developer analytics | Core Home Finish Library</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/webflow/favicon-32.png" />
+    <link rel="stylesheet" href="/css/lumina-finish.css" />
+    <link rel="stylesheet" href="/css/dev-analytics.css" />
+  </head>
+  <body class="dev-body">
+    <header class="dev-top">
+      <div>
+        <p class="dev-eyebrow">Finish Library · Developer</p>
+        <h1>Platform data usage</h1>
+      </div>
+      <div class="dev-controls">
+        <div class="dev-seg" role="group" aria-label="Time range" id="range">
+          <button type="button" data-value="24h">24 hours</button>
+          <button type="button" data-value="7d">7 days</button>
+          <button type="button" data-value="30d">30 days</button>
+        </div>
+        <div class="dev-seg" role="group" aria-label="Cloudflare plan" id="plan">
+          <button type="button" data-value="free">Free plan</button>
+          <button type="button" data-value="paid">Paid plan</button>
+        </div>
+        <button type="button" class="dev-btn" id="refresh">Refresh</button>
+        <button type="button" class="dev-btn" id="live-toggle" aria-pressed="true">Live: on</button>
+      </div>
+    </header>
+    <p class="dev-status" id="status" role="status" aria-live="polite">Loading…</p>
+
+    <main class="dev-main">
+      <section aria-label="Totals for the chosen range">
+        <ul class="dev-tiles" id="tiles"></ul>
+      </section>
+
+      <section class="dev-card" aria-labelledby="limits-h">
+        <h2 id="limits-h">Against plan allowances</h2>
+        <p class="dev-note">This app only. Cloudflare shares these allowances across the whole account.</p>
+        <ul class="dev-meters" id="limits"></ul>
+      </section>
+
+      <section class="dev-card" aria-labelledby="chart-h">
+        <div class="dev-card-head">
+          <h2 id="chart-h">Over time</h2>
+          <label class="dev-select">
+            <span class="dev-sr">Measure</span>
+            <select id="measure">
+              <option value="bytesOut">Data served</option>
+              <option value="requests">Requests</option>
+              <option value="bytesIn">Data uploaded</option>
+              <option value="d1RowsRead">Database rows read</option>
+              <option value="d1RowsWritten">Database rows written</option>
+            </select>
+          </label>
+        </div>
+        <div class="dev-chart" id="chart"></div>
+        <details>
+          <summary>Show as a table</summary>
+          <div class="dev-scroll" id="chart-table"></div>
+        </details>
+      </section>
+
+      <section class="dev-card" aria-labelledby="routes-h">
+        <h2 id="routes-h">What uses the data</h2>
+        <ul class="dev-bars" id="areas"></ul>
+        <p class="dev-note">Routes, biggest first. Select a column to sort.</p>
+        <div class="dev-scroll dev-tall" id="routes"></div>
+      </section>
+
+      <section class="dev-card" aria-labelledby="people-h">
+        <h2 id="people-h">By person</h2>
+        <div class="dev-scroll dev-tall" id="people"></div>
+      </section>
+
+      <section class="dev-card" aria-labelledby="storage-h">
+        <div class="dev-card-head">
+          <h2 id="storage-h">Stored data</h2>
+          <button type="button" class="dev-btn" id="storage-refresh">Recount</button>
+        </div>
+        <div class="dev-columns">
+          <div><h3>Database tables</h3><div class="dev-scroll dev-tall" id="tables"></div></div>
+          <div><h3>File storage by folder</h3><div class="dev-scroll" id="folders"></div>
+            <h3>Largest files</h3><div class="dev-scroll dev-tall" id="largest"></div></div>
+        </div>
+      </section>
+
+      <section class="dev-card dev-wide" aria-labelledby="live-h">
+        <h2 id="live-h">Live activity</h2>
+        <p class="dev-note">API calls, server errors and transfers of 1 MB or more, newest first. Use the app in another window to watch it here.</p>
+        <div class="dev-scroll dev-feed" id="events"></div>
+      </section>
+
+      <footer class="dev-foot dev-wide">
+        <p id="since"></p>
+        <p>Data served is measured before network compression, so text files travel smaller than shown. Browser-cached files that never reach the server are not counted. Times are in your time zone; daily bars and allowances follow UTC days. Cloudflare's dashboard remains the billing record.</p>
+      </footer>
+    </main>
+    <script type="module" src="/js/dev-analytics.js"></script>
+  </body>
+</html>

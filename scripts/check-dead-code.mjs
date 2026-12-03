@@ -42,6 +42,8 @@ const ALLOWLIST = {
   "src/request-files.ts#contentDisposition": "tested directly in test/request-files.test.ts",
   "src/request-people.ts#maxLevel": "tested directly in test/request-people.test.ts",
   "src/request-people.ts#notificationCopy": "tested directly in test/request-people.test.ts",
+  "src/usage-meter.ts#routeName": "pure naming rule, tested directly",
+  "src/usage-meter.ts#countBody": "stream byte counting, tested directly",
 };
 
 const CHECKED_DIRS = ["src", "public/js"];

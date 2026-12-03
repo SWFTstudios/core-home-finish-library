@@ -1,14 +1,20 @@
 import { currentProfile, handleAdminApi, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
-import { isPublicPath, safeNextPath } from "./auth-policy";
+import { isDeveloper, isPublicPath, safeNextPath } from "./auth-policy";
+import { handleDevApi } from "./dev-analytics";
 import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
 import { handleRequestsApi } from "./requests";
+import { meterRequest, type Visitor } from "./usage-meter";
 
 interface Env extends AuthEnv {
   /** Optional at runtime: branch preview builds run without the D1 binding. */
   DB?: D1Database;
   RENDERS?: R2Bucket;
   STATIC_ASSETS: Fetcher;
+  /** Who may open the developer analytics window (comma separated emails). */
+  DEVELOPER_EMAILS?: string;
+  /** "off" stops usage metering. */
+  USAGE_METER?: string;
 }
 
 type Profile = SessionProfile;
@@ -69,95 +75,109 @@ function unavailable(message: string): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const path = url.pathname;
-
-    if (request.method === "GET" && (path === "/login" || path === "/welcome" || path === "/settings" || path === "/inbox")) {
-      return redirect(url, `${path}/${url.search}`);
-    }
-
-    // Public: the sign-in page, its scripts and styles, and the auth endpoints.
-    if (isPublicPath(path)) {
-      if (path.startsWith("/api/")) return handleApi(request, env, url, null);
-      if (path.startsWith("/login") && env.DB) {
-        // Already signed in? Skip the form.
-        const me = await currentProfile(request, env.DB);
-        if (me) return redirect(url, safeNextPath(url.searchParams.get("next")));
-      }
-      return env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
-    }
-
-    if (!env.DB) {
-      return wantsPage(request, path)
-        ? unavailable("This copy of the Finish Library has no database, so nobody can sign in. Use the production site.")
-        : Response.json({ error: "Sign-in unavailable" }, { status: 503, headers: JSON_HEADERS });
-    }
-
-    const profile = await currentProfile(request, env.DB);
-    if (!profile) {
-      if (path.startsWith("/api/")) {
-        return Response.json({ error: "Sign in required" }, { status: 401, headers: JSON_HEADERS });
-      }
-      if (wantsPage(request, path)) {
-        const next = path === "/" ? "" : `?next=${encodeURIComponent(path + url.search)}`;
-        return redirect(url, `/login/${next}`);
-      }
-      return new Response("Sign in required", { status: 401, headers: { "Cache-Control": "no-store" } });
-    }
-
-    if (path.startsWith("/api/")) return handleApi(request, env, url, profile);
-
-    // First sign-in: set up the profile before anything else.
-    if (!profile.full_name && wantsPage(request, path) && !path.startsWith("/welcome")) {
-      return redirect(url, `/welcome/?next=${encodeURIComponent(path + url.search)}`);
-    }
-
-    // The Studio is home (3D / 2D, finish wheel, snapshots, requests); the Library is the catalog.
-    if (request.method === "GET" && (path === "/" || path === "")) {
-      return redirect(url, "/studio/");
-    }
-    // The configurator was folded into the Studio (Dec 2026); old links and bookmarks keep working,
-    // with their ?material=&finish=&body=&logo=&graphic=&request=&item=&view= intact.
-    if (request.method === "GET" && (path === "/configurator" || path.startsWith("/configurator/"))) {
-      return redirect(url, `/studio/${url.search}`);
-    }
-    if (request.method === "GET" && (path === "/studio" || path === "/studio/index.html")) {
-      return redirect(url, `/studio/${url.search}`);
-    }
-    if (request.method === "GET" && (path === "/library" || path === "/library/")) {
-      return redirect(url, `/library.html${url.search}`);
-    }
-
-    // The one-product request form was replaced by the render request form.
-    if (request.method === "GET" && path === "/request.html") {
-      return redirect(url, `/requests/new${url.search}`);
-    }
-
-    // Render request pages: the form (new / edit) and the read view (a request, or one item in it).
-    const requestPage = !wantsPage(request, path)
-      ? null
-      : /^\/requests\/(new|[A-Za-z0-9-]+\/edit)\/?$/.test(path)
-        ? "/requests/edit.html"
-        : /^\/requests\/[A-Za-z0-9-]+(\/items\/[A-Za-z0-9-]+)?\/?$/.test(path)
-          ? "/requests/view.html"
-          : /^\/requests\/[A-Za-z0-9-]+\/export\/?$/.test(path)
-            ? "/requests/export.html"
-            : null;
-    if (requestPage) {
-      const shell = await env.STATIC_ASSETS.fetch(new Request(new URL(requestPage, url.origin), request));
-      const out = new Response(shell.body, shell);
-      out.headers.set("Cache-Control", "private, no-store");
-      return out;
-    }
-
-    const res = await env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
-    // Signed-in pages must not be cached by shared caches.
-    const out = new Response(res.body, res);
-    out.headers.set("Cache-Control", "private, no-store");
-    return out;
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    return meterRequest(request, env, ctx, (metered, visitor) => respond(request, metered, visitor));
   },
 };
+
+async function respond(request: Request, env: Env, visitor: Visitor): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (request.method === "GET" && (path === "/login" || path === "/welcome" || path === "/settings" || path === "/inbox")) {
+    return redirect(url, `${path}/${url.search}`);
+  }
+
+  // Public: the sign-in page, its scripts and styles, and the auth endpoints.
+  if (isPublicPath(path)) {
+    if (path.startsWith("/api/")) return handleApi(request, env, url, null);
+    if (path.startsWith("/login") && env.DB) {
+      // Already signed in? Skip the form.
+      const me = await currentProfile(request, env.DB);
+      if (me) return redirect(url, safeNextPath(url.searchParams.get("next")));
+    }
+    return env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
+  }
+
+  if (!env.DB) {
+    return wantsPage(request, path)
+      ? unavailable("This copy of the Finish Library has no database, so nobody can sign in. Use the production site.")
+      : Response.json({ error: "Sign-in unavailable" }, { status: 503, headers: JSON_HEADERS });
+  }
+
+  const profile = await currentProfile(request, env.DB);
+  visitor.userId = profile?.id;
+  visitor.signedOut = !profile;
+  if (!profile) {
+    if (path.startsWith("/api/")) {
+      return Response.json({ error: "Sign in required" }, { status: 401, headers: JSON_HEADERS });
+    }
+    if (wantsPage(request, path)) {
+      const next = path === "/" ? "" : `?next=${encodeURIComponent(path + url.search)}`;
+      return redirect(url, `/login/${next}`);
+    }
+    return new Response("Sign in required", { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+
+  profile.is_developer = isDeveloper(profile.email, env.DEVELOPER_EMAILS);
+
+  if (path.startsWith("/api/")) return handleApi(request, env, url, profile);
+
+  // The developer analytics window: to anyone else it doesn't exist.
+  if (path === "/dev" || path.startsWith("/dev/")) {
+    if (!profile.is_developer) return new Response("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
+    if (path === "/dev") return redirect(url, `/dev/${url.search}`);
+  }
+
+  // First sign-in: set up the profile before anything else.
+  if (!profile.full_name && wantsPage(request, path) && !path.startsWith("/welcome")) {
+    return redirect(url, `/welcome/?next=${encodeURIComponent(path + url.search)}`);
+  }
+
+  // The Studio is home (3D / 2D, finish wheel, snapshots, requests); the Library is the catalog.
+  if (request.method === "GET" && (path === "/" || path === "")) {
+    return redirect(url, "/studio/");
+  }
+  // The configurator was folded into the Studio (Dec 2026); old links and bookmarks keep working,
+  // with their ?material=&finish=&body=&logo=&graphic=&request=&item=&view= intact.
+  if (request.method === "GET" && (path === "/configurator" || path.startsWith("/configurator/"))) {
+    return redirect(url, `/studio/${url.search}`);
+  }
+  if (request.method === "GET" && (path === "/studio" || path === "/studio/index.html")) {
+    return redirect(url, `/studio/${url.search}`);
+  }
+  if (request.method === "GET" && (path === "/library" || path === "/library/")) {
+    return redirect(url, `/library.html${url.search}`);
+  }
+
+  // The one-product request form was replaced by the render request form.
+  if (request.method === "GET" && path === "/request.html") {
+    return redirect(url, `/requests/new${url.search}`);
+  }
+
+  // Render request pages: the form (new / edit) and the read view (a request, or one item in it).
+  const requestPage = !wantsPage(request, path)
+    ? null
+    : /^\/requests\/(new|[A-Za-z0-9-]+\/edit)\/?$/.test(path)
+      ? "/requests/edit.html"
+      : /^\/requests\/[A-Za-z0-9-]+(\/items\/[A-Za-z0-9-]+)?\/?$/.test(path)
+        ? "/requests/view.html"
+        : /^\/requests\/[A-Za-z0-9-]+\/export\/?$/.test(path)
+          ? "/requests/export.html"
+          : null;
+  if (requestPage) {
+    const shell = await env.STATIC_ASSETS.fetch(new Request(new URL(requestPage, url.origin), request));
+    const out = new Response(shell.body, shell);
+    out.headers.set("Cache-Control", "private, no-store");
+    return out;
+  }
+
+  const res = await env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
+  // Signed-in pages must not be cached by shared caches.
+  const out = new Response(res.body, res);
+  out.headers.set("Cache-Control", "private, no-store");
+  return out;
+}
 
 async function handleApi(
   request: Request,
@@ -190,6 +210,10 @@ async function handleApi(
   }
   if (!profile) {
     return Response.json({ error: "Sign in required" }, { status: 401, headers: JSON_HEADERS });
+  }
+  if (url.pathname.startsWith("/api/dev/")) {
+    if (!profile.is_developer) return Response.json({ error: "Not found" }, { status: 404, headers: JSON_HEADERS });
+    return handleDevApi(request, env as Env & { DB: D1Database }, url);
   }
   if (url.pathname === "/api/me/request-access") {
     return (await handleRequestsApi(request, env as Env & { DB: D1Database }, url, profile)) ??

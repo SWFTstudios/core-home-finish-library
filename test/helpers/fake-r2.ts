@@ -38,6 +38,9 @@ export function createFakeR2() {
       const o = objects.get(key);
       return o ? view(key, o, false) : null;
     },
+    async list() {
+      return { objects: [...objects].map(([key, o]) => view(key, o, false)), truncated: false };
+    },
     async delete(key: string | string[]) {
       for (const k of Array.isArray(key) ? key : [key]) objects.delete(k);
     },

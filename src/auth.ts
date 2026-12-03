@@ -48,6 +48,8 @@ export interface SessionProfile {
   job_title: string | null;
   onboarding_completed_at: string | null;
   created_at: string | null;
+  /** Set per request, not stored: may open the developer analytics window. */
+  is_developer?: boolean;
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
