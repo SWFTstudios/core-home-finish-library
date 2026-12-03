@@ -32,6 +32,12 @@ Every page, data file and API route needs a session except `/login/`, `/css/`, `
 
 ## Routes
 
+### `GET /api/dev/summary` · `GET /api/dev/live` · `GET /api/dev/storage`
+
+Developers only (`DEVELOPER_EMAILS`); everyone else gets **404**. `summary` takes `?range=24h|7d|30d`. `GET /api/me` includes `is_developer`. See [17 — Developer analytics](17-developer-analytics.md).
+
+---
+
 ### `GET /api/health`
 
 No auth required.

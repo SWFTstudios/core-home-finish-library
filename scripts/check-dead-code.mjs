@@ -14,7 +14,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // "path#exportName": reason. Keep this short; every entry needs a real reason.
 const ALLOWLIST = {
-  // (empty: add entries only for exports that are intentionally public, e.g. used by tests only)
+  "src/usage-meter.ts#routeName": "pure naming rule, tested directly",
+  "src/usage-meter.ts#countBody": "stream byte counting, tested directly",
 };
 
 const CHECKED_DIRS = ["src", "public/js"];

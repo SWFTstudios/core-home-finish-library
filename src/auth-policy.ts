@@ -31,6 +31,17 @@ export const DEPARTMENTS = [
  */
 const BOOTSTRAP_ADMIN_EMAILS: readonly string[] = ["elombe.kisala@corehome.com"];
 
+/**
+ * May this address open the developer analytics window (/dev/)? `list` is the DEVELOPER_EMAILS setting
+ * (comma separated); without it, the bootstrap admins. Being an Admin is not enough.
+ */
+export function isDeveloper(email: string | null | undefined, list?: string): boolean {
+  if (!email) return false;
+  if (list === undefined) return isBootstrapAdmin(email);
+  const wanted = email.trim().toLowerCase();
+  return list.split(",").some((e) => e.trim().toLowerCase() === wanted);
+}
+
 /** The team that follows from a department. Admin is never derived from a department; it is granted. */
 export const TEAM_BY_DEPARTMENT: Readonly<Record<string, string>> = {
   "Product Development": "PD",

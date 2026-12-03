@@ -1,0 +1,67 @@
+/* The developer analytics window (/dev/). Colors and type come from the Lumina tokens. */
+.dev-body { margin: 0; background: var(--lumina-background); color: var(--lumina-on-surface); font-family: var(--lumina-font-body); font-size: 14px; }
+.dev-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; padding: 20px 24px 8px; }
+.dev-top h1 { margin: 0; font-family: var(--lumina-font-display); font-weight: 500; font-size: 28px; }
+.dev-eyebrow, .dev-label { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: var(--lumina-tracking-label); color: var(--lumina-on-surface-variant); }
+.dev-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.dev-seg { display: flex; border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-md); overflow: hidden; }
+.dev-body button, .dev-body select { font: inherit; color: inherit; }
+.dev-seg button, .dev-btn, .dev-select select { background: var(--lumina-surface-container-lowest); border: 0; padding: 7px 12px; cursor: pointer; }
+.dev-btn, .dev-select select { border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-md); }
+.dev-seg button[aria-pressed="true"] { background: var(--lumina-action); color: var(--lumina-on-action); }
+.dev-body :focus-visible { outline: 2px solid var(--lumina-accent); outline-offset: 2px; }
+.dev-status { margin: 0; padding: 0 24px 12px; color: var(--lumina-on-surface-variant); font-size: 12px; }
+.dev-status.is-error { color: var(--lumina-error); font-weight: 600; }
+.dev-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 24px 32px; max-width: var(--lumina-max-width); }
+.dev-card { background: var(--lumina-surface-container-lowest); border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-xl); padding: 16px 18px; min-width: 0; }
+.dev-card h2 { margin: 0 0 4px; font-family: var(--lumina-font-title); font-weight: 500; font-size: 19px; }
+.dev-card h3 { margin: 14px 0 4px; font-size: 13px; }
+.dev-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dev-note, .dev-sub, .dev-empty, .dev-foot { color: var(--lumina-on-surface-variant); font-size: 12px; }
+.dev-note { margin: 4px 0 12px; }
+.dev-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dev-tiles, .dev-meters, .dev-bars { list-style: none; margin: 0; padding: 0; }
+.dev-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.dev-tiles li { display: flex; flex-direction: column; gap: 4px; background: var(--lumina-surface-container-lowest); border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-lg); padding: 12px 14px; }
+.dev-tiles strong { font-size: 26px; font-weight: 500; }
+.dev-sub { min-height: 1.3em; }
+.dev-meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 24px; }
+.dev-meter-head, .dev-meter-foot { display: flex; justify-content: space-between; gap: 8px; }
+.dev-meter-foot { font-size: 12px; color: var(--lumina-on-surface-variant); }
+.dev-track { height: 8px; margin: 5px 0; background: var(--lumina-surface-container); border-radius: 4px; overflow: hidden; }
+.dev-track span { display: block; height: 100%; background: var(--lumina-accent); border-radius: 0 4px 4px 0; }
+.dev-meters .is-near .dev-track span { background: #c25e00; }
+.dev-meters .is-over .dev-track span { background: var(--lumina-error); }
+.dev-meters .is-near .dev-flag, .dev-meters .is-over .dev-flag { color: var(--lumina-on-surface); font-weight: 600; }
+.dev-chart { position: relative; display: flex; gap: 8px; padding-top: 26px; }
+.dev-scale { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: 180px; min-width: 52px; font-size: 11px; color: var(--lumina-on-surface-variant); }
+.dev-plot { flex: 1; display: flex; gap: 2px; min-width: 0; background: linear-gradient(var(--lumina-outline-variant), var(--lumina-outline-variant)) top / 100% 1px no-repeat, linear-gradient(var(--lumina-outline-variant), var(--lumina-outline-variant)) 0 90px / 100% 1px no-repeat; }
+.dev-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.dev-bar { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 180px; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--lumina-outline); cursor: default; }
+.dev-bar span { display: block; width: 100%; max-width: 24px; background: var(--lumina-accent); border-radius: 4px 4px 0 0; }
+.dev-bar:hover, .dev-bar:focus-visible { background: var(--lumina-surface-container-low); }
+.dev-tick { height: 18px; padding-top: 4px; font-size: 11px; white-space: nowrap; color: var(--lumina-on-surface-variant); }
+.dev-tip { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; padding: 3px 8px; font-size: 12px; background: var(--lumina-inverse-surface); color: var(--lumina-inverse-on-surface); border-radius: var(--lumina-radius-md); pointer-events: none; }
+.dev-bars li { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 76px; align-items: center; gap: 12px; }
+.dev-bars b { text-align: right; font-weight: 500; }
+.dev-scroll { overflow: auto; }
+.dev-tall { max-height: 340px; }
+.dev-feed { max-height: 420px; }
+.dev-body table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.dev-body th { position: sticky; top: 0; background: var(--lumina-surface-container-lowest); font-weight: 600; text-align: left; }
+.dev-body th, .dev-body td { padding: 5px 8px; border-bottom: 1px solid var(--lumina-outline-variant); white-space: nowrap; }
+.dev-body .num { text-align: right; font-variant-numeric: tabular-nums; }
+.dev-body th button { background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; }
+.dev-body th[aria-sort] button::after { content: " ↓"; }
+.dev-body td.path { font-family: var(--lumina-font-mono); font-size: 11.5px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.dev-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.dev-columns > div { min-width: 0; }
+.dev-figure { margin: 4px 0 6px; font-weight: 600; }
+.dev-card summary { cursor: pointer; margin-top: 8px; font-size: 12px; }
+.dev-card details .dev-scroll { max-height: 260px; }
+.dev-foot p { margin: 0 0 6px; max-width: 90ch; }
+@media (max-width: 600px) {
+  .dev-top, .dev-status, .dev-main { padding-left: 14px; padding-right: 14px; }
+  .dev-bars li { grid-template-columns: 1fr 70px; }
+  .dev-bars .dev-track { display: none; }
+}

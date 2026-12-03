@@ -56,6 +56,13 @@ See [14 — Visualize parity](docs/14-solidworks-visualize-parity.md).
 - [ ] Stage B: upload web-ready files to R2 `library/<material>/…`; per-finish asset records
 - [ ] Stage C/D: load the team's GLB, HDRI and camera in `product-stage-3d.js`; calibrate against reference renders on `/render-qa.html`
 
+### Open — Developer analytics (branch `feature/developer-analytics`)
+
+See [17 — Developer analytics](docs/17-developer-analytics.md). Developer-only `/dev/` window: data served and uploaded, D1 rows, R2 operations, stored data, plan allowances, live activity.
+
+- [ ] Remote: `npm run db:migrate:usage` (migration `013_usage_analytics.sql`), then deploy
+- [ ] WD: compare the first week with Cloudflare's dashboard (account is on Workers Paid)
+
 ### Open — Studio render view (branch `feature/studio-render-view`)
 
 See [16 — Studio](docs/16-studio.md). Blender-style `/studio/`: GLB / glTF / USDZ / FBX / OBJ / STL / PLY import, Core Home finishes on any part, Solid / Material / Rendered (path-traced) shading, studio HDRIs, F12 renders, shared model library in R2.
