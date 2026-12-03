@@ -24,6 +24,32 @@ npm run db:migrate:usage         # remote
 
 Without the tables the app works as before and the window says the tables are missing. To stop metering, set `USAGE_METER` to `off`.
 
+## Hover explanations
+
+Hover (or tab to) any tile, allowance, bar, column heading, row or section heading for a plain explanation written from the numbers on screen: what the route or table is for, what its numbers mean per request, and anything unusual. A row with an open issue shows a **!** and its hover card adds the issue and the suggested fix. Text: `public/js/dev-explain.js`.
+
+## Issue checker and email alerts
+
+The **Issues** card at the top lists what the checker finds, worst first, each with a suggested fix. Code: [`src/dev-issues.ts`](../src/dev-issues.ts).
+
+| Check | Flags |
+|-------|-------|
+| Server errors | Any 5xx on a route in 24 hours (high at 5% or 5 errors); a spike in the last hour |
+| Slow routes | Average server time 1.5 s or more (high at 5 s), 3+ requests |
+| Heavy reads | 2,000+ database rows read per request (usually a full table scan) |
+| Rejected calls | The same 4xx (not 401 or 404) on an API call 5+ times a day |
+| Reads that write | A GET that wrote more than the session's last-seen row |
+| Missing pages | 20+ 404s a day |
+| The meter | Tables missing, switched off, saving nothing while people are active, or writing 80%+ of all rows |
+| Silent failures | Request emails failed or skipped, sign-in codes expiring unused, empty catalog tables |
+| Files | Orphaned files in `requests/` or `studio-models/` with no database row; database rows whose file is gone |
+| Allowances | 75% or more of a monthly Workers Paid allowance, or of database storage |
+| Piling rows | 200+ expired sessions |
+
+An hourly cron (`triggers` in `wrangler.jsonc`) runs the same checks and emails `ISSUE_ALERT_EMAILS` through the `EMAIL` binding. Each issue is emailed once, again if it clears and comes back, and again daily while a high one stays open. Subjects start with **[Core Finish Library]**, so a mail rule can file them; each issue carries an `Issue id:` line. Opening the window never emails; **Email me these now** sends every open issue.
+
+Set up: run migration 014 (`npm run db:migrate:issues`) so issues are remembered, then deploy. Without it the window still lists issues but the cron doesn't email. Empty `ISSUE_ALERT_EMAILS` turns emails off.
+
 ## What is measured
 
 | Number | Source |

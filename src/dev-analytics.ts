@@ -5,14 +5,13 @@
  *   GET /api/dev/summary?range=24h|7d|30d   totals, a time series, routes, people, today and this month
  *   GET /api/dev/live                       the most recent API calls, large transfers and server errors
  *   GET /api/dev/storage                    database size and row counts; stored files by folder
+ *   GET /api/dev/issues                     what the issue checker sees now, with suggested fixes
+ *   POST /api/dev/issues/email              email every open issue now (to ISSUE_ALERT_EMAILS)
  */
+import { checkIssues, type IssueEnv } from "./dev-issues.ts";
 import { hourOf, METER_ROUTE } from "./usage-meter.ts";
 
-interface DevEnv {
-  DB: D1Database;
-  RENDERS?: R2Bucket;
-  USAGE_METER?: string;
-}
+type DevEnv = IssueEnv;
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -175,8 +174,17 @@ async function fileStorage(bucket: R2Bucket) {
 
 /** Routes under /api/dev. The caller has already checked that the viewer is a developer. */
 export async function handleDevApi(request: Request, env: DevEnv, url: URL, now = Date.now()): Promise<Response> {
+  if (url.pathname === "/api/dev/issues/email") {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const result = await checkIssues(env, { now, send: "all" });
+    return json({ generatedAt: new Date(now).toISOString(), ...result });
+  }
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
   try {
+    if (url.pathname === "/api/dev/issues") {
+      // Looking doesn't email: the hourly check does that, so opening the window never repeats an alert.
+      return json({ generatedAt: new Date(now).toISOString(), ...(await checkIssues(env, { now, send: "none" })) });
+    }
     if (url.pathname === "/api/dev/summary") {
       const range = url.searchParams.get("range") ?? "24h";
       if (!Object.hasOwn(RANGES, range)) return json({ error: "range must be 24h, 7d or 30d" }, 400);

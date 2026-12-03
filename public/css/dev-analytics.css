@@ -65,3 +65,33 @@
   .dev-bars li { grid-template-columns: 1fr 70px; }
   .dev-bars .dev-track { display: none; }
 }
+
+/* Hover explanations (dev-explain.js) and the issue checker (src/dev-issues.ts). */
+.has-tip { cursor: help; }
+.dev-body th.has-tip button { cursor: pointer; }
+.dev-body tr.has-tip:hover td, .dev-body tr.has-tip:focus-visible td { background: var(--lumina-surface-container-low); }
+.dev-body tr.has-tip:focus-visible { outline: 2px solid var(--lumina-accent); outline-offset: -2px; }
+.dev-hint { position: fixed; z-index: 50; max-width: 380px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; background: var(--lumina-inverse-surface); color: var(--lumina-inverse-on-surface); border-radius: var(--lumina-radius-md); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); pointer-events: none; white-space: normal; }
+.dev-hint p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.dev-hint p:last-child { margin-bottom: 0; }
+.dev-hint-issue { margin-top: 8px; padding: 8px 0 0; border-top: 1px solid rgb(255 255 255 / 0.25); }
+.dev-hint-issue b { display: block; margin-bottom: 4px; }
+.dev-hint-issue.is-high b { color: #ffb4ab; }
+.dev-hint-issue.is-medium b { color: #ffcf8a; }
+.dev-flag-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 50%; font: 700 11px/1 var(--lumina-font-body); background: var(--lumina-on-surface-variant); color: var(--lumina-surface-container-lowest); vertical-align: 1px; }
+.dev-body tr.is-high .dev-flag-dot { background: var(--lumina-error); }
+.dev-body tr.is-medium .dev-flag-dot { background: #c25e00; }
+.dev-tiles li.is-alert strong { color: var(--lumina-error); }
+.dev-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dev-issues li { display: grid; grid-template-columns: 70px 1fr; gap: 12px; padding: 10px 12px; border: 1px solid var(--lumina-outline-variant); border-left-width: 4px; border-radius: var(--lumina-radius-md); }
+.dev-issues li.is-high { border-left-color: var(--lumina-error); }
+.dev-issues li.is-medium { border-left-color: #c25e00; }
+.dev-issues p { margin: 4px 0 0; font-size: 12.5px; }
+.dev-issues .dev-fix { color: var(--lumina-on-surface-variant); }
+.dev-sev { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: var(--lumina-tracking-label); padding-top: 2px; }
+.dev-issues li.is-high .dev-sev { color: var(--lumina-error); }
+.dev-btn:disabled { opacity: 0.6; cursor: progress; }
+@media (max-width: 600px) {
+  .dev-issues li { grid-template-columns: 1fr; gap: 4px; }
+  .dev-hint { max-width: calc(100vw - 16px); }
+}

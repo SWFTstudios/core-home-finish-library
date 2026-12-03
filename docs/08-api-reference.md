@@ -36,6 +36,10 @@ Every page, data file and API route needs a session except `/login/`, `/css/`, `
 
 Developers only (`DEVELOPER_EMAILS`); everyone else gets **404**. `summary` takes `?range=24h|7d|30d`. `GET /api/me` includes `is_developer`. See [17 — Developer analytics](17-developer-analytics.md).
 
+### `GET /api/dev/issues` · `POST /api/dev/issues/email`
+
+Developers only. `GET` returns what the issue checker sees now (`issues` with `severity`, `title`, `detail`, `fix`, `where`, `firstSeen`) and never emails. `POST …/email` emails every open issue to `ISSUE_ALERT_EMAILS` now.
+
 ---
 
 ### `GET /api/health`
