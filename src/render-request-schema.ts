@@ -7,13 +7,13 @@
  * needs before ID can pick it up is checked by validateForSubmit.
  */
 
-export const REQUEST_STATUSES = ["Draft", "Submitted", "In Progress", "Delivered", "Revision Requested"] as const;
-export const ITEM_STATUSES = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Changes Requested", "Approved"] as const;
-export const ARRANGEMENTS = ["single", "lineup", "nested", "group"] as const;
-export const PACKAGING_STATES = ["out", "in", "in_and_out"] as const;
-export const PACKAGING_NEEDED = ["yes", "no", "na"] as const;
-export const DIELINE_STATUSES = ["have", "need", "reuse_item", "reuse_other", "mock_white"] as const;
-export const COLOR_KINDS = ["pantone", "palette", "finish", "material"] as const;
+const REQUEST_STATUSES = ["Draft", "Submitted", "In Progress", "Delivered", "Revision Requested"] as const;
+const ITEM_STATUSES = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Changes Requested", "Approved"] as const;
+const ARRANGEMENTS = ["single", "lineup", "nested", "group"] as const;
+const PACKAGING_STATES = ["out", "in", "in_and_out"] as const;
+const PACKAGING_NEEDED = ["yes", "no", "na"] as const;
+const DIELINE_STATUSES = ["have", "need", "reuse_item", "reuse_other", "mock_white"] as const;
+const COLOR_KINDS = ["pantone", "palette", "finish", "material"] as const;
 export const ASSET_KINDS = [
   "item_image",
   "reference_render",
@@ -74,7 +74,7 @@ export const LIMITS = {
 } as const;
 
 export type Row = Record<string, string | number | null>;
-export type Clean<T> = { value: T; errors: string[] };
+type Clean<T> = { value: T; errors: string[] };
 
 type FieldSpec =
   | { kind: "text"; max: number; notNull?: boolean }
@@ -133,14 +133,14 @@ export const ITEM_FIELDS: Record<string, FieldSpec> = {
   assignee_id: { kind: "id" },
 };
 
-export const VARIANT_FIELDS: Record<string, FieldSpec> = {
+const VARIANT_FIELDS: Record<string, FieldSpec> = {
   label: text(80, true),
   print_name: text(120),
   quantity: { kind: "int", min: 1, max: 999 },
   notes: text(1000),
 };
 
-export const PART_FIELDS: Record<string, FieldSpec> = {
+const PART_FIELDS: Record<string, FieldSpec> = {
   part: text(80, true),
   color_kind: { kind: "enum", values: COLOR_KINDS },
   pantone: text(40),
@@ -167,7 +167,7 @@ export const FOLLOWUP_FIELDS: Record<string, FieldSpec> = {
 };
 
 /** Fields stored as 0/1 that the API returns as true/false. */
-export const BOOL_FIELDS = new Set(
+const BOOL_FIELDS = new Set(
   [ITEM_FIELDS, PART_FIELDS]
     .flatMap((spec) => Object.entries(spec))
     .filter(([, s]) => s.kind === "bool")
@@ -261,7 +261,7 @@ export function cleanFields(
   return { value, errors };
 }
 
-export interface PackagingBrief {
+interface PackagingBrief {
   style: string | null;
   languages: string[];
   brand: string | null;
@@ -402,7 +402,7 @@ export interface PaletteEntry {
   hex: string | null;
 }
 
-export interface VariantPlan {
+interface VariantPlan {
   label: string;
   parts: Row[];
 }
@@ -442,14 +442,14 @@ export function expandPaletteVariants(
 // Submit checks
 // ---------------------------------------------------------------------------------------------
 
-export interface Problem {
+interface Problem {
   field: string;
   message: string;
   item_id?: string;
   variant_id?: string;
 }
 
-export interface SubmitPart {
+interface SubmitPart {
   part: string;
   color_kind: string | null;
   pantone: string | null;
@@ -558,7 +558,7 @@ export function validateForSubmit(req: SubmitRequest): Problem[] {
 // ---------------------------------------------------------------------------------------------
 
 /** 0/1 columns → true/false for the API. */
-export function withBooleans<T extends Record<string, unknown>>(row: T): T {
+function withBooleans<T extends Record<string, unknown>>(row: T): T {
   const out: Record<string, unknown> = { ...row };
   for (const key of Object.keys(out)) if (BOOL_FIELDS.has(key)) out[key] = !!out[key];
   return out as T;

@@ -19,8 +19,6 @@ import { azimuthFrom, elevationFrom } from "./snapshot-labels.js";
 import { loadRenderData } from "./finish-render-data.js";
 import { createContactShadow, loadStudioHdri } from "./realistic-look-3d.js";
 
-export { loadRenderData };
-
 /** Default view direction (front-right, slightly above), matching the old cube framing. */
 const VIEW_DIR = new THREE.Vector3(0.62, 0.3, 0.72).normalize();
 

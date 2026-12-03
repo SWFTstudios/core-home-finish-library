@@ -21,7 +21,7 @@
 | Sign-in | Emailed one-time code, 30-day session cookie | `src/auth.ts`, `src/auth-policy.ts` |
 | Email | Cloudflare Email Service | binding `EMAIL` |
 | Offline catalog copy | JSON file used when D1 is unavailable | `public/api/catalog.json` |
-| Checks | ESLint, TypeScript, Node test runner | `npm run verify` ([code guide](code-guide/06-checks.md)) |
+| Checks | ESLint, TypeScript, Node test runner | `npm run verify` |
 | Design | Figma + optional MCP | [03 — Design and Figma](03-design-and-figma.md) |
 
 ---
@@ -129,7 +129,7 @@ Roles (PD, ID, GD, Admin) come from `profiles.team`. Admin is granted, not chose
 
 ## Repository layout
 
-The full tree and what each file does is in the [code guide](code-guide/README.md). In short:
+In short:
 
 ```text
 core-home-finish-library/
@@ -138,7 +138,7 @@ core-home-finish-library/
 ├── migrations/      # One-time upgrades for an existing database
 ├── scripts/         # Catalog import and checks (verify, dead-code, docs)
 ├── test/            # Node tests, with a SQLite stand-in for D1
-├── docs/            # This book; docs/portal describes each page, docs/code-guide the code
+├── docs/            # This book
 ├── schema.sql       # Full database for a new install
 ├── seed.sql         # Generated finish catalog
 └── wrangler.jsonc   # Worker, bindings and variables

@@ -14,8 +14,8 @@
  *   4. A flat colour.
  */
 
-export const ALBEDO_WIDTH = 1024;
-export const ALBEDO_HEIGHT = 512;
+const ALBEDO_WIDTH = 1024;
+const ALBEDO_HEIGHT = 512;
 
 /** Centre share of the product crop used as texture; the outer band holds silhouettes and rims. */
 const PHOTO_CORE = 0.6;
@@ -40,7 +40,7 @@ export function rng(seed) {
 const imageCache = new Map();
 
 /** Load an image once per URL (CORS-enabled so the pixels can be read). */
-export function loadImage(url) {
+function loadImage(url) {
   if (!imageCache.has(url)) {
     imageCache.set(
       url,
@@ -110,7 +110,7 @@ export function delightStrip(data, w, h, { strength = 1 } = {}) {
  * In renders of clear glass the straw shows through the middle of the body as a narrow, more
  * opaque vertical band. Replace those columns with their neighbours.
  */
-export function removeStrawColumns(data, w, h) {
+function removeStrawColumns(data, w, h) {
   const alpha = new Float32Array(w);
   for (let x = 0; x < w; x++) {
     let sum = 0;
@@ -151,7 +151,7 @@ export function removeStrawColumns(data, w, h) {
  * through), which tiles into vertical bands. Even out the per-column opacity the same way
  * delightStrip evens out brightness; opaque photos are left alone.
  */
-export function flattenAlpha(data, w, h) {
+function flattenAlpha(data, w, h) {
   const col = new Float32Array(w);
   for (let x = 0; x < w; x++) {
     let sum = 0;

@@ -14,7 +14,7 @@ export interface NotifyEnv {
   NOTIFY_LOCAL?: string;
 }
 
-export interface NotifyEvent {
+interface NotifyEvent {
   kind: NotificationKind;
   email: string;
   requestId: string;

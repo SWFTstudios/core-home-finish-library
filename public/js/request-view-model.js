@@ -23,7 +23,7 @@ export function dueLabel(deadline, now = new Date()) {
 }
 
 /** An item counts as done once it is approved. */
-export const DONE_STATUSES = new Set(["Approved"]);
+const DONE_STATUSES = new Set(["Approved"]);
 
 export function progress(items) {
   const total = items.length;

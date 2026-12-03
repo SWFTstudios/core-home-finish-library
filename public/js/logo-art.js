@@ -5,8 +5,8 @@
  *
  * To use another logo, point LOGO_URL at a single-colour artwork on a transparent background; the badge, the 2D / 3D previews and the shelf thumbnails pick it up.
  */
-export const LOGO_URL = "/assets/brand/webflow/core-home-wordmark-black.svg";
-export const MASK_SIZE = 512;
+const LOGO_URL = "/assets/brand/webflow/core-home-wordmark-black.svg";
+const MASK_SIZE = 512;
 
 let wordmarkPromise = null;
 const maskCache = new Map();

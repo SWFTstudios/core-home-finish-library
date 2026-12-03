@@ -1,6 +1,6 @@
 /** Base finish vs graphic combo PNG resolution. */
 
-export function resolveBaseFinishUrl(finish) {
+function resolveBaseFinishUrl(finish) {
   if (!finish) return null;
   return finish.imageUrl ?? finish.image_url ?? null;
 }

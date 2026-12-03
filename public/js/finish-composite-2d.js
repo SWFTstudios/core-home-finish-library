@@ -153,7 +153,7 @@ function metalReflection(mirror, brushed, diffuse, rough) {
  *   pattern opacity over clear glass (see buildAlbedo); logo: graphic application layer
  *   ({ mask, gspec, placement }, see paintFinish)
  */
-export function compositeFinish(
+function compositeFinish(
   passes,
   albedo,
   spec,

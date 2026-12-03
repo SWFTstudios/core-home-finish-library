@@ -8,8 +8,7 @@
  */
 import { canManageAccess, type AccessLevel, type Viewer } from "./request-access.ts";
 
-export const ITEM_FLOW = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Changes Requested", "Approved"] as const;
-export type ItemStatus = (typeof ITEM_FLOW)[number];
+const ITEM_FLOW = ["Not Started", "In Progress", "Needs Info", "Ready for Review", "Changes Requested", "Approved"] as const;
 
 /** What the viewer is to this request. Admins count as the preparer, with every right. */
 export type Role = "preparer" | "renderer" | "commenter" | "viewer";
@@ -76,6 +75,3 @@ export function displayStatus(status: string, itemStatuses: readonly (string | n
   const open = itemStatuses.filter((s) => s !== "Approved");
   return open.length && open.every((s) => s === "Ready for Review") ? "In Review" : status;
 }
-
-/** Statuses a person sets on the request by hand; the rest follow the items. */
-export const MANUAL_REQUEST_STATUSES = ["Draft", "Submitted"] as const;

@@ -57,7 +57,7 @@ function vesselSection(outer, wall, innerBottom) {
  * The handle sits near u = 0.75; it is mapped by a side projection measured in body
  * circumferences so a pattern keeps the same scale on the handle as on the body.
  */
-export function surfaceUV(x, y, z, { height, circumference, handle = false }) {
+function surfaceUV(x, y, z, { height, circumference, handle = false }) {
   const v = y / Math.max(height, 1e-6);
   if (handle) return [0.75 + (z + x) / Math.max(circumference, 1e-6), v];
   const phi = Math.atan2(x, z) - SEAM_PHI;

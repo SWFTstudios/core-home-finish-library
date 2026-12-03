@@ -80,7 +80,7 @@ This repository unifies two efforts:
 | Documentation | `docs/` | This project book |
 | Configurator UI | `public/studio/`, `public/css/studio.css`, `public/js/` | Finish Library experience |
 | API | `src/index.ts` | Cloudflare Worker |
-| Data | `schema.sql`, `seed.sql`, `public/api/catalog` | D1 schema + static catalog for Pages |
+| Data | `schema.sql`, `seed.sql`, `public/api/catalog.json` | D1 schema + static catalog fallback |
 | Config | `wrangler.jsonc`, `.env.example` | Deploy and bindings |
 
 ---

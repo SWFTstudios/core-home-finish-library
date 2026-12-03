@@ -4,7 +4,7 @@ import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
 import { handleRequestsApi } from "./requests";
 
-export interface Env extends AuthEnv {
+interface Env extends AuthEnv {
   /** Optional at runtime: branch preview builds run without the D1 binding. */
   DB?: D1Database;
   RENDERS?: R2Bucket;

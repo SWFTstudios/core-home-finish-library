@@ -2,11 +2,11 @@ import type { SessionProfile } from "./auth";
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 export const MAX_FOLDER_NAME = 80;
-export const MAX_FOLDERS = 50;
-export const MAX_ITEMS_PER_FOLDER = 200;
+const MAX_FOLDERS = 50;
+const MAX_ITEMS_PER_FOLDER = 200;
 const MAX_NOTES = 1000;
 
-export interface FolderItemInput {
+interface FolderItemInput {
   material_slug: string;
   finish_id: string;
   logo_finish_id: string | null;
