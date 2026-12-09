@@ -96,6 +96,17 @@ function sqlString(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+function sqlValue(value) {
+  return typeof value === "number" ? String(value) : sqlString(value);
+}
+
+/** INSERT … ON CONFLICT DO UPDATE: updates a row in place, so rows that point at it keep their links. */
+function upsert(table, key, row) {
+  const cols = Object.keys(row);
+  const updates = cols.filter((c) => c !== key).map((c) => `${c} = excluded.${c}`);
+  return `INSERT INTO ${table} (${cols.join(", ")}) VALUES (${cols.map((c) => sqlValue(row[c])).join(", ")}) ON CONFLICT(${key}) DO UPDATE SET ${updates.join(", ")};`;
+}
+
 function boolVal(cell) {
   if (cell === true || cell === 1 || cell === "1") return true;
   const s = String(cell ?? "").trim().toLowerCase();
@@ -458,22 +469,24 @@ async function run() {
     "  ('dev-pd-001', 'pd@corehome.internal', 'PD Demo User', 'PD'),",
     "  ('dev-id-001', 'id@corehome.internal', 'ID Demo User', 'ID');",
     "",
+    // Upserts only: never DELETE or REPLACE a catalog row. Render requests, folders and
+    // snapshots point at finishes and graphic types; a delete or REPLACE would fail the
+    // foreign key or clear those links. A finish dropped from a sheet stays in D1 (the
+    // configurator and library read public/api/catalog.json and hide it there).
     "DELETE FROM finish_graphic_compat;",
-    "DELETE FROM finishes WHERE template_id = 'finish_library_ak';",
-    "DELETE FROM graphic_application_types;",
     "",
   ];
 
   for (const m of template.materialTypes) {
     lines.push(
-      `INSERT OR REPLACE INTO material_types (id, slug, label, enabled, sort_order) VALUES (${sqlString(`mat-${m.slug}`)}, ${sqlString(m.slug)}, ${sqlString(m.label)}, ${m.enabled ? 1 : 0}, ${m.sortOrder});`,
+      upsert("material_types", "id", { id: `mat-${m.slug}`, slug: m.slug, label: m.label, enabled: m.enabled ? 1 : 0, sort_order: m.sortOrder }),
     );
   }
   lines.push("");
 
   for (const g of allGraphics) {
     lines.push(
-      `INSERT OR REPLACE INTO graphic_application_types (id, template_key, label, ui_label, material_slug, sort_order) VALUES (${sqlString(g.id)}, ${sqlString(g.templateKey)}, ${sqlString(g.label)}, ${sqlString(g.uiLabel)}, ${sqlString(g.materialSlug)}, ${g.sortOrder});`,
+      upsert("graphic_application_types", "id", { id: g.id, template_key: g.templateKey, label: g.label, ui_label: g.uiLabel, material_slug: g.materialSlug, sort_order: g.sortOrder }),
     );
   }
   lines.push("");
@@ -481,12 +494,29 @@ async function run() {
   for (const imp of imports) {
     for (const f of imp.finishes) {
       lines.push(
-        `INSERT OR REPLACE INTO finishes (id, slug, material_slug, name, category, description, hex_color, durability_score, durability_notes, price_band, cost_tier, finish_process, process_steps, extensions, source_file, template_id) VALUES (${sqlString(f.id)}, ${sqlString(f.slug)}, ${sqlString(f.materialSlug)}, ${sqlString(f.name)}, ${sqlString(f.finishProcess || "finish")}, ${sqlString(describe(f))}, ${sqlString(f.hexColor)}, ${f.durabilityScore ?? "NULL"}, ${sqlString(f.durabilityNotes)}, ${sqlString(f.priceBand)}, ${f.costTier ?? "NULL"}, ${sqlString(f.finishProcess)}, ${f.processSteps ?? "NULL"}, ${sqlString(JSON.stringify(publicDetails(f, includeUsdPrices)))}, ${sqlString(f.sourceFile)}, 'finish_library_ak');`,
+        upsert("finishes", "id", {
+          id: f.id,
+          slug: f.slug,
+          material_slug: f.materialSlug,
+          name: f.name,
+          category: f.finishProcess || "finish",
+          description: describe(f),
+          hex_color: f.hexColor,
+          durability_score: f.durabilityScore,
+          durability_notes: f.durabilityNotes,
+          price_band: f.priceBand,
+          cost_tier: f.costTier,
+          finish_process: f.finishProcess,
+          process_steps: f.processSteps,
+          extensions: JSON.stringify(publicDetails(f, includeUsdPrices)),
+          source_file: f.sourceFile,
+          template_id: "finish_library_ak",
+        }),
       );
       for (const g of imp.graphicApplicationTypes) {
         const compat = f.graphics[g.templateKey] ? 1 : 0;
         lines.push(
-          `INSERT OR REPLACE INTO finish_graphic_compat (finish_id, graphic_id, compatible) VALUES (${sqlString(f.id)}, ${sqlString(g.id)}, ${compat});`,
+          `INSERT INTO finish_graphic_compat (finish_id, graphic_id, compatible) VALUES (${sqlString(f.id)}, ${sqlString(g.id)}, ${compat});`,
         );
         if (compat) {
           const list = compatByFinish.get(f.id) ?? [];
