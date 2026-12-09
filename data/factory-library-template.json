@@ -104,9 +104,10 @@
     },
     {
       "materialSlug": "stainless_steel",
-      "file": "docs/factory/Finish_Library_Stainless_Steel_261117_pending_factory_review.xlsx.txt",
+      "file": "docs/factory/Finish_Library_Stainless_Steel_261204_factory_reviewed.xlsx.txt",
       "sheetName": "Library",
-      "reviewStatus": "pending_factory_review"
+      "reviewStatus": "factory_confirmed",
+      "quoteBasis": "24oz double-wall stainless tumbler, MOQ 2,000 pcs, stock order quality; factory reference prices"
     },
     {
       "materialSlug": "plastic",
@@ -149,6 +150,33 @@
         "set": {
           "costBand": "E",
           "costNote": "Adds a spray-coating step on top of the moulded cup; factory quote received (24oz double-wall AS tumbler, MOQ 2,000 pcs)."
+        }
+      },
+      {
+        "materialSlug": "stainless_steel",
+        "finishName": "Rainbow UV",
+        "source": "Factory sheet, 4 Dec 2026",
+        "set": {
+          "availability": "not_offered",
+          "factoryNote": "Factory: insufficient adhesion, fails the hand wash test; not feasible to proceed."
+        }
+      },
+      {
+        "materialSlug": "stainless_steel",
+        "finishName": "UV Ombré",
+        "source": "Factory sheet, 4 Dec 2026",
+        "set": {
+          "availability": "not_offered",
+          "factoryNote": "Factory: insufficient adhesion, fails the hand wash test; not feasible to proceed."
+        }
+      },
+      {
+        "materialSlug": "stainless_steel",
+        "finishName": "UV Paint",
+        "source": "Factory sheet, 4 Dec 2026",
+        "set": {
+          "availability": "not_offered",
+          "factoryNote": "Factory: insufficient adhesion, fails the hand wash test; not feasible to proceed."
         }
       }
     ],
