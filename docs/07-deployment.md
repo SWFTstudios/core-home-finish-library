@@ -82,7 +82,7 @@ Adding a bootstrap admin is a code change (a short list, reviewed like any other
 npm run deploy
 ```
 
-CI also deploys on every push to `main` ([`.github/workflows/deploy-worker.yml`](../.github/workflows/deploy-worker.yml)). The catalog `seed.sql` is **not** applied on every push (it would fail once requests reference finishes); run the workflow by hand with **seed_catalog** ticked, or `npm run db:seed` locally.
+CI also deploys on every push to `main` ([`.github/workflows/deploy-worker.yml`](../.github/workflows/deploy-worker.yml)). The catalog `seed.sql` is **not** applied on every push; run the workflow by hand with **seed_catalog** ticked, or `npm run db:seed` locally. The seed only upserts catalog rows (`INSERT … ON CONFLICT DO UPDATE`), so render requests, folders and snapshots that point at a finish keep their links. A finish dropped from a factory sheet stays in D1; the catalog JSON no longer lists it.
 
 **GitHub secrets the deploy needs** (Repository → Settings → Secrets and variables → Actions):
 

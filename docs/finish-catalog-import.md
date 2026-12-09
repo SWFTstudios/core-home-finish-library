@@ -39,7 +39,7 @@ npm run db:seed:local
 npm run dev
 ```
 
-`import:finishes` regenerates [`seed.sql`](../seed.sql) and [`public/api/catalog.json`](../public/api/catalog.json). Do not hand-edit either.
+`import:finishes` regenerates [`seed.sql`](../seed.sql) and [`public/api/catalog.json`](../public/api/catalog.json). Do not hand-edit either. The seed upserts material types, graphic types and finishes in place and rebuilds only `finish_graphic_compat`, so it is safe to re-run on a database that already has render requests.
 
 Source sheets are not committed. To rebuild after a template change without them, carry the current catalog over and re-apply `factoryUpdates`:
 

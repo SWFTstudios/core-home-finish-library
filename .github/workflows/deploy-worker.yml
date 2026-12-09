@@ -1,13 +1,13 @@
 name: Deploy Worker (API + assets) — core-home-finish-library.elombe.workers.dev
 
-# Phase 2 — D1 + R2 required. Do not re-seed D1 on every push (FK-linked request rows).
+# Phase 2 — D1 + R2 required. The catalog seed is opt-in (workflow_dispatch); it only upserts catalog rows, so saved render requests keep their links.
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
       seed_catalog:
-        description: "Also run seed.sql against remote D1 (destructive if FKs exist)"
+        description: "Also upsert the finish catalog (seed.sql) into remote D1"
         type: boolean
         default: false
 
