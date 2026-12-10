@@ -4,6 +4,8 @@ import { handleDevApi } from "./dev-analytics";
 import { checkIssues } from "./dev-issues";
 import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
+import { captureOperationsSnapshot, pushReportingWebhook } from "./operations-report";
+import { captureOperationsSnapshot, pushReportingWebhook } from "./operations-report";
 import { handleRequestsApi } from "./requests";
 import { meterRequest, type Visitor } from "./usage-meter";
 
@@ -20,6 +22,112 @@ interface Env extends AuthEnv {
   ISSUE_ALERT_EMAILS?: string;
   /** The app's address, for links in those emails. */
   APP_ORIGIN?: string;
+  /** Optional Apps Script webhook that mirrors hourly snapshots into the reporting Sheet. */
+  REPORT_WEBHOOK_URL?: string;
+  /** Secret shared with the reporting webhook; set with `wrangler secret put`. */
+  REPORT_WEBHOOK_TOKEN?: string;
+  /** Optional Apps Script webhook that mirrors hourly snapshots into the reporting Sheet. */
+  REPORT_WEBHOOK_URL?: string;
+  /** Secret shared with the reporting webhook; set with `wrangler secret put`. */
+  REPORT_WEBHOOK_TOKEN?: string;
+}
+
+type Profile = SessionProfile;
+
+const JSON_HEADERS = {
+  "Content-Type": "application/json",
+  "Cache-Control": "no-store",
+};
+
+async function enableForeignKeys(db: D1Database): Promise<void> {
+  await db.prepare("PRAGMA foreign_keys = ON").run();
+}
+
+/**
+ * The catalog bundled with the static assets (public/api/catalog.json, same data as D1, all
+ * materials; the client filters by material). Used when D1 is not bound — Workers Builds branch
+ * previews — or a D1 query fails, so the configurator still loads instead of showing nothing.
+ */
+async function staticCatalog(request: Request, env: Env, url: URL, reason: string): Promise<Response> {
+  const assetUrl = new URL("/api/catalog.json", url.origin);
+  const res = await env.STATIC_ASSETS.fetch(new Request(assetUrl.toString(), { method: "GET", headers: request.headers }));
+  if (!res.ok) {
+    return Response.json({ error: `Catalog unavailable (${reason})` }, { status: 503, headers: JSON_HEADERS });
+  }
+  const data = (await res.json()) as Record<string, unknown>;
+  const material = url.searchParams.get("material") ?? (data.material as string) ?? "stainless_steel";
+  return Response.json(
+    { ...data, material },
+    { headers: { ...JSON_HEADERS, "X-Catalog-Source": `static (${reason})` } },
+  );
+}
+
+/** Trailing-slash paths → index.html (Pages does this automatically; Worker assets do not). */
+function assetRequestForPath(request: Request, pathname: string): Request {
+  if (!pathname.endsWith("/")) {
+    return request;
+  }
+  const url = new URL(request.url);
+  url.pathname = `${pathname}index.html`;
+  return new Request(url.toString(), request);
+}
+
+function redirect(url: URL, path: string): Response {
+  return new Response(null, { status: 302, headers: { Location: `${url.origin}${path}`, "Cache-Control": "no-store" } });
+}
+
+function wantsPage(request: Request, pathname: string): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  if (pathname.endsWith("/") || pathname.endsWith(".html")) return true;
+  return (request.headers.get("Accept") ?? "").includes("text/html");
+}
+
+function unavailable(message: string): Response {
+  return new Response(
+    `<!doctype html><meta charset="utf-8"><title>Core Home</title><body style="font-family:system-ui;padding:48px;max-width:560px;margin:auto"><h1 style="font-size:22px">Sign-in unavailable</h1><p>${message}</p></body>`,  /** Hourly: check issues, save one compact snapshot, and optionally mirror it to Google Sheets. */
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (!env.DB) return;
+    const db = env.DB;
+    ctx.waitUntil((async () => {
+      try {
+        const result = await checkIssues({ ...env, DB: db });
+        if (result.emailNote) console.warn(JSON.stringify({ event: "issue_check_note", note: result.emailNote }));
+        const snapshot = await captureOperationsSnapshot(db, result.issues);
+        if (env.REPORT_WEBHOOK_URL && env.REPORT_WEBHOOK_TOKEN) {
+          await pushReportingWebhook(env.REPORT_WEBHOOK_URL, env.REPORT_WEBHOOK_TOKEN, snapshot);
+        }
+        console.log(JSON.stringify({ event: "operations_snapshot", hour: snapshot.hour, health: snapshot.healthStatus }));
+      } catch (error) {
+        console.error(JSON.stringify({ event: "hourly_reporting_failed", error: error instanceof Error ? error.message : String(error) }));
+      }
+    })());
+  },t { currentProfile, handleAdminApi, handleAuthApi, handleMeApi, type AuthEnv, type SessionProfile } from "./auth";
+import { isDeveloper, isPublicPath, safeNextPath } from "./auth-policy";
+import { handleDevApi } from "./dev-analytics";
+import { checkIssues } from "./dev-issues";
+import { handleFoldersApi } from "./folders";
+import { handleModelsApi } from "./models";
+import { captureOperationsSnapshot, pushReportingWebhook } from "./operations-report";
+import { handleRequestsApi } from "./requests";
+import { meterRequest, type Visitor } from "./usage-meter";
+
+interface Env extends AuthEnv {
+  /** Optional at runtime: branch preview builds run without the D1 binding. */
+  DB?: D1Database;
+  RENDERS?: R2Bucket;
+  STATIC_ASSETS: Fetcher;
+  /** Who may open the developer analytics window (comma separated emails). */
+  DEVELOPER_EMAILS?: string;
+  /** "off" stops usage metering. */
+  USAGE_METER?: string;
+  /** Who gets the hourly issue check's emails (comma separated); empty turns them off. */
+  ISSUE_ALERT_EMAILS?: string;
+  /** The app's address, for links in those emails. */
+  APP_ORIGIN?: string;
+  /** Optional Apps Script webhook that mirrors hourly snapshots into the reporting Sheet. */
+  REPORT_WEBHOOK_URL?: string;
+  /** Secret shared with the reporting webhook; set with `wrangler secret put`. */
+  REPORT_WEBHOOK_TOKEN?: string;
 }
 
 type Profile = SessionProfile;
