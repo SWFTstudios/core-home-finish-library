@@ -72,15 +72,20 @@
       </section>
 
       <section class="settings-section" aria-labelledby="tour-heading">
-        <h2 id="tour-heading">Finish Library walkthrough</h2>
-        <p>A short guided tour of materials, the finish wheel, 2D and 3D views and logo applications.</p>
-        <div class="walkthrough-card">
-          <span class="walkthrough-icon" id="tour-icon"></span>
-          <div class="walkthrough-copy">
-            <b>Take the walkthrough again</b>
-            <span id="tour-status">About one minute, ten steps.</span>
+        <div class="learning-heading">
+          <div>
+            <h2 id="tour-heading">Learning center</h2>
+            <p>Short, replayable sections—from first visit to a complete practice request.</p>
           </div>
-          <a id="tour-start" class="btn btn-secondary" href="/studio/?tour=1">Start walkthrough</a>
+          <span class="learning-total" id="learning-total">Loading progress…</span>
+        </div>
+        <div class="learning-grid" id="learning-grid">
+          <a class="learning-card" data-module="studio-basics" href="/studio/?tour=studio-basics"><span class="learning-level">Start here · 2 min</span><b>Studio basics</b><span>Materials, the finish wheel and where to find help.</span><em data-progress>Not started</em></a>
+          <a class="learning-card" data-module="finish-selection" href="/studio/?tour=finish-selection"><span class="learning-level">Beginner · 3 min</span><b>Find the right finish</b><span>Search, filter, compare details and choose a logo application.</span><em data-progress>Not started</em></a>
+          <a class="learning-card" data-module="product-preview" href="/studio/?tour=product-preview"><span class="learning-level">Beginner · 3 min</span><b>2D, 3D and snapshots</b><span>Review angles, product zones and capture a clear request view.</span><em data-progress>Not started</em></a>
+          <a class="learning-card is-practice" data-module="request-create" href="/requests/new?training=1&amp;tour=request-create"><span class="learning-level">Guided practice · 5 min</span><b>Create a test request</b><span>Make a private [Training] draft and learn the five request sections.</span><em data-progress>Not started</em></a>
+          <a class="learning-card" data-module="request-edit" href="/requests/new?training=1&amp;tour=request-edit"><span class="learning-level">Intermediate · 3 min</span><b>Edit and autosave</b><span>Jump between sections, understand save state and safely revise details.</span><em data-progress>Not started</em></a>
+          <a class="learning-card" data-module="review-handoff" href="/requests/new?training=1&amp;tour=review-handoff"><span class="learning-level">Intermediate · 3 min</span><b>Review and handoff</b><span>Use the checklist, resolve missing details and prepare work for ID.</span><em data-progress>Not started</em></a>
         </div>
       </section>
 
