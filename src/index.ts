@@ -101,7 +101,7 @@ export default {
         if (env.REPORT_WEBHOOK_URL && env.REPORT_WEBHOOK_TOKEN) {
           await pushReportingWebhook(env.REPORT_WEBHOOK_URL, env.REPORT_WEBHOOK_TOKEN, snapshot);
         }
-        console.log(JSON.stringify({ event: "operations_snapshot", hour: snapshot.hour, health: snapshot.healthStatus }));
+        console.warn(JSON.stringify({ event: "operations_snapshot", hour: snapshot.hour, health: snapshot.healthStatus }));
       } catch (error) {
         console.error(JSON.stringify({ event: "hourly_reporting_failed", error: error instanceof Error ? error.message : String(error) }));
       }
