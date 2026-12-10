@@ -322,7 +322,17 @@ export async function handleAdminApi(
   return json({ error: "Not found" }, 404);
 }
 
-/** /api/me — the signed-in person's own profile and onboarding state. */
+const LEARNING_MODULES = new Set([
+  "studio-basics",
+  "finish-selection",
+  "product-preview",
+  "request-create",
+  "request-edit",
+  "review-handoff",
+  "operations",
+]);
+
+/** /api/me — the signed-in person's own profile, onboarding and learning state. */
 export async function handleMeApi(
   request: Request,
   db: D1Database,
@@ -357,6 +367,41 @@ export async function handleMeApi(
       .bind(done ? new Date().toISOString() : null, new Date().toISOString(), profile.id)
       .run();
     return json({ ok: true, onboarding_completed_at: done ? "set" : null });
+  }
+  if (url.pathname === "/api/me/learning" && request.method === "GET") {
+    try {
+      const { results } = await db
+        .prepare(
+          "SELECT module_id AS moduleId, status, current_step AS currentStep, started_at AS startedAt, completed_at AS completedAt, updated_at AS updatedAt FROM learning_progress WHERE profile_id = ? ORDER BY updated_at DESC",
+        )
+        .bind(profile.id)
+        .all();
+      return json({ modules: results, available: true });
+    } catch (error) {
+      if (String(error).includes("no such table")) return json({ modules: [], available: false });
+      throw error;
+    }
+  }
+  if (url.pathname === "/api/me/learning" && (request.method === "POST" || request.method === "PUT")) {
+    const body = await readJson(request);
+    const moduleId = typeof body.moduleId === "string" ? body.moduleId : "";
+    const status = typeof body.status === "string" ? body.status : "in_progress";
+    const currentStep = Math.max(0, Math.min(100, Number(body.currentStep) || 0));
+    if (!LEARNING_MODULES.has(moduleId)) return json({ error: "Unknown learning module" }, 400);
+    if (!new Set(["not_started", "in_progress", "completed"]).has(status)) return json({ error: "Invalid learning status" }, 400);
+    const now = new Date().toISOString();
+    await db
+      .prepare(
+        `INSERT INTO learning_progress (profile_id, module_id, status, current_step, started_at, completed_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (profile_id, module_id) DO UPDATE SET status=excluded.status,
+          current_step=excluded.current_step,
+          started_at=COALESCE(learning_progress.started_at, excluded.started_at),
+          completed_at=excluded.completed_at, updated_at=excluded.updated_at`,
+      )
+      .bind(profile.id, moduleId, status, currentStep, status === "not_started" ? null : now, status === "completed" ? now : null, now)
+      .run();
+    return json({ ok: true, moduleId, status, currentStep, updatedAt: now });
   }
   if (url.pathname === "/api/me/sessions" && request.method === "DELETE") {
     // Sign out everywhere.
