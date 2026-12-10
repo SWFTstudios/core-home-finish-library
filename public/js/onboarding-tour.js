@@ -4,7 +4,7 @@
  * (e.g. a panel hidden on a phone) are skipped.
  *
  * Pure DOM, no dependencies. Steps:
- *   { target?: string | () => Element, rect?: () => DOMRect-like, title, body, cta? }
+ *   { target?, rect?, title, body, cta?, interactive?, advanceOn?: { event, target } }
  */
 
 const PAD = 8;
@@ -35,9 +35,9 @@ function h(tag, attrs = {}, text) {
 
 /**
  * @param {object[]} steps
- * @param {{ onClose?: (info: { completed: boolean, index: number }) => void, label?: string }} opts
+ * @param {{ onClose?: (info: { completed: boolean, index: number }) => void, label?: string, startAt?: number }} opts
  */
-export function startTour(steps, { onClose, label = "Finish Library walkthrough" } = {}) {
+export function startTour(steps, { onClose, label = "Finish Library walkthrough", startAt = 0 } = {}) {
   document.querySelector(".tour-root")?.remove();
   const previousFocus = document.activeElement;
 
@@ -61,7 +61,7 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
 
   // The steps that can be shown right now.
   let shown = steps.filter((s) => resolve(s));
-  let index = 0;
+  let index = Math.max(0, Math.min(Math.trunc(startAt) || 0, shown.length - 1));
   let closed = false;
 
   shown.forEach(() => dots.append(h("span", { class: "tour-dot" })));
@@ -124,6 +124,7 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
   function render() {
     const step = shown[index];
     const last = index === shown.length - 1;
+    root.classList.toggle("is-interactive", !!step.interactive);
     progress.textContent = index === 0 && !resolve(step)?.rect ? "Welcome" : `Step ${index + 1} of ${shown.length}`;
     title.textContent = step.title;
     body.textContent = step.body;
@@ -144,6 +145,9 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
     removeEventListener("resize", onResize);
     removeEventListener("scroll", onResize, true);
     document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("input", onAdvanceEvent, true);
+    document.removeEventListener("change", onAdvanceEvent, true);
+    document.removeEventListener("click", onAdvanceEvent, true);
     root.classList.add("is-out");
     setTimeout(() => root.remove(), 180);
     if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
@@ -177,6 +181,12 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
     }
   }
 
+  function onAdvanceEvent(e) {
+    const rule = shown[index]?.advanceOn;
+    if (!rule || e.type !== rule.event || !e.target.closest?.(rule.target)) return;
+    go(1);
+  }
+
   let raf = 0;
   function onResize() {
     cancelAnimationFrame(raf);
@@ -188,11 +198,14 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
   skip.addEventListener("click", () => close(false));
   root.addEventListener("pointerdown", (e) => {
     // Clicks outside the card are swallowed so the page doesn't change under the tour.
-    if (!pop.contains(e.target)) e.preventDefault();
+    if (!shown[index]?.interactive && !pop.contains(e.target)) e.preventDefault();
   });
   addEventListener("resize", onResize);
   addEventListener("scroll", onResize, true);
   document.addEventListener("keydown", onKey, true);
+  document.addEventListener("input", onAdvanceEvent, true);
+  document.addEventListener("change", onAdvanceEvent, true);
+  document.addEventListener("click", onAdvanceEvent, true);
 
   if (!shown.length) {
     close(true);
@@ -206,17 +219,36 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
 }
 
 /** The Finish Library walkthrough (the Studio). */
-export function finishLibrarySteps(name = "") {
-  return [
+const studioBasics = (name = "") => [
     {
       title: name ? `Welcome to the Finish Library, ${name}` : "Welcome to the Finish Library",
-      body: "Here’s a one-minute tour of the Studio: find a finish, see it on the product, choose how the logo is applied, and snap a view for a render request.",
-      cta: "Start the tour",
+      body: "This first section shows the Studio layout and the two choices every finish workflow starts with. You can replay this or any other section from Settings.",
+      cta: "Start basics",
     },
     {
       target: "#material-row",
       title: "Start with a material",
       body: "Ceramic, glass, stainless steel or plastic. Each tab brings that product forward and loads its finishes; clicking a product does the same.",
+    },
+    {
+      target: ".finish-dial",
+      title: "Choose a finish",
+      body: "The finish wheel is the fastest way to explore what the selected material can become. Pick any swatch to update the product.",
+    },
+    {
+      target: ".core-home-account__trigger",
+      title: "Learning is always available",
+      body: "Open Settings from your profile to revisit one section, continue a learning path, or start a practice request.",
+      round: true,
+      cta: "Finish basics",
+    },
+  ];
+
+const finishSelection = () => [
+    {
+      title: "Find the right finish",
+      body: "Learn the wheel, filters, finish details and logo applications. This section is useful whether you are exploring or building a production request.",
+      cta: "Start section",
     },
     {
       target: ".finish-dial",
@@ -232,6 +264,21 @@ export function finishLibrarySteps(name = "") {
       target: ".specs-card",
       title: "Check the details",
       body: "Durability and cost ratings for the selected finish, with notes on how it’s made.",
+    },
+    {
+      target: ".graphic-shelf",
+      title: "Choose a logo application",
+      body: "See the logo laser etched, printed, embossed and more, rendered on the product in the current finish.",
+      side: "top",
+      cta: "Finish section",
+    },
+  ];
+
+const productPreview = () => [
+    {
+      title: "Review the product clearly",
+      body: "Learn the 3D camera, 2D specification view, product zones and snapshots used in a render request.",
+      cta: "Start section",
     },
     {
       rect: () => {
@@ -255,23 +302,48 @@ export function finishLibrarySteps(name = "") {
       round: true,
     },
     {
-      target: ".graphic-shelf",
-      title: "Choose a logo application",
-      body: "See the logo laser etched, printed, embossed and more, rendered on the product in the current finish.",
-      side: "top",
-    },
-    {
       target: "#snapshot-to-request",
       title: "Snap a view for a render request",
       body: "Frame the product with the camera, then Snapshot adds that exact view, labelled with its angle and finishes, to a request.",
       round: true,
-    },
-    {
-      target: ".core-home-account__trigger",
-      title: "Your profile and settings",
-      body: "Update your profile, switch light or dark mode, or take this walkthrough again any time from here.",
-      round: true,
-      cta: "Finish",
+      cta: "Finish section",
     },
   ];
+
+export function studioTourModules(name = "") {
+  return {
+    "studio-basics": studioBasics(name),
+    "finish-selection": finishSelection(),
+    "product-preview": productPreview(),
+  };
+}
+
+export function requestTourModules() {
+  return {
+    "request-create": [
+      { title: "Create a practice request", body: "This guided practice creates a private draft with a [Training] label. Nothing is sent to ID unless you deliberately submit it.", cta: "Start practice" },
+      { target: ".rf-steps", title: "Five small sections", body: "Program, Palette, Packaging brief, Items and Review keep a large brief understandable. You can move between completed sections at any time." },
+      { target: '[data-field="title"]', title: "Name the practice project", body: "Type any name here. In training mode the app adds [Training] automatically and creates a private draft.", interactive: true, advanceOn: { event: "input", target: '[data-field="title"]' }, cta: "I entered a name" },
+      { target: ".rf-grid", title: "Add the program facts", body: "Account, meeting date and due date give everyone the same context. Autosave keeps each change as you work." },
+      { target: "#rf-pager", title: "Build the request section by section", body: "Continue to Palette, Packaging and Items. The Review section tells you exactly what is still missing before submission.", cta: "Continue practicing" },
+    ],
+    "request-edit": [
+      { title: "Edit an existing request", body: "Open any draft you own—or the [Training] draft from the previous lesson—to change details without starting over.", cta: "Show me" },
+      { target: ".rf-steps", title: "Jump to the part you need", body: "Select a section to edit it. Completed markers and counts show where the request is ready or still needs work." },
+      { target: "#rf-panel", title: "Every change saves", body: "Edit the visible fields directly. The app saves in the background and keeps the request URL stable for the team." },
+      { target: "#rf-saved", title: "Watch the save state", body: "Wait for Saved before closing the tab. Submitted requests keep a visible update history for collaborators.", cta: "Finish section" },
+    ],
+    "review-handoff": [
+      { title: "Review and hand off", body: "This section explains how a draft becomes a clear, actionable brief for Industrial Design.", cta: "Start section" },
+      { target: "#rf-stepper", title: "Use Review as the checklist", body: "Go to Review after the other sections. It lists missing information and links back to the exact field that needs attention." },
+      { target: "#rf-left", title: "Fix what is left", body: "The side checklist groups incomplete work. Select an item to jump straight to it; nothing is hidden behind technical language." },
+      { target: "#rf-updates", title: "Changes stay visible", body: "After submission, updates tell collaborators what changed and whether they have seen it.", cta: "Finish section" },
+    ],
+  };
+}
+
+/** Backward-compatible full Studio tour used by existing links and tests. */
+export function finishLibrarySteps(name = "") {
+  const modules = studioTourModules(name);
+  return [...modules["studio-basics"], ...modules["finish-selection"].slice(1), ...modules["product-preview"].slice(1)];
 }

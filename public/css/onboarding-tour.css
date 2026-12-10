@@ -16,6 +16,15 @@
   opacity: 0;
 }
 
+/* Practice steps can let the highlighted control receive input while the tour card stays usable. */
+.tour-root.is-interactive {
+  pointer-events: none;
+}
+
+.tour-root.is-interactive .tour-pop {
+  pointer-events: auto;
+}
+
 .tour-spot {
   position: fixed;
   border-radius: 14px;

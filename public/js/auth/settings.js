@@ -1,6 +1,5 @@
-import { iconSvg } from "../icons.js";
 import { setLuminaTheme } from "../components/core-home-navbar.js";
-import { DEPARTMENTS, getMe, initials, listPeople, setPersonAdmin, signOut, updateMe } from "../session.js";
+import { DEPARTMENTS, getLearningProgress, getMe, initials, listPeople, setPersonAdmin, signOut, updateMe } from "../session.js";
 import { loadAccessDefaults, readAccessEditor, renderAccessEditor, saveAccessDefaults } from "../request-access-ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +10,6 @@ const status = $("profile-status");
 const save = $("profile-save");
 
 for (const d of DEPARTMENTS) deptSelect.add(new Option(d, d));
-$("tour-icon").innerHTML = iconSvg("auto_awesome");
 
 function fmtDate(iso) {
   if (!iso) return "";
@@ -27,15 +25,31 @@ function render(me) {
   $("avatar").textContent = initials(me);
   $("avatar-name").textContent = me.full_name || me.email;
   $("avatar-meta").textContent = [me.job_title, me.department].filter(Boolean).join(" · ") || me.email;
-  $("tour-status").textContent = me.onboarding_completed_at
-    ? `Completed ${fmtDate(me.onboarding_completed_at)}. About one minute.`
-    : "Not finished yet. About one minute.";
   const since = fmtDate(me.created_at);
   $("account-meta").textContent = `Signed in as ${me.email}${since ? `. Member since ${since}` : ""}.`;
 }
 
 const me = await getMe();
 if (me) render(me);
+
+async function renderLearningProgress() {
+  try {
+    const { modules = [], available = true } = await getLearningProgress();
+    const byId = new Map(modules.map((row) => [row.moduleId, row]));
+    let complete = 0;
+    for (const card of document.querySelectorAll("[data-module]")) {
+      const status = byId.get(card.dataset.module)?.status ?? "not_started";
+      card.dataset.status = status;
+      if (status === "completed") complete += 1;
+      card.querySelector("[data-progress]").textContent =
+        status === "completed" ? "Completed · Replay" : status === "in_progress" ? "In progress · Continue" : "Not started";
+    }
+    $("learning-total").textContent = available ? `${complete} of 6 complete` : "Progress starts after the reporting migration";
+  } catch {
+    $("learning-total").textContent = "Progress is temporarily unavailable";
+  }
+}
+renderLearningProgress();
 
 /** Admins only: list everyone and grant or revoke Admin. Names are set as text, never as HTML. */
 const adminsStatus = $("admins-status");
