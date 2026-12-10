@@ -31,7 +31,7 @@ Internal documentation for the **Render Portal / Finish Library**: why it exists
 | [14](14-solidworks-visualize-parity.md) | Matching SOLIDWORKS Visualize | ID, IT, WD — *Visualize export checklist, Finish Library source folder, inventory* |
 | [15](15-render-request-v2.md) | Render request v2 | PD, ID, WD — *the PowerPoint render request mapped into a structured request; data model and build phases* |
 | [16](16-studio.md) | Studio | ID, GD, PD, WD — *Blender-style render view: open GLB / glTF and other models, Core Home finishes on any part, path-traced renders, shared model library* |
-| [17](17-developer-analytics.md) | Developer analytics | WD, IT — *developer-only window for data usage: traffic, database, file storage, plan allowances* |
+| [17](17-developer-analytics.md) | Developer analytics | WD, IT — *developer-only window for data usage: traffic, database, file storage, plan allowances* |\n| [18](18-swft-operating-model.md) | SWFT operating model | Everyone — *the repeatable loop for new finishes, models, brands, teams, releases, and reporting* |
 | [phased-deployment](phased-deployment.md) | Phased deployment | WD, IT — *Pages → Worker → production* |
 
 **Supplementary guides**

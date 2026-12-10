@@ -4,6 +4,7 @@ import { handleDevApi } from "./dev-analytics";
 import { checkIssues } from "./dev-issues";
 import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
+import { captureOperationsSnapshot, pushReportingWebhook } from "./operations-report";
 import { handleRequestsApi } from "./requests";
 import { meterRequest, type Visitor } from "./usage-meter";
 
@@ -20,6 +21,10 @@ interface Env extends AuthEnv {
   ISSUE_ALERT_EMAILS?: string;
   /** The app's address, for links in those emails. */
   APP_ORIGIN?: string;
+  /** Optional Apps Script webhook that mirrors hourly snapshots into the reporting Sheet. */
+  REPORT_WEBHOOK_URL?: string;
+  /** Secret shared with the reporting webhook; set with `wrangler secret put`. */
+  REPORT_WEBHOOK_TOKEN?: string;
 }
 
 type Profile = SessionProfile;
@@ -84,16 +89,23 @@ export default {
     return meterRequest(request, env, ctx, (metered, visitor) => respond(request, metered, visitor));
   },
 
-  /** The hourly cron (wrangler.jsonc triggers): check for issues and email the new ones. */
+  /** Hourly: check issues, save one compact snapshot, and optionally mirror it to Google Sheets. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     if (!env.DB) return;
     const db = env.DB;
-    ctx.waitUntil(
-      checkIssues({ ...env, DB: db }).then(
-        (r) => r.emailNote && console.warn(`[issues] ${r.emailNote}`),
-        (err) => console.error("[issues] check failed", err),
-      ),
-    );
+    ctx.waitUntil((async () => {
+      try {
+        const result = await checkIssues({ ...env, DB: db });
+        if (result.emailNote) console.warn(JSON.stringify({ event: "issue_check_note", note: result.emailNote }));
+        const snapshot = await captureOperationsSnapshot(db, result.issues);
+        if (env.REPORT_WEBHOOK_URL && env.REPORT_WEBHOOK_TOKEN) {
+          await pushReportingWebhook(env.REPORT_WEBHOOK_URL, env.REPORT_WEBHOOK_TOKEN, snapshot);
+        }
+        console.warn(JSON.stringify({ event: "operations_snapshot", hour: snapshot.hour, health: snapshot.healthStatus }));
+      } catch (error) {
+        console.error(JSON.stringify({ event: "hourly_reporting_failed", error: error instanceof Error ? error.message : String(error) }));
+      }
+    })());
   },
 };
 

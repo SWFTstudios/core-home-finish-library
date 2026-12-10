@@ -57,7 +57,7 @@ Open **http://localhost:8787/configurator/** — finishes load from the bundled 
 | [Ch. 2 — How it works](docs/02-how-it-works.md) | PD, ID, Sales — *what you see on screen* |
 | [Ch. 9 — Development workflow](docs/09-development-workflow.md) | WD, IT — Git, PRs, design handoff |
 | [INSTRUCTIONS.md](INSTRUCTIONS.md) | Contributors — active todos |
-| [Figma design](https://www.figma.com/design/XY8ZVNYLrbK6OMVWNNqSBt/InteractiveFinishLibrary_COPY) | GD — UI reference (Maria T, Jacinta Correia) |
+| [Figma design](https://www.figma.com/design/XY8ZVNYLrbK6OMVWNNqSBt/InteractiveFinishLibrary_COPY) | GD — UI reference (Maria T, Jacinta Correia) |\n| [SWFT operating model](docs/18-swft-operating-model.md) | How additions, releases, checks, and reporting stay repeatable as the company grows |
 
 **More chapters:** [Local setup](docs/06-local-setup.md) · [Deployment](docs/07-deployment.md) · [Roadmap](docs/10-roadmap-and-status.md)
 

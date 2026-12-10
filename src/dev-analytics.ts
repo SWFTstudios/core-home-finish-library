@@ -9,6 +9,7 @@
  *   POST /api/dev/issues/email              email every open issue now (to ISSUE_ALERT_EMAILS)
  */
 import { checkIssues, type IssueEnv } from "./dev-issues.ts";
+import { listOperationsSnapshots, operationsCsv } from "./operations-report.ts";
 import { hourOf, METER_ROUTE } from "./usage-meter.ts";
 
 type DevEnv = IssueEnv;
@@ -185,6 +186,20 @@ export async function handleDevApi(request: Request, env: DevEnv, url: URL, now 
       // Looking doesn't email: the hourly check does that, so opening the window never repeats an alert.
       return json({ generatedAt: new Date(now).toISOString(), ...(await checkIssues(env, { now, send: "none" })) });
     }
+    if (url.pathname === "/api/dev/operations" || url.pathname === "/api/dev/report.csv") {
+      const days = Number(url.searchParams.get("days") ?? "30");
+      const snapshots = await listOperationsSnapshots(env.DB, days);
+      if (url.pathname.endsWith(".csv")) {
+        return new Response(operationsCsv(snapshots), {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="core-finish-library-operations.csv"',
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+      return json({ generatedAt: new Date(now).toISOString(), days, snapshots });
+    }
     if (url.pathname === "/api/dev/summary") {
       const range = url.searchParams.get("range") ?? "24h";
       if (!Object.hasOwn(RANGES, range)) return json({ error: "range must be 24h, 7d or 30d" }, 400);
@@ -201,6 +216,9 @@ export async function handleDevApi(request: Request, env: DevEnv, url: URL, now 
   } catch (err) {
     if (String(err).includes("no such table: usage_")) {
       return json({ error: "The usage tables are missing. Run: npm run db:migrate:usage" }, 503);
+    }
+    if (String(err).includes("no such table: operations_snapshots")) {
+      return json({ error: "Operations reporting is not set up. Run: npm run db:migrate:operations" }, 503);
     }
     throw err;
   }
