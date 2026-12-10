@@ -1,5 +1,5 @@
 import { detectActiveNav, mountCoreHomeNavbar } from "./components/core-home-navbar.js";
-import { firstName, getMe, setOnboardingComplete } from "./session.js";
+import { firstName, getLearningProgress, getMe, setLearningProgress, setOnboardingComplete } from "./session.js";
 
 const mount = document.getElementById("core-home-navbar-mount");
 if (mount && !mount.dataset.active) {
@@ -33,24 +33,55 @@ function loadTourStyles() {
   document.head.append(link);
 }
 
-/** The Finish Library walkthrough: automatic on first visit, on demand from the account menu. */
+/** Replayable Studio and request learning modules. The first Studio basics module still opens once. */
 async function setUpWalkthrough() {
-  if (!window.location.pathname.startsWith("/studio")) return;
+  const inStudio = window.location.pathname.startsWith("/studio");
+  const inRequest = window.location.pathname.startsWith("/requests/");
+  if (!inStudio && !inRequest) return;
   loadTourStyles();
-  const [{ startTour, finishLibrarySteps }, me] = await Promise.all([import("./onboarding-tour.js"), getMe()]);
+  const [{ startTour, finishLibrarySteps, studioTourModules, requestTourModules }, me] = await Promise.all([
+    import("./onboarding-tour.js"),
+    getMe(),
+  ]);
   if (!me) return;
 
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get("tour");
+  const studioModules = studioTourModules(firstName(me));
+  const requestModules = requestTourModules();
+  const available = inStudio ? studioModules : requestModules;
+  const fullTour = requested === "1" && inStudio;
+  let moduleId = requested && requested !== "1" ? requested : inStudio && !fullTour ? "studio-basics" : null;
+  if (moduleId && !available[moduleId]) moduleId = null;
+  const shouldAutoStart = inStudio && !requested && !me.onboarding_completed_at;
+  if (!requested && !shouldAutoStart) return;
+  if (!fullTour && !moduleId) return;
+
+  if (requested) {
+    params.delete("tour");
+    const qs = params.toString();
+    history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+  }
+
   let running = false;
-  const run = async () => {
+  const run = async (chosen = moduleId) => {
     if (running) return;
     running = true;
-    // Let the wheel and the material tabs render first so the spotlight has something to show.
-    await whenPresent("#wheel-list li");
+    await whenPresent(inStudio ? "#wheel-list li" : "#rf-panel .rf-panel__title");
     await new Promise((r) => setTimeout(r, 400));
-    startTour(finishLibrarySteps(firstName(me)), {
-      onClose: () => {
+    const steps = fullTour ? finishLibrarySteps(firstName(me)) : available[chosen] ?? [];
+    const progress = chosen ? await getLearningProgress().catch(() => null) : null;
+    const previous = progress?.modules?.find((entry) => entry.moduleId === chosen);
+    const startAt = previous?.status === "in_progress" ? previous.currentStep : 0;
+    const canSave = chosen && progress?.available && previous?.status !== "completed";
+    const started = canSave ? setLearningProgress(chosen, "in_progress", startAt).catch(() => {}) : Promise.resolve();
+    startTour(steps, {
+      label: chosen ? `${chosen.replaceAll("-", " ")} learning module` : "Finish Library walkthrough",
+      startAt,
+      onClose: ({ completed, index }) => {
         running = false;
-        if (!me.onboarding_completed_at) {
+        if (canSave) void started.then(() => setLearningProgress(chosen, completed ? "completed" : "in_progress", index)).catch(() => {});
+        if (inStudio && !me.onboarding_completed_at) {
           me.onboarding_completed_at = new Date().toISOString();
           // Closing early counts as seen; Settings has the walkthrough to replay.
           setOnboardingComplete(true).catch(() => {});
@@ -58,16 +89,7 @@ async function setUpWalkthrough() {
       },
     });
   };
-  window.coreHomeStartTour = run;
-
-  const params = new URLSearchParams(window.location.search);
-  const asked = params.has("tour");
-  if (asked) {
-    params.delete("tour");
-    const qs = params.toString();
-    history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
-  }
-  if (asked || !me.onboarding_completed_at) run();
+  run();
 }
 
 setUpWalkthrough().catch((err) => console.warn("Walkthrough unavailable:", err));
