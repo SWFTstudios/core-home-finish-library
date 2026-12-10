@@ -4,11 +4,11 @@
  * produce zeroes so reporting cannot interrupt the Finish Library or its hourly issue check.
  */
 
-export interface SnapshotIssue {
+interface SnapshotIssue {
   severity: "high" | "medium" | "low";
 }
 
-export interface OperationsSnapshot {
+interface OperationsSnapshot {
   hour: string;
   generatedAt: string;
   healthStatus: "healthy" | "attention" | "critical";
