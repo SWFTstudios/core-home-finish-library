@@ -558,17 +558,21 @@ async function createDraft(form) {
   creating = (async () => {
     savedEl.textContent = "Saving…";
     try {
+      const prefill = new URLSearchParams(location.search);
       const body = Object.fromEntries(Object.entries(header).filter(([, v]) => v !== null));
+      if (prefill.get("training") === "1" && typeof body.title === "string" && !body.title.startsWith("[Training]")) {
+        body.title = `[Training] ${body.title}`;
+      }
       const access = $("#rf-access") ? readAccessEditor($("#rf-access")) : undefined;
       const { id } = await api("/requests", { method: "POST", body: { ...body, ...(access ? { access } : {}) } });
       const pendingPeople = state.people ?? [];
       state.id = id;
-      const prefill = new URLSearchParams(location.search);
       history.replaceState(null, "", `/requests/${encodeURIComponent(id)}/edit${location.hash || "#step=program"}`);
       await load(id);
       if (pendingPeople.length) state.people = pendingPeople;
       // Anything typed while the draft was being created.
       const now = readHeader(form);
+      if (prefill.get("training") === "1") now.title = body.title;
       const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== (state.request[k] ?? null)));
       if (Object.keys(changed).length) saver.queue("request", changed);
       if (pendingPeople.length) saver.queue("people", pendingPeople.map(({ email, level }) => ({ email, level })), "replace");
@@ -1904,6 +1908,9 @@ async function start() {
   try {
     if (match) await load(match[1]);
     render();
+    if (!match && new URLSearchParams(location.search).get("training") === "1") {
+      setBanner("Training mode: this creates a private draft labelled [Training]. It will not be sent unless you deliberately submit it.", "success");
+    }
     if (state.id) runCheck();
   } catch (err) {
     panel.replaceChildren(
