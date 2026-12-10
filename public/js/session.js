@@ -70,6 +70,11 @@ export function setOnboardingComplete(completed = true) {
   return call("/api/me/onboarding", { method: "POST", body: { completed } });
 }
 
+/** Replayable learning paths shown in Settings and recorded across devices. */
+export const getLearningProgress = () => call("/api/me/learning");
+export const setLearningProgress = (moduleId, status, currentStep = 0) =>
+  call("/api/me/learning", { method: "PUT", body: { moduleId, status, currentStep } });
+
 export const requestCode = (email) => call("/api/auth/request-code", { method: "POST", body: { email } });
 export const verifyCode = (email, code) => call("/api/auth/verify", { method: "POST", body: { email, code } });
 
