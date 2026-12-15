@@ -9,7 +9,7 @@
  * Production never sets ENVIRONMENT=preview, so none of this changes how production behaves.
  */
 
-export interface PreviewEnv {
+interface PreviewEnv {
   /** "preview" on branch previews (set in the previews block of wrangler.jsonc). Unset in production. */
   ENVIRONMENT?: string;
   /** Comma separated addresses that may receive email on a preview. Empty means no email at all. */
@@ -18,7 +18,7 @@ export interface PreviewEnv {
   PREVIEW_SHOW_CODES?: string;
 }
 
-export function isPreview(env: PreviewEnv): boolean {
+function isPreview(env: PreviewEnv): boolean {
   return env.ENVIRONMENT === "preview";
 }
 
@@ -30,7 +30,7 @@ function previewRecipients(env: PreviewEnv): string[] {
 }
 
 /** A made-up test account: test.something@ or demo.something@ the company domain. */
-export function isTestAccount(email: string, domain: string): boolean {
+function isTestAccount(email: string, domain: string): boolean {
   const [local, host] = email.trim().toLowerCase().split("@");
   return host === domain.toLowerCase() && /^(test|demo)\.[a-z0-9._-]+$/.test(local ?? "");
 }
@@ -43,7 +43,7 @@ export function canShowPreviewCode(env: PreviewEnv, email: string, domain: strin
 type EmailMessage = { to?: unknown } & Record<string, unknown>;
 
 /** Wraps the EMAIL binding so a preview can only email PREVIEW_EMAIL_TO. Other recipients are skipped, not failed. */
-export function guardedEmail(env: PreviewEnv, email: SendEmail): SendEmail {
+function guardedEmail(env: PreviewEnv, email: SendEmail): SendEmail {
   const allowed = new Set(previewRecipients(env));
   return {
     async send(message: EmailMessage) {
