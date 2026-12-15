@@ -53,6 +53,9 @@
     "db:migrate:issues:local": "wrangler d1 execute render-portal-db --local --file=./migrations/014_dev_issues.sql",
     "db:migrate:feedback": "wrangler d1 execute render-portal-db --remote --file=./migrations/016_feedback_notes.sql",
     "db:migrate:feedback:local": "wrangler d1 execute render-portal-db --local --file=./migrations/016_feedback_notes.sql",
+    "db:staging:setup": "bash scripts/setup-staging-db.sh setup",
+    "db:staging:reseed": "bash scripts/setup-staging-db.sh reseed",
+    "preview": "wrangler preview",
     "db:seed:demo-users:local": "wrangler d1 execute render-portal-db --local --file=./scripts/seed-demo-users.sql",
     "fetch:stitch-specs": "node scripts/fetch-stitch-specs.mjs"
   },
@@ -64,7 +67,7 @@
     "sharp": "^0.35.5",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.74.0",
-    "wrangler": "^4.14.0",
+    "wrangler": "^4.173.1",
     "xlsx": "^0.18.5"
   }
 }
