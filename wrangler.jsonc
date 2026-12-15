@@ -17,6 +17,8 @@
     "AUTH_EMAIL_FROM": "Core Home Finish Library <no-reply@core-home-finish-library.swftstudios.com>",
     // The developer issue checker (src/dev-issues.ts) emails new issues here; empty turns emails off.
     "ISSUE_ALERT_EMAILS": "Elombe.Kisala@corehome.com",
+    // Feedback notes from the widget (src/feedback.ts) are emailed here; empty turns the emails off (notes are still saved).
+    "FEEDBACK_EMAILS": "elombe.kisala@corehome.com",
     "APP_ORIGIN": "https://core-home-finish-library.elombe.workers.dev"
   },
   // Hourly issue check (src/dev-issues.ts). Emails only what is new, so most hours send nothing.

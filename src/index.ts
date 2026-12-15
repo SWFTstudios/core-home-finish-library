@@ -2,6 +2,7 @@ import { currentProfile, handleAdminApi, handleAuthApi, handleMeApi, type AuthEn
 import { isDeveloper, isPublicPath, safeNextPath } from "./auth-policy";
 import { handleDevApi } from "./dev-analytics";
 import { checkIssues } from "./dev-issues";
+import { handleFeedbackApi, handleFeedbackReviewApi, withFeedbackWidget } from "./feedback";
 import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
 import { captureOperationsSnapshot, pushReportingWebhook } from "./operations-report";
@@ -19,6 +20,8 @@ interface Env extends AuthEnv {
   USAGE_METER?: string;
   /** Who gets the hourly issue check's emails (comma separated); empty turns them off. */
   ISSUE_ALERT_EMAILS?: string;
+  /** Who gets each feedback note by email (comma separated); empty turns them off. */
+  FEEDBACK_EMAILS?: string;
   /** The app's address, for links in those emails. */
   APP_ORIGIN?: string;
   /** Optional Apps Script webhook that mirrors hourly snapshots into the reporting Sheet. */
@@ -155,7 +158,7 @@ async function respond(request: Request, env: Env, visitor: Visitor): Promise<Re
   // The developer analytics window: to anyone else it doesn't exist.
   if (path === "/dev" || path.startsWith("/dev/")) {
     if (!profile.is_developer) return new Response("Not Found", { status: 404, headers: { "Cache-Control": "no-store" } });
-    if (path === "/dev") return redirect(url, `/dev/${url.search}`);
+    if (path === "/dev" || path === "/dev/feedback") return redirect(url, `${path}/${url.search}`);
   }
 
   // First sign-in: set up the profile before anything else.
@@ -198,14 +201,15 @@ async function respond(request: Request, env: Env, visitor: Visitor): Promise<Re
     const shell = await env.STATIC_ASSETS.fetch(new Request(new URL(requestPage, url.origin), request));
     const out = new Response(shell.body, shell);
     out.headers.set("Cache-Control", "private, no-store");
-    return out;
+    return withFeedbackWidget(out);
   }
 
   const res = await env.STATIC_ASSETS.fetch(assetRequestForPath(request, path));
   // Signed-in pages must not be cached by shared caches.
   const out = new Response(res.body, res);
   out.headers.set("Cache-Control", "private, no-store");
-  return out;
+  // Every signed-in page gets the feedback widget.
+  return withFeedbackWidget(out);
 }
 
 async function handleApi(
@@ -240,9 +244,14 @@ async function handleApi(
   if (!profile) {
     return Response.json({ error: "Sign in required" }, { status: 401, headers: JSON_HEADERS });
   }
+  if (url.pathname === "/api/feedback") {
+    return (await handleFeedbackApi(request, env as Env & { DB: D1Database }, url, profile)) ??
+      Response.json({ error: "Not found" }, { status: 404, headers: JSON_HEADERS });
+  }
   if (url.pathname.startsWith("/api/dev/")) {
     if (!profile.is_developer) return Response.json({ error: "Not found" }, { status: 404, headers: JSON_HEADERS });
-    return handleDevApi(request, env as Env & { DB: D1Database }, url);
+    return (await handleFeedbackReviewApi(request, env as Env & { DB: D1Database }, url)) ??
+      handleDevApi(request, env as Env & { DB: D1Database }, url);
   }
   if (url.pathname === "/api/me/request-access") {
     return (await handleRequestsApi(request, env as Env & { DB: D1Database }, url, profile)) ??
