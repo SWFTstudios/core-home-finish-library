@@ -1,0 +1,15 @@
+/* The feedback review list (/dev/feedback/). Builds on dev-analytics.css. */
+.fbr-note { display: flex; flex-direction: column; gap: 10px; }
+.fbr-note.is-picked { outline: 2px solid var(--lumina-accent); }
+.fbr-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: baseline; }
+.fbr-head h2 { margin: 0; font-size: 19px; }
+.fbr-meta { margin: 0; font-size: 12px; color: var(--lumina-on-surface-variant); }
+.fbr-kind { display: inline-block; padding: 1px 9px; margin-right: 6px; border: 1px solid var(--lumina-outline-variant); border-radius: 999px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.fbr-details { margin: 0; white-space: pre-wrap; }
+.fbr-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.fbr-files a { display: block; }
+.fbr-files img { display: block; max-width: 240px; max-height: 160px; border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-md); }
+.fbr-review { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.fbr-review select, .fbr-review textarea { font: inherit; color: inherit; background: var(--lumina-surface); border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-md); padding: 6px 8px; }
+.fbr-review textarea { flex: 1; min-width: 220px; min-height: 36px; resize: vertical; }
+.dev-note code { font-family: var(--lumina-font-mono); font-size: 12px; }

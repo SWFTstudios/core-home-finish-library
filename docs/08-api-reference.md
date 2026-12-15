@@ -289,6 +289,12 @@ Once a request is submitted, edits still save to the one shared request straight
 
 ---
 
+### Feedback notes
+
+`POST /api/feedback` (any signed-in person) takes a multipart form: `title`, `details`, `kind` (`bug`, `idea`, `confusing`, `other`), `page_path`, `page_title`, `viewport` and up to 6 `files` (PNG, JPG or WebP, 10 MB each). It saves the note, files the images in R2 under `reviews/feedback/` and emails `FEEDBACK_EMAILS`. Answers **201** `{ ok, id, files, emailed }`; **400** for a missing title, **413** / **415** for a file that is too large or not an image, **429** after 20 notes in an hour.
+
+For developers only (404 for everyone else): `GET /api/dev/feedback?status=&page=` lists notes with their files and counts by status, `PATCH /api/dev/feedback/:id` sets `status` (`new`, `reviewed`, `planned`, `done`, `wontfix`) and `review_note`, and `GET /api/dev/feedback/files/:id` serves one attached file. See [Feedback notes](19-feedback-notes.md).
+
 ### Folders
 
 `/api/folders` ([`src/folders.ts`](../src/folders.ts)) holds each person's saved configurator looks (material, body finish, logo finish, graphic). Folders are private to their owner; anyone else's folder answers 404.

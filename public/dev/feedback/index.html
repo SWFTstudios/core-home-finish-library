@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-lumina-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Feedback notes | Core Home Finish Library</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/webflow/favicon-32.png" />
+    <link rel="stylesheet" href="/css/lumina-finish.css" />
+    <link rel="stylesheet" href="/css/dev-analytics.css" />
+    <link rel="stylesheet" href="/css/dev-feedback.css" />
+  </head>
+  <body class="dev-body">
+    <header class="dev-top">
+      <div>
+        <p class="dev-eyebrow">Finish Library · Developer</p>
+        <h1>Feedback notes</h1>
+        <p class="dev-note">What people wrote from the Feedback button, newest first. Screenshots are filed in storage under <code>reviews/feedback/</code>. <a href="/dev/">Platform data usage</a></p>
+      </div>
+      <div class="dev-controls">
+        <div class="dev-seg" role="group" aria-label="Status" id="status"></div>
+        <label class="dev-select"><span class="dev-sr">Page</span><select id="page"><option value="">All pages</option></select></label>
+        <button type="button" class="dev-btn" id="refresh">Refresh</button>
+      </div>
+    </header>
+    <p class="dev-status" id="state" role="status">Loading…</p>
+    <main class="dev-main" id="notes"></main>
+    <script type="module" src="/js/dev-feedback.js"></script>
+  </body>
+</html>

@@ -16,6 +16,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWLIST = {
   // Pure rules and constants that the app uses in their own file and the tests check directly.
   "public/js/dashboard-stats.js#addBusinessDays": "tested directly in test/dashboard-stats.test.mjs",
+  "public/js/feedback.js#IMAGE_TYPES": "tested directly in test/feedback-widget.test.mjs",
+  "public/js/feedback.js#MAX_FILES": "tested directly in test/feedback-widget.test.mjs",
+  "public/js/feedback.js#MAX_FILE_BYTES": "tested directly in test/feedback-widget.test.mjs",
+  "public/js/feedback.js#acceptFiles": "tested directly in test/feedback-widget.test.mjs",
+  "public/js/feedback.js#nameFor": "tested directly in test/feedback-widget.test.mjs",
+  "src/feedback.ts#cleanNote": "tested directly in test/feedback.test.ts",
+  "src/feedback.ts#cleanPagePath": "tested directly in test/feedback.test.ts",
+  "src/feedback.ts#noteEmail": "tested directly in test/feedback.test.ts",
   "public/js/finish-albedo.js#delightStrip": "tested directly in test/finish-albedo.test.mjs",
   "public/js/finish-wheel.js#FOCUS_DEG": "tested directly in test/finish-wheel.test.mjs",
   "public/js/finish-wheel.js#MIN_SWATCH": "tested directly in test/finish-wheel.test.mjs",

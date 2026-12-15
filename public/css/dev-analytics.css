@@ -7,6 +7,7 @@
 .dev-seg { display: flex; border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-md); overflow: hidden; }
 .dev-body button, .dev-body select { font: inherit; color: inherit; }
 .dev-seg button, .dev-btn, .dev-select select { background: var(--lumina-surface-container-lowest); border: 0; padding: 7px 12px; cursor: pointer; }
+a.dev-btn { display: inline-block; text-decoration: none; color: inherit; }
 .dev-btn, .dev-select select { border: 1px solid var(--lumina-outline-variant); border-radius: var(--lumina-radius-md); }
 .dev-seg button[aria-pressed="true"] { background: var(--lumina-action); color: var(--lumina-on-action); }
 .dev-body :focus-visible { outline: 2px solid var(--lumina-accent); outline-offset: 2px; }
