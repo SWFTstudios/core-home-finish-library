@@ -74,7 +74,7 @@ async function sendCode(email) {
   currentEmail = email;
   $("code-email").textContent = email;
   devCode.hidden = !data.devCode;
-  if (data.devCode) devCode.textContent = `Local development: your code is ${data.devCode}`;
+  if (data.devCode) devCode.textContent = `Test sign-in (no email is sent here): your code is ${data.devCode}`;
   codeInput.value = "";
   setError(codeInput, codeError, "");
   showStep("code");

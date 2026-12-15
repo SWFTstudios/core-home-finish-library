@@ -1,0 +1,13 @@
+{
+  // Used ONLY to run SQL against the test (staging) database: `npm run db:staging:setup`.
+  // It names the test database and nothing else, so these commands can never touch production data.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "core-home-finish-library",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "render-portal-db-staging",
+      "database_id": "56214478-0b3d-4e33-bb38-b7fad483e994"
+    }
+  ]
+}

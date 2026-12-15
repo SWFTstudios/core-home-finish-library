@@ -3,6 +3,7 @@
  * and a correct code starts a 30-day session held in an HttpOnly cookie. Profiles are created
  * on first sign-in; the person fills in their name and team on /welcome/.
  */
+import { canShowPreviewCode } from "./preview.ts";
 import {
   CODE_MAX_ATTEMPTS,
   CODE_MAX_PER_HOUR,
@@ -37,6 +38,9 @@ export interface AuthEnv {
   ALLOWED_EMAIL_DOMAIN?: string;
   /** "1" in .dev.vars: return the code in the response on localhost instead of emailing it. */
   DEV_SHOW_CODES?: string;
+  /** Branch previews only (see src/preview.ts). */
+  ENVIRONMENT?: string;
+  PREVIEW_SHOW_CODES?: string;
 }
 
 export interface SessionProfile {
@@ -164,6 +168,10 @@ async function requestCode(request: Request, env: AuthEnv & { DB: D1Database }, 
     // Local development only (localhost + DEV_SHOW_CODES=1): no email is sent, so the code is shown here and in the response.
     // eslint-disable-next-line no-console
     console.log(`[auth] sign-in code for ${email}: ${code}`);
+    return json({ ok: true, email, devCode: code });
+  }
+  if (canShowPreviewCode(env, email, domain)) {
+    // Branch previews only: test accounts have no mailbox, so the code is shown on the sign-in page.
     return json({ ok: true, email, devCode: code });
   }
   if (!env.EMAIL || !env.AUTH_EMAIL_FROM) {

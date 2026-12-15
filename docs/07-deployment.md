@@ -17,6 +17,7 @@
 | Database | D1 `render-portal-db` (binding `DB`) |
 | Files (request uploads, thumbnails, PDFs inputs) | R2 `render-portal-files` (binding `RENDERS`) |
 | Sign-in email | Cloudflare Email Service (binding `EMAIL`) |
+| Branch previews | Test database `render-portal-db-staging` and bucket `render-portal-files-staging`; see [20 — Preview environment](20-preview-environment.md) |
 | Live URL | <https://core-home-finish-library.elombe.workers.dev> |
 
 > **History:** an earlier phase hosted a static copy on Cloudflare Pages (`core-home-finish-library.pages.dev`). It was retired in December 2026; see [phased-deployment.md](phased-deployment.md). If that Pages project still exists in the Cloudflare dashboard, delete it.

@@ -19,7 +19,8 @@
     "ISSUE_ALERT_EMAILS": "Elombe.Kisala@corehome.com",
     // Feedback notes from the widget (src/feedback.ts) are emailed here; empty turns the emails off (notes are still saved).
     "FEEDBACK_EMAILS": "elombe.kisala@corehome.com",
-    "APP_ORIGIN": "https://core-home-finish-library.elombe.workers.dev"
+    "APP_ORIGIN": "https://core-home-finish-library.elombe.workers.dev",
+    "ENVIRONMENT": "production"
   },
   // Hourly issue check (src/dev-issues.ts). Emails only what is new, so most hours send nothing.
   "triggers": { "crons": ["0 * * * *"] },
@@ -38,5 +39,40 @@
       "binding": "RENDERS",
       "bucket_name": "render-portal-files"
     }
-  ]
+  ],
+  // Branch previews (npx wrangler preview, or Workers Builds on a non-production branch). A Preview does NOT inherit
+  // the settings above, so everything it needs is repeated here, pointed at the TEST database and bucket.
+  // Never put a production database_id or bucket_name in this block. Setup and rules: docs/20-preview-environment.md
+  "previews": {
+    "vars": {
+      "ENVIRONMENT": "preview",
+      "ALLOWED_EMAIL_DOMAIN": "corehome.com",
+      // Test developers and the project owner can open /dev/ on a preview.
+      "DEVELOPER_EMAILS": "elombe.kisala@corehome.com,test.developer@corehome.com",
+      "AUTH_EMAIL_FROM": "Core Home Finish Library <no-reply@core-home-finish-library.swftstudios.com>",
+      // Previews email ONLY the addresses in PREVIEW_EMAIL_TO (src/preview.ts); everyone else is skipped.
+      "PREVIEW_EMAIL_TO": "elombe.kisala@corehome.com",
+      // Test accounts (test.* and demo.*) see their sign-in code on the page instead of an email.
+      "PREVIEW_SHOW_CODES": "1",
+      // Notes from the widget on a preview go to the owner only. Issue alert emails are off on previews.
+      "FEEDBACK_EMAILS": "elombe.kisala@corehome.com",
+      "ISSUE_ALERT_EMAILS": ""
+    },
+    "send_email": [
+      { "name": "EMAIL", "allowed_sender_addresses": ["no-reply@core-home-finish-library.swftstudios.com"] }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "render-portal-db-staging",
+        "database_id": "56214478-0b3d-4e33-bb38-b7fad483e994"
+      }
+    ],
+    "r2_buckets": [
+      {
+        "binding": "RENDERS",
+        "bucket_name": "render-portal-files-staging"
+      }
+    ]
+  }
 }
