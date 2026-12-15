@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canShowPreviewCode, guardedEmail, isTestAccount, withPreviewGuards } from "../src/preview.ts";
+import { canShowPreviewCode, withPreviewGuards } from "../src/preview.ts";
+
+const guardedEmail = (env: Parameters<typeof withPreviewGuards>[0], email: SendEmail) =>
+  withPreviewGuards({ ...env, EMAIL: email }).EMAIL!;
 
 const PREVIEW = { ENVIRONMENT: "preview", PREVIEW_EMAIL_TO: "Owner@corehome.com", PREVIEW_SHOW_CODES: "1" };
 
@@ -10,11 +13,12 @@ function fakeEmail() {
 }
 
 test("test accounts are test.* and demo.* at the company domain only", () => {
-  assert.equal(isTestAccount("test.admin@corehome.com", "corehome.com"), true);
-  assert.equal(isTestAccount("Demo.PD1@corehome.com", "corehome.com"), true);
-  assert.equal(isTestAccount("maria.tovar@corehome.com", "corehome.com"), false);
-  assert.equal(isTestAccount("test.admin@corehome.com.evil.io", "corehome.com"), false);
-  assert.equal(isTestAccount("test@corehome.com", "corehome.com"), false);
+  const shown = (email: string) => canShowPreviewCode(PREVIEW, email, "corehome.com");
+  assert.equal(shown("test.admin@corehome.com"), true);
+  assert.equal(shown("Demo.PD1@corehome.com"), true);
+  assert.equal(shown("maria.tovar@corehome.com"), false);
+  assert.equal(shown("test.admin@corehome.com.evil.io"), false);
+  assert.equal(shown("test@corehome.com"), false);
 });
 
 test("sign-in codes are shown only on a preview that turns it on, only for test accounts", () => {
