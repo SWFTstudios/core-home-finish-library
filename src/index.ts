@@ -6,6 +6,7 @@ import { handleFeedbackApi, handleFeedbackReviewApi, withFeedbackWidget } from "
 import { handleFoldersApi } from "./folders";
 import { handleModelsApi } from "./models";
 import { captureOperationsSnapshot, pushReportingWebhook } from "./operations-report";
+import { withPreviewGuards } from "./preview";
 import { handleRequestsApi } from "./requests";
 import { meterRequest, type Visitor } from "./usage-meter";
 
@@ -16,6 +17,12 @@ interface Env extends AuthEnv {
   STATIC_ASSETS: Fetcher;
   /** Who may open the developer analytics window (comma separated emails). */
   DEVELOPER_EMAILS?: string;
+  /** "preview" on branch previews (src/preview.ts). */
+  ENVIRONMENT?: string;
+  /** Previews only: the only addresses that get email. */
+  PREVIEW_EMAIL_TO?: string;
+  /** Previews only: "1" shows test accounts their sign-in code instead of emailing it. */
+  PREVIEW_SHOW_CODES?: string;
   /** "off" stops usage metering. */
   USAGE_METER?: string;
   /** Who gets the hourly issue check's emails (comma separated); empty turns them off. */
@@ -88,7 +95,8 @@ function unavailable(message: string): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, rawEnv: Env, ctx?: ExecutionContext): Promise<Response> {
+    const env = withPreviewGuards(rawEnv);
     return meterRequest(request, env, ctx, (metered, visitor) => respond(request, metered, visitor));
   },
 
