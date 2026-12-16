@@ -8,7 +8,7 @@
 
 ## What people see
 
-- A gold **Feedback** tab on the left edge of every signed-in page, halfway down, clear of the Studio panels and status bar (icon only on a narrow screen, hidden when printing).
+- A gold **Feedback** tab on the left edge of every signed-in page, halfway down, clear of the Studio panels and status bar. It never animates. Hover it and click the small – to minimize it to a quiet icon at the edge (remembered on that device); "Make the tab bigger again" in the note form restores it. Icon only on a narrow screen, hidden when printing.
 - The note form: a type (Idea, Something's broken, Confusing, Other), a title, details, and screenshots.
 - Screenshots can be **pasted** (Ctrl+V / Cmd+V while the note is open), **dragged and dropped** onto the note, or **chosen** from a file picker. PNG, JPG or WebP, up to 6 images of 10 MB each.
 - The page the person was on, its title and the window size are added automatically.
