@@ -8,7 +8,7 @@
 
 ## What people see
 
-- A **Feedback** button at the bottom right of every signed-in page (it shrinks to an icon on a narrow screen and hides when printing).
+- A gold **Feedback** tab on the left edge of every signed-in page, halfway down, clear of the Studio panels and status bar (icon only on a narrow screen, hidden when printing).
 - The note form: a type (Idea, Something's broken, Confusing, Other), a title, details, and screenshots.
 - Screenshots can be **pasted** (Ctrl+V / Cmd+V while the note is open), **dragged and dropped** onto the note, or **chosen** from a file picker. PNG, JPG or WebP, up to 6 images of 10 MB each.
 - The page the person was on, its title and the window size are added automatically.
