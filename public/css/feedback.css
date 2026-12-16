@@ -1,11 +1,16 @@
 /* The feedback widget (js/feedback.js). Falls back to neutral colors if a page lacks the Lumina tokens. */
-.fb-root { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; font-family: var(--lumina-font-body, system-ui, sans-serif); font-size: 14px; color: var(--lumina-on-surface, #1d1b18); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.fb-root { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 2147483000; font-family: var(--lumina-font-body, system-ui, sans-serif); font-size: 14px; color: var(--lumina-on-surface, #1d1b18); display: flex; flex-direction: row; align-items: center; gap: 10px; pointer-events: none; }
+.fb-root > * { pointer-events: auto; }
 .fb-root *, .fb-root *::before, .fb-root *::after { box-sizing: border-box; }
 .fb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
-.fb-toggle { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 1px solid var(--lumina-outline-variant, #d8d1c4); border-radius: 999px; background: var(--lumina-surface-container-lowest, #fcfbf8); color: inherit; font: inherit; cursor: pointer; box-shadow: 0 2px 10px rgb(0 0 0 / 18%); }
-.fb-toggle:hover { background: var(--lumina-surface-container, #e8e3d9); }
-.fb-toggle[aria-expanded="true"] { background: var(--lumina-action, #1d1b18); color: var(--lumina-on-action, #fcfbf8); }
-.fb-panel { width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow: auto; background: var(--lumina-surface-container-lowest, #fcfbf8); border: 1px solid var(--lumina-outline-variant, #d8d1c4); border-radius: var(--lumina-radius-xl, 10px); box-shadow: 0 12px 40px rgb(0 0 0 / 28%); }
+.fb-toggle { order: -1; display: inline-flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 11px; border: 0; border-radius: 0 12px 12px 0; background: var(--lumina-accent, #b1872d); color: #1d1b18; font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; box-shadow: 0 4px 18px rgb(0 0 0 / 35%); animation: fb-nudge 1.6s ease-out 1.2s 2; }
+.fb-toggle span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.fb-toggle svg { width: 24px; height: 24px; }
+@keyframes fb-nudge { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(10px); } 60% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .fb-toggle { animation: none; } }
+.fb-toggle:hover { filter: brightness(1.08); padding-right: 15px; }
+.fb-toggle[aria-expanded="true"] { background: var(--lumina-action, #1d1b18); color: var(--lumina-on-action, #fcfbf8); animation: none; }
+.fb-panel { width: min(380px, calc(100vw - 72px)); max-height: calc(100vh - 40px); overflow: auto; background: var(--lumina-surface-container-lowest, #fcfbf8); border: 1px solid var(--lumina-outline-variant, #d8d1c4); border-radius: var(--lumina-radius-xl, 10px); box-shadow: 0 12px 40px rgb(0 0 0 / 28%); }
 .fb-panel[hidden] { display: none; }
 .fb-panel.is-dragging { outline: 2px dashed var(--lumina-accent, #86651f); outline-offset: -6px; }
 .fb-head { display: flex; justify-content: space-between; gap: 12px; padding: 14px 16px 6px; }
@@ -36,6 +41,5 @@
 .fb-actions { display: flex; justify-content: flex-end; }
 .fb-send { padding: 9px 18px; font: inherit; border: 0; border-radius: var(--lumina-radius-md, 4px); background: var(--lumina-action, #1d1b18); color: var(--lumina-on-action, #fcfbf8); cursor: pointer; }
 .fb-send:disabled { opacity: 0.6; cursor: default; }
-@media (max-width: 520px) { .fb-toggle span { display: none; } .fb-toggle { width: 40px; padding: 0; justify-content: center; } }
+@media (max-width: 520px) { .fb-toggle span { display: none; } .fb-toggle { padding: 12px 9px; } }
 @media print { .fb-root { display: none; } }
-.studio-body .fb-root { bottom: 44px; } /* clear of the Studio status bar */
