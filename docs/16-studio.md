@@ -133,6 +133,32 @@ A new Studio opens with the four Core Home hero products side by side (S. Steel 
 
 ---
 
+## Studio Academy (learn by playing)
+
+**Academy** in the Studio header (or the profile menu, or Settings › Learning center) opens a card at the top left of the viewport. Each lesson is a handful of **missions** you do for real in the Studio: the card names one action, puts an orange ring on the control to use, and moves on by itself when the Studio shows it happened (no "Next" button). **Show a hint** explains how; **Skip** moves on. The card can be dragged by its title bar or minimised.
+
+Every lesson starts from the same bench (its `prepare`: shading, view, tab, lens, lighting) and ends with a timed **speed round**: random tasks from the lesson, no spotlight, against a par time. Within par and without hints earns three stars ("Fluent"); hints cost a star. Missions and stars give XP and a rank (Newcomer, Operator, Technician, Studio pro).
+
+| Lesson | Missions | Speed round |
+|--------|----------|-------------|
+| Fly the camera | Orbit (drag), pan (right-drag), zoom (scroll), select (click), frame (double-click / F), snap to a view (1 / 3 / 7 / gizmo) | Match the shot: three named views |
+| Shading and the renderer | Solid, Material, Rendered, fewer samples, let it clean up, bounces, AgX view transform, exposure, F12 render dialog | Look-dev dash: five settings |
+| Camera and lenses | Camera tab, 85 mm, 35 mm or wider, depth of field, f/2 or lower, focus on a part | Lens match: three focal lengths ±3 mm |
+| World and lighting | World tab, another HDRI, rotate 45°, brighter, moodier, transparent background, floor off | Light the shot: HDRI, strength or rotation briefs |
+| Move, turn and size | Select, Move (G) gizmo, Rotate (R), Scale (S), Object tab, type a location, rename | Park it: exact location, rotation or scale |
+| Finishes and materials | Select a part, Material tab, a Core Home finish, glass preset, roughness, Rendered | Finish match: mirror, matte, see-through, raw metal |
+| Snapshots and render reports | Material tab, a finish on the wheel, a logo application, three-quarter view, Snapshot | Shot list; then the last step, **Create render request** |
+
+**Practice is safe.** While a lesson runs, the page carries `data-academy`, and **Create render request** adds `training=1`, so it opens a private `[Training]` draft (see the request learning modules); nothing is sent to ID.
+
+Progress is kept in the browser (`studioAcademy:v1`: missions, best time, stars) and sent to `/api/me/learning` as modules `academy-viewport`, `academy-render`, `academy-camera`, `academy-world`, `academy-object`, `academy-material` and `academy-report`, so the Settings learning center shows it on every device. A lesson finished while the page navigates away is sent on the next visit.
+
+`?academy=1` opens the lesson list; `?academy=<lesson id>` starts a lesson.
+
+**Adding a lesson or mission.** Lessons live in [`public/js/studio/studio-academy-model.js`](../public/js/studio/studio-academy-model.js): a mission is a task, a hint, a CSS selector to ring and a `done(probe, base)` rule over a plain snapshot of the Studio (camera, world, render settings, selection, open dialogs and counted clicks; the probe is built in [`public/js/studio/studio-academy.js`](../public/js/studio/studio-academy.js)). Add the lesson id to `LEARNING_MODULES` in [`src/auth.ts`](../src/auth.ts) and a card to Settings. [`test/studio-academy-model.test.mjs`](../test/studio-academy-model.test.mjs) checks that no mission or speed round is already done when its lesson starts.
+
+---
+
 ## Code
 
 | File | What |
@@ -142,6 +168,7 @@ A new Studio opens with the four Core Home hero products side by side (S. Steel 
 | [`public/js/studio/studio-import.js`](../public/js/studio/studio-import.js) | Loaders, multi-file glTF, units and up axis |
 | [`public/js/studio/studio-finishes.js`](../public/js/studio/studio-finishes.js) | Catalog finishes on any mesh, wrap-around UVs, surface overrides, saved part state |
 | [`public/js/studio/studio-app.js`](../public/js/studio/studio-app.js) | Header, outliner, properties, library, shortcuts |
+| [`public/js/studio/studio-academy.js`](../public/js/studio/studio-academy.js), [`public/js/studio/studio-academy-model.js`](../public/js/studio/studio-academy-model.js) | Studio Academy: the lesson card and the lessons and rules |
 | [`src/models.ts`](../src/models.ts), [`src/model-files.ts`](../src/model-files.ts) | Model library API and upload rules; tests in [`test/model-routes.test.ts`](../test/model-routes.test.ts) and [`test/model-files.test.ts`](../test/model-files.test.ts) |
 
 Vendored libraries (no build step, loaded through the page's import map): Three.js r180 loaders, decoders (Draco, Basis/KTX2, Meshopt), exporters and post-processing in `public/vendor/three-0.180.0/`; `public/vendor/three-gpu-pathtracer-0.0.24/` and `public/vendor/three-mesh-bvh-0.9.1/` (MIT).

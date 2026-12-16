@@ -1145,4 +1145,35 @@ async function start() {
   updateStats();
   setInterval(updateStats, 1500);
 }
-start();
+// ------------------------------------------------------------------ Studio Academy
+/** The hooks the academy (studio-academy.js, loaded on first use) needs to set up and watch the Studio. */
+const academyContext = {
+  studio,
+  state,
+  setTab: (tab) => {
+    state.tab = tab;
+    renderPanel();
+  },
+  setShading,
+  setTool,
+  setRender: (patch) => {
+    Object.assign(state.render, patch);
+    studio.setRenderSettings(patch);
+  },
+  rerender: renderPanel,
+};
+let academyModule = null;
+async function openAcademy(lessonId) {
+  try {
+    academyModule ??= await import("./studio-academy.js");
+    academyModule.openAcademy(academyContext, lessonId);
+  } catch (err) {
+    message(`The Academy couldn't open: ${err.message}`, { error: true });
+  }
+}
+$("#academy-open").addEventListener("click", () => openAcademy());
+
+start().then(() => {
+  const lesson = new URLSearchParams(location.search).get("academy");
+  if (lesson) openAcademy(lesson === "1" ? undefined : lesson);
+});

@@ -53,7 +53,8 @@ async function setUpWalkthrough() {
   const fullTour = requested === "1" && inStudio;
   let moduleId = requested && requested !== "1" ? requested : inStudio && !fullTour ? "studio-basics" : null;
   if (moduleId && !available[moduleId]) moduleId = null;
-  const shouldAutoStart = inStudio && !requested && !me.onboarding_completed_at;
+  // The Studio Academy (?academy=) is its own guide: don't stack the walkthrough on top of it.
+  const shouldAutoStart = inStudio && !requested && !me.onboarding_completed_at && !params.get("academy");
   if (!requested && !shouldAutoStart) return;
   if (!fullTour && !moduleId) return;
 

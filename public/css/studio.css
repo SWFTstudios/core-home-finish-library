@@ -1525,3 +1525,341 @@ input[type="color"].studio-input {
     calc(100% - var(--wheel-focus-x) - var(--wheel-r) * 0.19 - 40px)
   );
 }
+
+/* ------------------------------------------------------------------ Academy (studio-academy.js) */
+.studio-academy-btn span {
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .studio-academy-btn span {
+    display: none;
+  }
+}
+
+.academy {
+  position: absolute;
+  z-index: 40;
+  left: 12px;
+  top: 52px;
+  width: min(312px, calc(100% - 24px));
+  max-height: calc(100% - 72px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid var(--studio-line);
+  background: color-mix(in srgb, var(--studio-pane) 96%, transparent);
+  color: var(--lumina-on-surface);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 34%);
+  backdrop-filter: blur(10px);
+  font-size: 13px;
+}
+
+.academy[hidden] {
+  display: none;
+}
+
+.academy-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--studio-line);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.academy-brand {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.academy-brand-mark {
+  color: var(--studio-select);
+}
+
+.academy-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--studio-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.academy-icon-btn:hover {
+  background: var(--studio-field);
+  color: var(--lumina-on-surface);
+}
+
+.academy.is-collapsed .academy-body {
+  display: none;
+}
+
+.academy.is-collapsed .academy-head {
+  border-bottom: 0;
+}
+
+.academy-body {
+  position: relative;
+  padding: 12px;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+}
+
+.academy-body.is-cheering > :not(.academy-cheer) {
+  opacity: 0.25;
+  transition: opacity 0.15s;
+}
+
+.academy-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+
+.academy p {
+  margin: 0;
+}
+
+.academy-lede,
+.academy-par,
+.academy-hint {
+  color: var(--studio-muted);
+  line-height: 1.45;
+}
+
+.academy-hint {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--studio-field);
+  border-left: 3px solid var(--studio-select);
+}
+
+.academy-rank {
+  display: grid;
+  gap: 2px;
+}
+
+.academy-rank b {
+  font-size: 15px;
+}
+
+.academy-rank span {
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+
+.academy-lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.academy-lesson {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid var(--studio-line);
+  background: var(--studio-field);
+  color: inherit;
+  cursor: pointer;
+}
+
+.academy-lesson:hover,
+.academy-lesson:focus-visible {
+  border-color: var(--studio-accent);
+}
+
+.academy-lesson[data-status="done"] {
+  border-color: color-mix(in srgb, var(--studio-select) 55%, var(--studio-line));
+}
+
+.academy-lesson-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--studio-accent) 18%, transparent);
+  font-size: 15px;
+}
+
+.academy-lesson-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.academy-lesson-text small,
+.academy-lesson-meta {
+  color: var(--studio-muted);
+  font-size: 11.5px;
+}
+
+.academy-stars {
+  color: var(--studio-select);
+  letter-spacing: 1px;
+}
+
+.academy-stars-off {
+  color: var(--studio-line);
+}
+
+.academy-result-stars {
+  font-size: 30px;
+  text-align: center;
+}
+
+.academy-crumb {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+
+.academy-pips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.academy-pips li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--studio-line);
+}
+
+.academy-pips .is-done {
+  background: var(--studio-select);
+}
+
+.academy-pips .is-now {
+  background: var(--studio-accent);
+}
+
+.academy-step {
+  color: var(--studio-muted);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.academy-task {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.academy-clock {
+  font-family: var(--lumina-font-mono);
+  font-size: 30px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.academy-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.academy-link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--studio-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.academy-link:hover {
+  text-decoration: underline;
+}
+
+.academy-btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 0;
+  background: var(--studio-accent);
+  color: var(--lumina-on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.academy-cheer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--studio-select);
+  animation: academy-pop 0.5s ease-out;
+}
+
+@keyframes academy-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* The control a mission points at. */
+.academy-pulse {
+  outline: 2px solid var(--studio-select);
+  outline-offset: 2px;
+  animation: academy-ring 1.4s ease-in-out infinite;
+}
+
+#studio-viewport.academy-pulse {
+  outline-offset: -3px;
+  animation: none;
+  outline-style: dashed;
+  outline-color: color-mix(in srgb, var(--studio-select) 60%, transparent);
+}
+
+@keyframes academy-ring {
+  50% {
+    outline-offset: 5px;
+    outline-color: color-mix(in srgb, var(--studio-select) 35%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .academy-pulse,
+  .academy-cheer {
+    animation: none;
+  }
+}
