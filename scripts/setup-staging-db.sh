@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build or refresh the TEST database used by branch previews (render-portal-db-staging).
 #
-#   npm run db:staging:setup    first time: schema, migrations 004-016, catalog seed, test accounts
+#   npm run db:staging:setup    first time: schema, migrations 004-017, catalog seed, test accounts
 #   npm run db:staging:reseed   later: reload only the catalog seed and the test accounts
 #
 # Safety: every command goes through wrangler.staging-db.jsonc, which names only the staging database,
@@ -27,7 +27,7 @@ if [ "$mode" = "setup" ]; then
   run_file schema.sql
   for f in migrations/004_*.sql migrations/005_*.sql migrations/006_*.sql migrations/007_*.sql migrations/008_*.sql \
            migrations/009_*.sql migrations/010_*.sql migrations/011_*.sql migrations/012_*.sql migrations/013_*.sql \
-           migrations/014_*.sql migrations/015_*.sql migrations/016_*.sql; do
+           migrations/014_*.sql migrations/015_*.sql migrations/016_*.sql migrations/017_*.sql; do
     echo "Applying $f"
     run_file "$f"
   done

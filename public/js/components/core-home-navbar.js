@@ -2,6 +2,7 @@
  * CoreHomeNavbar — shared top navigation for all Render Portal pages.
  * Mount once via <div id="core-home-navbar-mount" data-active="library" data-variant="hud">
  */
+import { applyAppearance, loadAppearance, syncAppearanceFromProfile } from "../theme-prefs.js";
 import { iconSvg } from "../icons.js";
 import { firstName, getMe, initials, signOut } from "../session.js";
 const COMPONENT_NAME = "CoreHomeNavbar";
@@ -53,7 +54,7 @@ export function getStoredTheme() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export function setLuminaTheme(mode) {
+function setLuminaTheme(mode) {
   if (mode !== "light" && mode !== "dark") return;
   document.documentElement.dataset.luminaTheme = mode;
   localStorage.setItem(STORAGE_THEME, mode);
@@ -65,8 +66,21 @@ export function setLuminaTheme(mode) {
 function bindThemeToggle() {
   document.getElementById("core-home-theme-light")?.addEventListener("click", () => setLuminaTheme("light"));
   document.getElementById("core-home-theme-dark")?.addEventListener("click", () => setLuminaTheme("dark"));
-  setLuminaTheme(getStoredTheme());
+  const appearance = loadAppearance();
+  if (appearance.preset) applyAppearance(appearance);
+  else {
+    setLuminaTheme(getStoredTheme());
+    applyAppearance(appearance);
+  }
+  syncAppearanceFromProfile();
 }
+
+/** Keep the light/dark switch in step when a theme preset changes the mode. */
+if (typeof document !== "undefined") document.addEventListener("lumina-theme-change", (event) => {
+  const mode = event.detail?.mode;
+  document.getElementById("core-home-theme-light")?.setAttribute("aria-pressed", mode === "light");
+  document.getElementById("core-home-theme-dark")?.setAttribute("aria-pressed", mode === "dark");
+});
 
 function navLinkClass(id, active) {
   return `core-home-navbar__link${id === active ? " is-active" : ""}`;
