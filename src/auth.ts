@@ -338,6 +338,13 @@ const LEARNING_MODULES = new Set([
   "request-edit",
   "review-handoff",
   "operations",
+  "academy-viewport",
+  "academy-render",
+  "academy-camera",
+  "academy-world",
+  "academy-object",
+  "academy-material",
+  "academy-report",
 ]);
 
 /** /api/me — the signed-in person's own profile, onboarding and learning state. */

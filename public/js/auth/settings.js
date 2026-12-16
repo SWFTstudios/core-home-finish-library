@@ -44,7 +44,7 @@ async function renderLearningProgress() {
       card.querySelector("[data-progress]").textContent =
         status === "completed" ? "Completed · Replay" : status === "in_progress" ? "In progress · Continue" : "Not started";
     }
-    $("learning-total").textContent = available ? `${complete} of 6 complete` : "Progress starts after the reporting migration";
+    $("learning-total").textContent = available ? `${complete} of ${document.querySelectorAll("[data-module]").length} complete` : "Progress starts after the reporting migration";
   } catch {
     $("learning-total").textContent = "Progress is temporarily unavailable";
   }

@@ -140,6 +140,7 @@ function renderCoreHomeNavbarHTML(options = {}) {
           </div>
           <a role="menuitem" class="core-home-account__item" href="/settings/">${iconSvg("account_circle")}Profile and settings</a>
           <a role="menuitem" class="core-home-account__item" href="/studio/?tour=1" data-account-tour>${iconSvg("auto_awesome")}Take the walkthrough</a>
+          <a role="menuitem" class="core-home-account__item" href="/studio/?academy=1">${iconSvg("auto_fix_high")}Studio Academy</a>
           <hr class="core-home-account__sep" />
           <button role="menuitem" type="button" class="core-home-account__item" data-account-signout>${iconSvg("close")}Sign out</button>
         </div>

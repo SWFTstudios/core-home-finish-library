@@ -336,6 +336,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     if (index < 0 || index >= state.filtered.length) return;
     state.index = index;
     const finish = state.filtered[index];
+    document.dispatchEvent(new CustomEvent("studio:finish"));
     if (state.part) {
       if (!fromWheel) wheel?.setIndex(index);
       if (!state.part.meshes.length) return message(`${partName()} has no surfaces to finish.`, { error: true });
@@ -453,6 +454,7 @@ export function createLookController({ studio, ensureProduct, onChange, message 
         <span class="graphic-card-label">${esc(g.uiLabel ?? g.label)}</span>`;
       if (g.id) thumbs.push({ graphic: g, canvas: card.querySelector("canvas") });
       card.addEventListener("click", () => {
+        document.dispatchEvent(new CustomEvent("studio:graphic"));
         look.graphicId = g.id;
         if (!g.id && state.zone === "logo") state.zone = "body";
         renderShelf();
@@ -659,6 +661,8 @@ export function createLookController({ studio, ensureProduct, onChange, message 
     const look = currentLook();
     if (look.logoId) params.set("logo", look.logoId);
     if (look.graphicId) params.set("graphic", look.graphicId);
+    // Practising in the Academy: open a private [Training] draft, never a real request.
+    if (document.documentElement.dataset.academy) params.set("training", "1");
     location.href = `/requests/new?${params}`;
   }
 
