@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { createStudio, HDRIS, TONE_MAPPINGS } from "./studio-engine.js";
+import { timeLeft } from "./studio-render-budget.js";
 import { applyImportSettings, filesFromDrop, importLibraryModel, importLocalFiles, UNITS } from "./studio-import.js";
 import {
   STUDIO_MATERIALS,
@@ -95,6 +96,13 @@ const studio = createStudio(viewportEl, {
     const chip = $("#studio-samples");
     chip.hidden = n < 0;
     if (n >= 0) chip.textContent = n >= max ? `Path tracing · ${max} samples · done` : `Path tracing · sample ${n} / ${max}`;
+  },
+  onGpu: (state) => {
+    // The browser resets WebGL when the GPU stops responding or runs out of memory. The Studio
+    // rebuilds its GPU state when the context comes back, so this is a pause, not a crash.
+    if (state === "lost") message("The graphics card stopped responding. Recovering the viewport…", { sticky: true });
+    else if (state === "restored") message("Viewport recovered. Your scene is unchanged.");
+    else message("The graphics card has not come back. Save your work, then reload the page.", { error: true, sticky: true });
   },
   onChange: (kind) => {
     if (kind === "add" || kind === "remove") {
@@ -895,7 +903,7 @@ $("#render-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.currentTarget;
   const preset = form.elements.preset.value;
-  const [width, height] =
+  let [width, height] =
     preset === "viewport"
       ? [Math.round(viewportEl.clientWidth * devicePixelRatio), Math.round(viewportEl.clientHeight * devicePixelRatio)]
       : preset.split("x").map(Number);
@@ -909,7 +917,20 @@ $("#render-form").addEventListener("submit", async (e) => {
   renderAbort = new AbortController();
   const started = performance.now();
   try {
-    const blob = await studio.renderImage({ width, height, samples, signal: renderAbort.signal, onProgress: (p) => (progress.value = p) });
+    const eta = $("#render-eta");
+    const out = await studio.renderImage({
+      width,
+      height,
+      samples,
+      signal: renderAbort.signal,
+      onProgress: (p) => {
+        progress.value = p;
+        if (eta) eta.textContent = timeLeft(performance.now() - started, p);
+      },
+    });
+    const { blob } = out;
+    [width, height] = [out.width, out.height];
+    if (out.clamped) message(`This graphics card renders up to ${Math.max(width, height)} px on a side, so the image was made at ${width} × ${height}.`);
     const url = URL.createObjectURL(blob);
     $("#render-preview").innerHTML = `<img src="${url}" alt="Rendered image" />`;
     const link = $("#render-download");
@@ -922,6 +943,7 @@ $("#render-form").addEventListener("submit", async (e) => {
     if (err.name !== "AbortError") message(`Render failed: ${err.message}`, { error: true });
   } finally {
     progress.hidden = true;
+    if ($("#render-eta")) $("#render-eta").textContent = "";
     $("#render-start").disabled = false;
     $("#render-cancel").hidden = true;
     renderAbort = null;

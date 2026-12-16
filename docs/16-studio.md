@@ -74,6 +74,8 @@ Keyboard: `Home` frame all · `F` frame selected · `1` / `3` / `7` front / righ
 
 ---
 
+**Keeping the GPU safe.** The path tracer draws one tile at a time, and the operating system resets a GPU that stays busy for more than a second or two (the browser then reports `CONTEXT_LOST_WEBGL` and the view goes blank). So tiles are sized by measured GPU time, not by a fixed grid: a fence after each tile records how long it took, the next tile is sized to land near a budget (30 ms in the viewport, 120 ms in a final render), and a new tile is only queued once the last one has finished. Glass with many transmission bounces gets small tiles; matte finishes get big ones. The output size is clamped to the GPU's largest render target. If the context is lost anyway, the Studio rebuilds what lived only on the GPU (room environment, contact shadow, the path tracer's scene) when the browser restores it; a final render in progress stops with a message. The rules are in [`studio-render-budget.js`](../public/js/studio/studio-render-budget.js).
+
 The viewport draws continuously only while something is happening (input, a moving view, path tracing). Left alone it redraws twice a second, and a finished path-traced image is not redrawn at all, so an open Studio tab does not keep the graphics chip busy. Code that changes the scene without input should call `sceneChanged` or `materialsChanged`.
 
 ## Opening models
@@ -165,6 +167,7 @@ Progress is kept in the browser (`studioAcademy:v1`: missions, best time, stars)
 |------|------|
 | [`public/studio/index.html`](../public/studio/index.html), [`public/css/studio.css`](../public/css/studio.css) | Page and layout |
 | [`public/js/studio/studio-engine.js`](../public/js/studio/studio-engine.js) | Renderer, shading modes, HDRI world, contact shadow, path tracer, selection outline, views, final render |
+| [`public/js/studio/studio-render-budget.js`](../public/js/studio/studio-render-budget.js) | Path-tracing tile sizes from measured GPU time, output size limits, time-left estimate |
 | [`public/js/studio/studio-import.js`](../public/js/studio/studio-import.js) | Loaders, multi-file glTF, units and up axis |
 | [`public/js/studio/studio-finishes.js`](../public/js/studio/studio-finishes.js) | Catalog finishes on any mesh, wrap-around UVs, surface overrides, saved part state |
 | [`public/js/studio/studio-app.js`](../public/js/studio/studio-app.js) | Header, outliner, properties, library, shortcuts |
