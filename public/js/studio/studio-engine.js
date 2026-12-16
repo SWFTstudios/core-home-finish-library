@@ -22,6 +22,7 @@ import { OutlinePass } from "three/addons/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture } from "three-gpu-pathtracer";
 import { createContactShadow, createStudioFloor } from "../realistic-look-3d.js";
+import { FIRST_TILE_PIXELS, TILE_BUDGET_MS, clampOutputSize, nextTilePixels, tilesFor } from "./studio-render-budget.js";
 
 /** Studio HDRIs shipped with the app (CC0, Poly Haven; see public/assets/hdri/README.md). */
 export const HDRIS = [
@@ -221,7 +222,7 @@ const VIEW_DIRS = {
 
 /**
  * @param {HTMLElement} container
- * @param {{ onSelect?: (obj: THREE.Object3D | null) => void, onSamples?: (n: number) => void, onChange?: (kind: string) => void }} [hooks]
+ * @param {{ onSelect?: (obj: THREE.Object3D | null) => void, onSamples?: (n: number) => void, onChange?: (kind: string) => void, onGpu?: (state: 'lost' | 'restored' | 'failed') => void }} [hooks]
  */
 export function createStudio(container, hooks = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
@@ -254,8 +255,9 @@ export function createStudio(container, hooks = {}) {
   const dof = { enabled: false, fStop: 2.8, autoFocus: true };
   camera.name = "Camera";
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  // Rebuilt if the WebGL context is lost and restored: PMREM output lives only on the GPU.
+  let pmrem = new THREE.PMREMGenerator(renderer);
+  let roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
   // Floor: shadow catcher in Material Preview, a real matte floor when path tracing.
   const shadow = createContactShadow(renderer);
@@ -326,6 +328,8 @@ export function createStudio(container, hooks = {}) {
 
   // ---------------------------------------------------------------- path tracer
   const pathTracer = new WebGLPathTracer(renderer);
+  // Tiles are sized by measured GPU time (paceTiles), so one tile never runs long enough for the
+  // operating system's GPU watchdog to reset the context.
   pathTracer.tiles.set(2, 2);
   pathTracer.bounces = 8;
   pathTracer.transmissiveBounces = 10;
@@ -384,6 +388,98 @@ export function createStudio(container, hooks = {}) {
   function wake() {
     awakeUntil = performance.now() + AWAKE_MS;
   }
+
+  // ---------------------------------------------------------------- GPU pacing and context loss
+  /**
+   * One path-traced tile is queued at a time. A fence marks its end; the next tile waits until the
+   * GPU has passed it, and the time it took sizes the next tile (studio-render-budget.js). Without
+   * this the viewport queued a tile every frame and a final render queued 1024 × 1024 tiles at
+   * full bounces, both of which can keep the GPU busy for seconds and lose the context.
+   */
+  const gl = renderer.getContext();
+  const gpu = { fence: null, issuedAt: 0, pixels: 0, lastMs: null };
+  const tilePixels = { ...FIRST_TILE_PIXELS };
+  let contextLost = false;
+  let restoreTimer = 0;
+
+  /** True while the last tile is still running on the GPU; records how long it took once done. */
+  function gpuBusy() {
+    if (!gpu.fence) return false;
+    const status = gl.clientWaitSync(gpu.fence, 0, 0);
+    if (status === gl.TIMEOUT_EXPIRED) return true;
+    gl.deleteSync(gpu.fence);
+    gpu.fence = null;
+    gpu.lastMs = status === gl.WAIT_FAILED ? null : performance.now() - gpu.issuedAt;
+    return false;
+  }
+
+  function fenceTile(pixels) {
+    gpu.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    gpu.issuedAt = performance.now();
+    gpu.pixels = pixels;
+  }
+
+  const bufferSize = new THREE.Vector2();
+  /** Pick the tile grid for the next sample from the last measurement; returns pixels per tile. */
+  function paceTiles(kind) {
+    renderer.getDrawingBufferSize(bufferSize);
+    const w = Math.max(1, Math.floor(bufferSize.x * pathTracer.renderScale));
+    const h = Math.max(1, Math.floor(bufferSize.y * pathTracer.renderScale));
+    if (gpu.lastMs !== null && gpu.pixels) tilePixels[kind] = nextTilePixels(gpu.pixels, gpu.lastMs, TILE_BUDGET_MS[kind]);
+    gpu.lastMs = null;
+    const t = tilesFor(w, h, tilePixels[kind]);
+    if (t.x !== pathTracer.tiles.x || t.y !== pathTracer.tiles.y) pathTracer.tiles.set(t.x, t.y);
+    return (w * h) / (t.x * t.y);
+  }
+
+  /** Render one path-traced tile if the GPU is free. Returns false when it had to wait. */
+  function traceTile(kind) {
+    if (contextLost || gpuBusy()) return false;
+    const pixels = paceTiles(kind);
+    const before = pathTracer.samples;
+    pathTracer.renderSample();
+    // No tile drawn (shaders still compiling): nothing to measure.
+    if (pathTracer.samples !== before) fenceTile(pixels);
+    return true;
+  }
+
+  renderer.domElement.addEventListener("webglcontextlost", () => {
+    // three.js calls preventDefault, so the browser will hand the context back.
+    contextLost = true;
+    gpu.fence = null;
+    gpu.lastMs = null;
+    // Whatever was running was too much for this GPU: start the next tiles small.
+    tilePixels.viewport = FIRST_TILE_PIXELS.final;
+    tilePixels.final = Math.min(tilePixels.final, FIRST_TILE_PIXELS.final) / 2;
+    if (rendering) rendering.lost = true;
+    hooks.onGpu?.("lost");
+    clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(() => contextLost && hooks.onGpu?.("failed"), 8000);
+  });
+
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    // three.js re-creates its GL state and re-uploads buffers and textures on the next draw. What
+    // existed only on the GPU is rebuilt here: the room environment, the contact shadow and the
+    // path tracer's scene (BVH, material and texture arrays, environment sampling).
+    clearTimeout(restoreTimer);
+    contextLost = false;
+    const oldRoom = roomEnv;
+    pmrem.dispose();
+    pmrem = new THREE.PMREMGenerator(renderer);
+    roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    if (envTexture === oldRoom) {
+      envTexture = roomEnv;
+      scene.environment = roomEnv;
+    }
+    oldRoom.dispose();
+    shadowDirty = true;
+    ptDirty.scene = true;
+    pathTracer.reset();
+    if (!rendering) resize();
+    wake();
+    hooks.onGpu?.("restored");
+  });
 
   function sceneChanged(kind) {
     wake();
@@ -731,12 +827,17 @@ export function createStudio(container, hooks = {}) {
     const now = performance.now();
     const awake = now < awakeUntil;
 
+    if (contextLost) return;
+
     if (shading === "rendered") {
       syncPathTracer();
       const tracing = pathTracer.samples < maxSamples;
       // A finished image stays on the canvas; nothing to do until something changes.
       if (!tracing && !awake) return;
-      if (tracing) pathTracer.renderSample();
+      if (tracing) {
+        // Still busy with the last tile: skip this frame rather than pile up GPU work.
+        if (!traceTile("viewport")) return;
+      }
       if (overlays.grid || transformHelper.visible) {
         renderer.autoClear = false;
         renderer.render(overlay, camera);
@@ -793,50 +894,90 @@ export function createStudio(container, hooks = {}) {
   }
 
   // ---------------------------------------------------------------- final render (F12)
+  /** The largest side this GPU can render and read back. */
+  function maxOutputSide() {
+    const dims = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    return Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE), dims?.[0] ?? Infinity, dims?.[1] ?? Infinity);
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
   /**
    * Path-trace a still at a given size. The viewport is paused meanwhile; the canvas is resized
-   * to the output size, then put back.
-   * @returns {Promise<Blob>}
+   * to the output size, then put back. Tiles are paced by GPU time (traceTile), so a big glass
+   * render takes longer but never stalls the GPU long enough to lose the context. If the context
+   * is lost anyway, the render stops with an error and the viewport recovers without a reload.
+   * @returns {Promise<{ blob: Blob, width: number, height: number, clamped: boolean }>}
    */
   async function renderImage({ width = 2048, height = 2048, samples = 256, onProgress, signal } = {}) {
+    if (contextLost) throw new Error("The graphics card is resetting. Wait a moment and try again.");
+    const out = clampOutputSize(Math.round(width), Math.round(height), maxOutputSide());
     const prevMode = shading;
     const prevPixelRatio = renderer.getPixelRatio();
     const prevAspect = camera.aspect;
-    rendering = { cancelled: false };
+    const prevTiles = pathTracer.tiles.clone();
+    const prevLowRes = pathTracer.dynamicLowRes;
+    const prevFade = pathTracer.fadeDuration;
+    rendering = { cancelled: false, lost: false };
+    // A tile from the viewport may still be on the GPU; let it finish first.
+    while (gpuBusy()) await sleep(4);
+    gpu.lastMs = null;
     try {
       shading = "rendered";
       updateHelpers();
       renderer.setPixelRatio(1);
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
+      renderer.setSize(out.width, out.height, false);
+      camera.aspect = out.width / out.height;
       camera.updateProjectionMatrix();
-      const prevTiles = pathTracer.tiles.clone();
-      pathTracer.tiles.set(Math.ceil(width / 1024), Math.ceil(height / 1024));
-      const prevLowRes = pathTracer.dynamicLowRes;
       pathTracer.dynamicLowRes = false;
       pathTracer.fadeDuration = 0;
+      // Copying the whole image to the canvas after every tile is wasted work at 3000 px; it is
+      // copied about once a second for the live preview, and once at the end.
+      pathTracer.renderToCanvas = false;
       scene.overrideMaterial = null;
       shadow.plane.visible = false;
       fitFloor();
       withTracedBackground(() => pathTracer.setScene(scene, camera));
       ptDirty.scene = false;
-      let blob = null;
-      while (pathTracer.samples < samples) {
-        if (signal?.aborted) throw new DOMException("Render cancelled", "AbortError");
+
+      const copyToCanvas = () => {
+        pathTracer.pausePathTracing = true;
+        pathTracer.renderToCanvas = true;
         pathTracer.renderSample();
-        onProgress?.(Math.min(pathTracer.samples / samples, 1));
-        if (pathTracer.samples >= samples) {
-          blob = await new Promise((resolve) => renderer.domElement.toBlob(resolve, "image/png"));
-          break;
+        pathTracer.renderToCanvas = false;
+        pathTracer.pausePathTracing = false;
+      };
+      let previewAt = performance.now();
+      for (;;) {
+        if (signal?.aborted) throw new DOMException("Render cancelled", "AbortError");
+        if (rendering.lost || contextLost) {
+          throw new Error("The graphics card stopped responding and the browser reset it. Try fewer samples or a smaller size.");
         }
-        // Yield to the browser every sample so the page stays responsive.
-        await new Promise((r) => setTimeout(r, 0));
+        if (pathTracer.samples >= samples && !gpuBusy()) break;
+        if (pathTracer.samples < samples && traceTile("final")) {
+          onProgress?.(Math.min(pathTracer.samples / samples, 1));
+          if (performance.now() - previewAt > 1000) {
+            copyToCanvas();
+            previewAt = performance.now();
+          }
+          // Yield so the page stays responsive between tiles.
+          await sleep(0);
+        } else {
+          await sleep(4);
+        }
       }
+      copyToCanvas();
+      // Read in the same task as the copy: the canvas has no preserved drawing buffer.
+      const blob = await new Promise((resolve) => renderer.domElement.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("The browser could not encode the image. Try a smaller size.");
+      return { blob, width: out.width, height: out.height, clamped: out.clamped };
+    } finally {
+      pathTracer.pausePathTracing = false;
+      pathTracer.renderToCanvas = true;
       pathTracer.tiles.copy(prevTiles);
       pathTracer.dynamicLowRes = prevLowRes;
-      pathTracer.fadeDuration = 250;
-      return blob;
-    } finally {
+      pathTracer.fadeDuration = prevFade;
+      gpu.lastMs = null;
       rendering = null;
       renderer.setPixelRatio(prevPixelRatio);
       camera.aspect = prevAspect;
@@ -880,8 +1021,11 @@ export function createStudio(container, hooks = {}) {
     const outlineWas = outline.enabled;
     outline.enabled = false;
     if (shading === "rendered") {
+      // Copy the image traced so far to the canvas without queuing another tile.
       syncPathTracer();
+      pathTracer.pausePathTracing = true;
       pathTracer.renderSample();
+      pathTracer.pausePathTracing = false;
     } else {
       composer.render();
     }

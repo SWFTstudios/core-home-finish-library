@@ -66,16 +66,18 @@ export function findByPath(model, path) {
   return node;
 }
 
-function studioData(mesh) {
-  if (!mesh.userData.studio) {
-    mesh.userData.studio = {
-      original: { material: mesh.material, geometry: mesh.geometry },
-      finish: null,
-      projection: "model",
-      overrides: {},
-    };
-  }
-  return mesh.userData.studio;
+/**
+ * A mesh's Studio state, created on first use. Other code (the logo badge in studio-look.js) may
+ * have put a partial record there first, so each field is filled in if missing: a record without
+ * `original` made "Wrap around" throw on the logo ("reading 'geometry'").
+ */
+export function studioData(mesh) {
+  const data = (mesh.userData.studio ??= {});
+  data.original ??= { material: mesh.material, geometry: mesh.geometry };
+  data.finish ??= null;
+  data.projection ??= "model";
+  data.overrides ??= {};
+  return data;
 }
 
 /** The upright axis and height of the product a mesh belongs to (world space). */
@@ -181,6 +183,9 @@ export function resetMaterial(mesh) {
 
 /** Change how the current finish is mapped (wrap around / the model's own UVs). */
 export function setProjection(mesh, mode) {
+  // A logo badge is a decal laid out on its own UVs; wrapping it would smear the artwork round the
+  // product. Changing the mapping on a whole product leaves the badge as it is.
+  if (mesh.userData.zone === "graphic") return;
   const data = studioData(mesh);
   data.projection = mode;
   setGeometry(mesh, mode === "wrap" ? wrapGeometry(mesh, productFrame(mesh)) : data.original.geometry);
@@ -341,7 +346,7 @@ export function partState(obj) {
   if (data?.finish?.preset) state.finish = { preset: data.finish.preset, name: data.finish.name };
   else if (data?.finish) state.finish = { materialSlug: data.finish.materialSlug, id: data.finish.id, slug: data.finish.slug, name: data.finish.name };
   if (data?.finish || data?.projection === "wrap") state.projection = data.projection;
-  if (data && Object.keys(data.overrides).length) state.overrides = { ...data.overrides };
+  if (data?.overrides && Object.keys(data.overrides).length) state.overrides = { ...data.overrides };
   if (obj.userData.studioMoved) {
     state.position = obj.position.toArray();
     state.quaternion = obj.quaternion.toArray();

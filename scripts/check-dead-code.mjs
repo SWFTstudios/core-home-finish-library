@@ -26,6 +26,7 @@ const ALLOWLIST = {
   "src/feedback.ts#noteEmail": "tested directly in test/feedback.test.ts",
   "public/js/finish-albedo.js#delightStrip": "tested directly in test/finish-albedo.test.mjs",
   "public/js/finish-wheel.js#FOCUS_DEG": "tested directly in test/finish-wheel.test.mjs",
+  "public/js/studio/studio-render-budget.js#TILE_PX": "tested directly in test/studio-render-budget.test.mjs",
   "public/js/finish-wheel.js#MIN_SWATCH": "tested directly in test/finish-wheel.test.mjs",
   "public/js/finish-wheel.js#WHEEL_RATIOS": "tested directly in test/finish-wheel.test.mjs",
   "public/js/finish-wheel.js#nearestIndex": "tested directly in test/finish-wheel.test.mjs",

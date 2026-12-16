@@ -34,7 +34,7 @@ import { materialThumbHtml } from "../library-icons.js";
 import { openFolderPicker } from "../folder-picker.js";
 import { itemImagesHref, openSnapshotDialog, snapshotTargetFromUrl, uploadSnapshot } from "../request-snapshot.js";
 import { getStoredTheme } from "../components/core-home-navbar.js";
-import { applyFinish, applyStudioMaterial, loadCatalog, meshesOf, modelOf } from "./studio-finishes.js";
+import { applyFinish, applyStudioMaterial, loadCatalog, meshesOf, modelOf, studioData } from "./studio-finishes.js";
 
 const MATERIALS = [
   { slug: "ceramic", label: "Ceramic" },
@@ -138,10 +138,13 @@ export function createLookController({ studio, ensureProduct, onChange, message 
         if (graphic) {
           const material = await createGraphicMaterial(graphicRenderSpec(graphic, await specFor(body, slug), await specFor(logo, slug)));
           if (token !== applyToken) return disposeFinishMaterial(material);
+          // Full Studio state (original geometry and material kept), so the Material tab's
+          // mapping buttons and "Use model material" work on the logo like on any part.
+          const data = studioData(badge);
           const old = badge.material;
           badge.material = material;
-          if (old && old !== material) disposeFinishMaterial(old);
-          badge.userData.studio = { ...(badge.userData.studio ?? {}), finish: { name: graphic.uiLabel ?? graphic.label } };
+          if (old && old !== material && old !== data.original.material) disposeFinishMaterial(old);
+          data.finish = { name: graphic.uiLabel ?? graphic.label };
         }
         badge.visible = Boolean(graphic);
       }
