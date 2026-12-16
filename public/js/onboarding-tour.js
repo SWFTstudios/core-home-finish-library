@@ -4,7 +4,8 @@
  * (e.g. a panel hidden on a phone) are skipped.
  *
  * Pure DOM, no dependencies. Steps:
- *   { target?, rect?, title, body, cta?, interactive?, advanceOn?: { event, target } }
+ *   { target?, rect?, title, body, cta?, advanceOn?: { event, target } }
+ * The spotlighted area stays fully usable (click, drag, scroll, type); the dimmed rest of the page is blocked.
  */
 
 const PAD = 8;
@@ -56,7 +57,9 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
   pop.setAttribute("aria-labelledby", "tour-title");
   pop.setAttribute("aria-describedby", "tour-text");
   pop.append(skip, progress, title, body, actions);
-  root.append(spot, pop);
+  // The page under the dim is blocked by four panels around the spotlight, so the highlighted area itself stays fully usable.
+  const blocks = ["top", "bottom", "left", "right"].map((side) => h("div", { class: "tour-block", "data-side": side, "aria-hidden": "true" }));
+  root.append(...blocks, spot, pop);
   document.body.append(root);
 
   // The steps that can be shown right now.
@@ -66,12 +69,28 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
 
   shown.forEach(() => dots.append(h("span", { class: "tour-dot" })));
 
+  function placeBlocks(r) {
+    const [top, bottom, left, right] = blocks;
+    const box = (el, l, t, w, hgt) => Object.assign(el.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, hgt)}px` });
+    if (!r) {
+      // No spotlight: block the whole page.
+      box(top, 0, 0, innerWidth, innerHeight);
+      for (const el of [bottom, left, right]) box(el, 0, 0, 0, 0);
+      return;
+    }
+    box(top, 0, 0, innerWidth, r.top);
+    box(bottom, 0, r.bottom, innerWidth, innerHeight - r.bottom);
+    box(left, 0, r.top, r.left, r.bottom - r.top);
+    box(right, r.right, r.top, innerWidth - r.right, r.bottom - r.top);
+  }
+
   function place() {
     const step = shown[index];
     const found = resolve(step);
     const rect = found?.rect;
     const mobile = innerWidth < 640;
     root.classList.toggle("is-centered", !rect);
+    if (!rect) placeBlocks(null);
     if (rect) {
       const r = {
         left: Math.max(4, rect.left - PAD),
@@ -79,6 +98,7 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
         right: Math.min(innerWidth - 4, rect.right + PAD),
         bottom: Math.min(innerHeight - 4, rect.bottom + PAD),
       };
+      placeBlocks(r);
       Object.assign(spot.style, {
         left: `${r.left}px`,
         top: `${r.top}px`,
@@ -124,7 +144,6 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
   function render() {
     const step = shown[index];
     const last = index === shown.length - 1;
-    root.classList.toggle("is-interactive", !!step.interactive);
     progress.textContent = index === 0 && !resolve(step)?.rect ? "Welcome" : `Step ${index + 1} of ${shown.length}`;
     title.textContent = step.title;
     body.textContent = step.body;
@@ -166,13 +185,14 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
     if (e.key === "Escape") {
       e.preventDefault();
       close(false);
-    } else if (e.key === "ArrowRight" && !(e.target instanceof HTMLButtonElement && e.target === back)) {
+    } else if (e.key === "ArrowRight" && pop.contains(document.activeElement) && document.activeElement !== back) {
+      // Arrow keys step through the tour only from the card; elsewhere they belong to the page (the finish wheel).
       e.preventDefault();
       go(1);
-    } else if (e.key === "ArrowLeft") {
+    } else if (e.key === "ArrowLeft" && pop.contains(document.activeElement)) {
       e.preventDefault();
       go(-1);
-    } else if (e.key === "Tab") {
+    } else if (e.key === "Tab" && pop.contains(document.activeElement)) {
       // Keep focus inside the card.
       const focusables = [...pop.querySelectorAll("button:not([hidden])")];
       const i = focusables.indexOf(document.activeElement);
@@ -196,10 +216,6 @@ export function startTour(steps, { onClose, label = "Finish Library walkthrough"
   next.addEventListener("click", () => go(1));
   back.addEventListener("click", () => go(-1));
   skip.addEventListener("click", () => close(false));
-  root.addEventListener("pointerdown", (e) => {
-    // Clicks outside the card are swallowed so the page doesn't change under the tour.
-    if (!shown[index]?.interactive && !pop.contains(e.target)) e.preventDefault();
-  });
   addEventListener("resize", onResize);
   addEventListener("scroll", onResize, true);
   document.addEventListener("keydown", onKey, true);
@@ -323,7 +339,7 @@ export function requestTourModules() {
     "request-create": [
       { title: "Create a practice request", body: "This guided practice creates a private draft with a [Training] label. Nothing is sent to ID unless you deliberately submit it.", cta: "Start practice" },
       { target: ".rf-steps", title: "Five small sections", body: "Program, Palette, Packaging brief, Items and Review keep a large brief understandable. You can move between completed sections at any time." },
-      { target: '[data-field="title"]', title: "Name the practice project", body: "Type any name here. In training mode the app adds [Training] automatically and creates a private draft.", interactive: true, advanceOn: { event: "input", target: '[data-field="title"]' }, cta: "I entered a name" },
+      { target: '[data-field="title"]', title: "Name the practice project", body: "Type any name here. In training mode the app adds [Training] automatically and creates a private draft.", advanceOn: { event: "input", target: '[data-field="title"]' }, cta: "I entered a name" },
       { target: ".rf-grid", title: "Add the program facts", body: "Account, meeting date and due date give everyone the same context. Autosave keeps each change as you work." },
       { target: "#rf-pager", title: "Build the request section by section", body: "Continue to Palette, Packaging and Items. The Review section tells you exactly what is still missing before submission.", cta: "Continue practicing" },
     ],

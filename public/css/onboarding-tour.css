@@ -16,12 +16,17 @@
   opacity: 0;
 }
 
-/* Practice steps can let the highlighted control receive input while the tour card stays usable. */
-.tour-root.is-interactive {
+/* The overlay never takes input itself: four panels block the dimmed page, the spotlighted area and the card stay usable. */
+.tour-root {
   pointer-events: none;
 }
 
-.tour-root.is-interactive .tour-pop {
+.tour-block {
+  position: fixed;
+  pointer-events: auto;
+}
+
+.tour-pop {
   pointer-events: auto;
 }
 
