@@ -48,6 +48,14 @@ function el(tag, attrs = {}, ...children) {
 
 const ICON = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/></svg>`;
 
+const MIN_KEY = "feedbackTabMinimized";
+const readMin = () => {
+  try { return localStorage.getItem(MIN_KEY) === "1"; } catch { return false; }
+};
+const saveMin = (on) => {
+  try { localStorage.setItem(MIN_KEY, on ? "1" : "0"); } catch { /* private mode: the choice just lasts this page */ }
+};
+
 function mount() {
   if (window.top !== window || document.getElementById("fb-root")) return;
   const files = [];
@@ -57,6 +65,9 @@ function mount() {
 
   const toggle = el("button", { type: "button", class: "fb-toggle", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "fb-panel", title: "Send feedback about this page" });
   toggle.innerHTML = `${ICON}<span>Feedback</span>`;
+
+  const minBtn = el("button", { type: "button", class: "fb-min", "aria-label": "Minimize the Feedback tab", title: "Minimize this tab" }, "–");
+  const tab = el("div", { class: "fb-tab" }, toggle, minBtn);
 
   const kindSel = el("div", { class: "fb-kinds", role: "radiogroup", "aria-label": "What kind of note is it?" });
   KINDS.forEach(([value, label], i) => {
@@ -89,13 +100,15 @@ function mount() {
   );
 
   const close = el("button", { type: "button", class: "fb-close", "aria-label": "Close feedback" }, "×");
+  const minToggle = el("button", { type: "button", class: "fb-min-toggle" });
   const panel = el(
     "section",
     { id: "fb-panel", class: "fb-panel", role: "dialog", "aria-label": "Send feedback", hidden: true },
     el("header", { class: "fb-head" }, el("div", {}, el("h2", {}, "Send feedback"), el("p", {}, "Goes straight to the Finish Library team.")), close),
+    el("div", { class: "fb-head-tools" }, minToggle),
     form,
   );
-  const root = el("div", { id: "fb-root", class: "fb-root" }, panel, toggle);
+  const root = el("div", { id: "fb-root", class: "fb-root" }, panel, tab);
   document.body.append(root);
 
   const say = (text, bad = false) => {
@@ -135,6 +148,19 @@ function mount() {
     files.length = 0;
     renderThumbs();
   }
+
+  // Minimized: a small, quiet tab at the edge. The choice is remembered on this device.
+  function setMin(on) {
+    root.classList.toggle("is-min", on);
+    // Minimized shows only an icon, so it needs a name for screen readers.
+    if (on) toggle.setAttribute("aria-label", "Send feedback");
+    else toggle.removeAttribute("aria-label");
+    minToggle.textContent = on ? "Make the tab bigger again" : "Minimize the tab";
+    saveMin(on);
+  }
+  minBtn.addEventListener("click", () => setMin(true));
+  minToggle.addEventListener("click", () => setMin(!root.classList.contains("is-min")));
+  setMin(readMin());
 
   const isOpen = () => !panel.hidden;
   function open() {
