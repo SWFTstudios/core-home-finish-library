@@ -91,10 +91,30 @@
 
       <section class="settings-section" aria-labelledby="look-heading">
         <h2 id="look-heading">Appearance</h2>
-        <p>Applies on this device.</p>
-        <div class="segmented" role="group" aria-label="Color theme">
-          <button type="button" data-theme="light" aria-pressed="false">Light</button>
-          <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+        <p>Pick a look for the whole Finish Library. It is saved to your profile, so it follows you to other browsers.</p>
+        <ul class="theme-grid" id="theme-grid" aria-label="Theme presets"></ul>
+
+        <div class="theme-custom" aria-labelledby="custom-heading">
+          <h3 id="custom-heading">Make your own</h3>
+          <p>Choose three colours. Everything else (cards, borders, buttons) is worked out from them.</p>
+          <div class="theme-custom__row">
+            <div class="color-field"><span id="lbl-bg">Background</span><div class="color-field__inputs"><input type="color" id="custom-bg" aria-labelledby="lbl-bg" /><input type="text" id="custom-bg-hex" maxlength="7" spellcheck="false" aria-labelledby="lbl-bg" /></div></div>
+            <div class="color-field"><span id="lbl-ink">Text</span><div class="color-field__inputs"><input type="color" id="custom-ink" aria-labelledby="lbl-ink" /><input type="text" id="custom-ink-hex" maxlength="7" spellcheck="false" aria-labelledby="lbl-ink" /></div></div>
+            <div class="color-field"><span id="lbl-accent">Accent</span><div class="color-field__inputs"><input type="color" id="custom-accent" aria-labelledby="lbl-accent" /><input type="text" id="custom-accent-hex" maxlength="7" spellcheck="false" aria-labelledby="lbl-accent" /></div></div>
+          </div>
+          <p id="custom-warn" class="theme-custom__warn" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="appearance-row">
+          <b id="density-label">Spacing</b>
+          <div class="segmented" role="group" aria-labelledby="density-label">
+            <button type="button" data-density="comfortable" aria-pressed="true">Comfortable</button>
+            <button type="button" data-density="compact" aria-pressed="false">Compact</button>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button id="appearance-reset" class="btn btn-secondary" type="button">Reset to default</button>
+          <span id="appearance-status" class="settings-status" role="status" aria-live="polite"></span>
         </div>
       </section>
 

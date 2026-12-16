@@ -79,6 +79,10 @@ No session required. Bodies: `{ "email" }`, `{ "email", "code" }`, none.
 
 Admin is never set from a department; it comes only from a bootstrap admin (see [07 — Deployment](07-deployment.md#6-profiles)) or from another Admin here.
 
+### `GET` · `PUT` · `DELETE /api/me/appearance`
+
+The person's saved look (see [21 — Appearance](21-appearance.md)). `GET` returns `{ "appearance": { "preset", "custom", "density" } }`, or `{ "appearance": null }` when nothing is saved. `PUT` takes `{ "preset": "midnight" | … | "custom" | null, "custom": { "bg", "ink", "accent" }, "density": "comfortable" | "compact" }`; colours must be `#rrggbb` (**400** otherwise). `DELETE` forgets it. Each person only ever reaches their own row.
+
 ### `POST /api/me/onboarding`
 
 `{ "completed": true }` marks the Finish Library walkthrough as seen (`false` resets it).

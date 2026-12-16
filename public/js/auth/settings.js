@@ -1,4 +1,4 @@
-import { setLuminaTheme } from "../components/core-home-navbar.js";
+import { DEFAULT_CUSTOM, PRESETS, deriveTheme, loadAppearance, previewAppearance, resetAppearance, saveAppearance } from "../theme-prefs.js";
 import { DEPARTMENTS, getLearningProgress, getMe, initials, listPeople, setPersonAdmin, signOut, updateMe } from "../session.js";
 import { loadAccessDefaults, readAccessEditor, renderAccessEditor, saveAccessDefaults } from "../request-access-ui.js";
 
@@ -172,14 +172,107 @@ $("access-form").addEventListener("submit", async (event) => {
   }
 });
 
-const themeButtons = document.querySelectorAll("[data-theme]");
-function syncTheme() {
-  const mode = document.documentElement.dataset.luminaTheme;
-  themeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.theme === mode)));
+/** Appearance: theme presets, custom colours and spacing. Each change shows at once and is saved to the profile. */
+const themeGrid = $("theme-grid");
+const appearanceStatus = $("appearance-status");
+let appearance = loadAppearance();
+let saveTimer;
+
+function flash(text, ok = false) {
+  appearanceStatus.textContent = text;
+  appearanceStatus.classList.toggle("is-ok", ok);
 }
-themeButtons.forEach((b) => b.addEventListener("click", () => setLuminaTheme(b.dataset.theme)));
-document.addEventListener("lumina-theme-change", syncTheme);
-syncTheme();
+
+function swatch(colors) {
+  const el = document.createElement("span");
+  el.className = "theme-card__swatch";
+  el.style.background = colors.bg;
+  el.setAttribute("aria-hidden", "true");
+  for (const c of [colors.ink, colors.ink, colors.accent]) {
+    const bar = document.createElement("i");
+    bar.style.background = c;
+    el.append(bar);
+  }
+  el.children[1].style.opacity = "0.45";
+  return el;
+}
+
+const cards = new Map();
+for (const preset of [...PRESETS, { id: "custom", name: "Custom", note: "Your own three colours, below.", colors: appearance.custom ?? DEFAULT_CUSTOM }]) {
+  const li = document.createElement("li");
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "theme-card";
+  const name = document.createElement("b");
+  name.textContent = preset.name;
+  const note = document.createElement("span");
+  note.className = "theme-card__note";
+  note.textContent = preset.note;
+  card.append(swatch(preset.colors), name, note);
+  card.addEventListener("click", () => choose({ ...appearance, preset: preset.id, custom: preset.id === "custom" ? appearance.custom ?? { ...DEFAULT_CUSTOM } : appearance.custom }));
+  li.append(card);
+  themeGrid.append(li);
+  cards.set(preset.id, card);
+}
+
+const colorInputs = ["bg", "ink", "accent"].map((key) => ({ key, color: $(`custom-${key}`), hex: $(`custom-${key}-hex`) }));
+
+function paintControls() {
+  const current = appearance.preset ?? (document.documentElement.dataset.luminaTheme === "dark" ? "charcoal" : "gallery");
+  for (const [id, card] of cards) card.setAttribute("aria-pressed", String(id === current));
+  const custom = appearance.custom ?? DEFAULT_CUSTOM;
+  for (const { key, color, hex } of colorInputs) {
+    color.value = custom[key];
+    if (document.activeElement !== hex) hex.value = custom[key];
+  }
+  const swatchEl = cards.get("custom").firstElementChild;
+  swatchEl.style.background = custom.bg;
+  [...swatchEl.children].forEach((bar, i) => (bar.style.background = [custom.ink, custom.ink, custom.accent][i]));
+  $("custom-warn").textContent = appearance.preset === "custom" ? deriveTheme(custom).warnings.join(" ") : "";
+  document.querySelectorAll("[data-density]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.density === appearance.density)));
+}
+
+function choose(next) {
+  appearance = previewAppearance(next);
+  paintControls();
+  flash("Saving…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await saveAppearance(appearance);
+      flash("Saved to your profile", true);
+    } catch (err) {
+      flash(`${err.message} It is still applied in this browser.`);
+    }
+  }, 500);
+}
+
+for (const { key, color, hex } of colorInputs) {
+  const set = (value) => choose({ ...appearance, preset: "custom", custom: { ...(appearance.custom ?? DEFAULT_CUSTOM), [key]: value.toLowerCase() } });
+  color.addEventListener("input", () => set(color.value));
+  hex.addEventListener("input", () => {
+    const value = hex.value.startsWith("#") ? hex.value : `#${hex.value}`;
+    if (/^#[0-9a-f]{6}$/i.test(value)) set(value);
+  });
+  hex.addEventListener("blur", paintControls);
+}
+document.querySelectorAll("[data-density]").forEach((b) => b.addEventListener("click", () => choose({ ...appearance, density: b.dataset.density })));
+$("appearance-reset").addEventListener("click", async () => {
+  clearTimeout(saveTimer);
+  try {
+    await resetAppearance();
+    appearance = loadAppearance();
+    paintControls();
+    flash("Back to the default look", true);
+  } catch (err) {
+    flash(err.message);
+  }
+});
+document.addEventListener("lumina-theme-change", () => {
+  appearance = loadAppearance();
+  paintControls();
+});
+paintControls();
 
 $("sign-out").addEventListener("click", () => signOut());
 $("sign-out-all").addEventListener("click", () => {

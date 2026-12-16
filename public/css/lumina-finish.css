@@ -204,3 +204,58 @@
     gap: 4px;
   }
 }
+
+/*
+ * Custom palettes (Settings → Appearance). theme-prefs.js sets --pal-bg, --pal-ink, --pal-accent and
+ * the readable accent text colours on <html>; every Lumina token below is derived from them, so the
+ * whole app follows. The light and dark blocks differ only in which way raised surfaces move.
+ */
+html[data-lumina-palette] {
+  --lumina-background: var(--pal-bg);
+  --lumina-surface: var(--pal-bg);
+  --lumina-on-background: var(--pal-ink);
+  --lumina-on-surface: var(--pal-ink);
+  --lumina-surface-container-low: color-mix(in srgb, var(--pal-bg) 95%, var(--pal-ink));
+  --lumina-surface-container: color-mix(in srgb, var(--pal-bg) 91%, var(--pal-ink));
+  --lumina-surface-container-high: color-mix(in srgb, var(--pal-bg) 86%, var(--pal-ink));
+  --lumina-surface-container-highest: color-mix(in srgb, var(--pal-bg) 80%, var(--pal-ink));
+  --lumina-surface-variant: var(--lumina-surface-container-high);
+  --lumina-on-surface-variant: color-mix(in srgb, var(--pal-ink) 72%, var(--pal-bg));
+  --lumina-outline: color-mix(in srgb, var(--pal-ink) 52%, var(--pal-bg));
+  --lumina-outline-variant: color-mix(in srgb, var(--pal-ink) 18%, var(--pal-bg));
+  --lumina-primary: var(--pal-accent-text);
+  --lumina-on-primary: var(--pal-on-accent);
+  --lumina-primary-fixed-dim: var(--pal-accent-text);
+  --lumina-primary-container: color-mix(in srgb, var(--pal-accent) 16%, var(--pal-bg));
+  --lumina-on-primary-container: var(--pal-ink);
+  --lumina-accent: var(--pal-accent);
+  --lumina-secondary: var(--lumina-on-surface-variant);
+  --lumina-on-secondary: var(--pal-bg);
+  --lumina-secondary-container: var(--lumina-surface-container-high);
+  --lumina-on-secondary-container: var(--pal-ink);
+  --lumina-secondary-fixed-dim: var(--lumina-outline);
+  --lumina-inverse-surface: var(--pal-ink);
+  --lumina-inverse-on-surface: var(--pal-bg);
+  --lumina-action: var(--pal-ink);
+  --lumina-action-hover: color-mix(in srgb, var(--pal-ink) 82%, var(--pal-bg));
+  --lumina-on-action: var(--pal-bg);
+  --lumina-hero-bg: var(--lumina-surface-container-lowest);
+}
+html[data-lumina-palette][data-lumina-theme="light"] {
+  --lumina-surface-dim: color-mix(in srgb, var(--pal-bg) 86%, var(--pal-ink));
+  --lumina-surface-bright: color-mix(in srgb, var(--pal-bg) 50%, white);
+  --lumina-surface-container-lowest: color-mix(in srgb, var(--pal-bg) 45%, white);
+  --lumina-active-ring: 0 0 0 2px var(--lumina-surface-container-lowest), 0 0 0 3.5px var(--pal-accent);
+}
+html[data-lumina-palette][data-lumina-theme="dark"] {
+  --lumina-surface-dim: color-mix(in srgb, var(--pal-bg) 70%, black);
+  --lumina-surface-bright: color-mix(in srgb, var(--pal-bg) 82%, var(--pal-ink));
+  --lumina-surface-container-lowest: color-mix(in srgb, var(--pal-bg) 78%, black);
+  --lumina-active-ring: 0 0 0 2px var(--pal-bg), 0 0 0 3.5px var(--pal-accent);
+}
+
+/* Compact spacing (Settings → Appearance). */
+html[data-lumina-density="compact"] {
+  --lumina-margin: 24px;
+  --lumina-gutter: 14px;
+}

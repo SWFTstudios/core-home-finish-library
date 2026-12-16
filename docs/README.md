@@ -34,6 +34,7 @@ Internal documentation for the **Render Portal / Finish Library**: why it exists
 | [17](17-developer-analytics.md) | Developer analytics | WD, IT — *developer-only window for data usage: traffic, database, file storage, plan allowances* |\n| [18](18-swft-operating-model.md) | SWFT operating model | Everyone — *the repeatable loop for new finishes, models, brands, teams, releases, and reporting* |
 | [19](19-feedback-notes.md) | Feedback notes | Everyone — *the Feedback button on every page: notes and screenshots emailed to the team and filed for later review* |
 | [20](20-preview-environment.md) | Preview environment | Everyone — *branch previews run on a test database with test accounts; how to sign in and how to set up preview builds* |
+| [21](21-appearance.md) | Appearance | Everyone — *theme presets, your own colours and compact spacing in Settings, saved to your profile* |
 | [phased-deployment](phased-deployment.md) | Phased deployment | WD, IT — *Pages → Worker → production* |
 
 **Supplementary guides**

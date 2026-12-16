@@ -3,6 +3,7 @@
  * and a correct code starts a 30-day session held in an HttpOnly cookie. Profiles are created
  * on first sign-in; the person fills in their name and team on /welcome/.
  */
+import { handleAppearanceApi } from "./appearance.ts";
 import { canShowPreviewCode } from "./preview.ts";
 import {
   CODE_MAX_ATTEMPTS,
@@ -367,6 +368,7 @@ export async function handleMeApi(
     const updated = await db.prepare(`SELECT ${PROFILE_COLUMNS} FROM profiles WHERE id = ?`).bind(profile.id).first();
     return json({ profile: updated });
   }
+  if (url.pathname === "/api/me/appearance") return handleAppearanceApi(request, db, profile);
   if (url.pathname === "/api/me/onboarding" && request.method === "POST") {
     const body = await readJson(request);
     const done = body.completed !== false;
